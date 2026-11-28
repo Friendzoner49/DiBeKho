@@ -673,10 +673,18 @@ function receiptSource(d) {
   return tr({ return: "source.return", other: "source.other" }[d.receipt_source] || "source.supplier");
 }
 
+/** "12.000.000 ₫ + ¥300 · 2 dòng chưa có giá"; "—" when no line has a price (the app's receipt_page.value_text). */
+function receiptValueText(v) {
+  const money = v.priced ? fmtBoth(v.vnd, v.cny, null, false) : "—";
+  return v.unpriced ? `${money} · ${tr("receipt_value.unpriced", { count: v.unpriced })}` : money;
+}
+
 function renderReceipts() {
   // only active receipts are listed, like the app: replaced (edited) and cancelled ones are left out (user, 13/11/2026)
   const items = data.documents.filter((d) => d.kind === "receipt" && d.status === "active")
     .sort((a, b) => b.doc_date.localeCompare(a.doc_date) || String(b.code).localeCompare(String(a.code), "vi", { numeric: true }));
+  const latest = DibeStats.latestPrices(data);
+  const worth = new Map(items.map((d) => [d.id, DibeStats.receiptValue(DibeStats.receiptLines(d, linesByDoc[d.id] || [], latest))]));
   buildTable("receipts-table", [
     { label: tr("col.receipt_date"), get: (d) => d.doc_date },
     { label: tr("col.code"), get: (d) => d.code },
@@ -686,6 +694,8 @@ function renderReceipts() {
     { label: tr("col.items"), get: (d) => (linesByDoc[d.id] || []).length, num: true, cls: "num" },
     { label: tr("col.total_qty"), get: (d) => (linesByDoc[d.id] || []).reduce((a, l) => a + l.qty, 0), num: true, cls: "num",
       html: (d) => fmtQty((linesByDoc[d.id] || []).reduce((a, l) => a + l.qty, 0)) },
+    { label: tr("col.est_value"), num: true, cls: "num", html: (d) => esc(receiptValueText(worth.get(d.id))),
+      get: (d) => (worth.get(d.id).priced ? moneyValue(worth.get(d.id).vnd, worth.get(d.id).cny) : null) },
     { label: tr("col.note"), get: (d) => d.note },
   ], items, { select: "one", open: (d) => showOrder(d.id), empty: tr("receipts.none") });
 }

@@ -204,7 +204,48 @@
     return out;
   }
 
-  const api = { IN_KINDS, OUT_KINDS, ADJ_KINDS, monthRange, quarterRange, yearRange, addDays, buckets, summary,
+  // ---- what a goods-in receipt is worth, to look at (core/receipts.py: latest_prices, line_values, total_value) -----
+
+  /** product_id -> {price, currency} on the newest order in force with a price for the product, whoever bought it
+      (the app breaks a tie of dates by its row number, the web by the time the order came in, like lastPrice). */
+  function latestPrices(data) {
+    const docById = new Map(data.documents.map((d) => [d.id, d]));
+    const best = new Map();
+    for (const l of data.lines) {
+      const d = docById.get(l.document_id);
+      if (!d || d.kind !== "delivery" || d.status !== "active" || l.unit_price === null || l.unit_price === undefined) continue;
+      const was = best.get(l.product_id);
+      const newer = !was || d.doc_date > was.d.doc_date || (d.doc_date === was.d.doc_date &&
+        (String(d.created_at) > String(was.d.created_at) ||
+         (String(d.created_at) === String(was.d.created_at) && l.line_no < was.l.line_no)));
+      if (newer) best.set(l.product_id, { d, l });
+    }
+    return new Map([...best].map(([id, x]) => [id, { price: x.l.unit_price, currency: isCny(x.d) ? "CNY" : "VND" }]));
+  }
+
+  /** {price, amount, currency} of each line of receipt d: estimated at latest, except a customer return, which has
+      its own saved refund prices in the receipt's currency. null = no price. */
+  function receiptLines(d, lines, latest) {
+    return lines.map((l) => {
+      const found = isReturn(d) ? { price: l.unit_price, currency: d.currency } : latest.get(l.product_id) || {};
+      const price = found.price === undefined ? null : found.price;
+      return { price, amount: price === null ? null : Math.round(l.qty * price * 100) / 100,
+               currency: found.currency === "CNY" ? "CNY" : "VND" };
+    });
+  }
+
+  /** Dong and yuan are never added together. */
+  function receiptValue(values) {
+    const total = { vnd: 0, cny: 0, priced: 0, unpriced: 0 };
+    for (const v of values) {
+      if (v.amount === null) { total.unpriced++; continue; }
+      total.priced++;
+      if (v.currency === "CNY") total.cny += v.amount; else total.vnd += v.amount;
+    }
+    return total;
+  }
+
+  const api = { latestPrices, receiptLines, receiptValue, IN_KINDS, OUT_KINDS, ADJ_KINDS, monthRange, quarterRange, yearRange, addDays, buckets, summary,
                 money, topOut, dailyOut };
   root.DibeStats = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
