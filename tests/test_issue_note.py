@@ -7,9 +7,10 @@ from datetime import date, datetime
 import pytest
 
 from dibekho import db
-from dibekho.core import catalog, deliveries, issues, reset
+from dibekho.core import catalog, deliveries, issues, receipts, reset
 from dibekho.core.issues import IssueInput, IssueLineInput
-from dibekho.core.stock import MAIN, OFFICE, close_document, is_mixed, set_location, stock_count, stock_levels
+from dibekho.core.stock import (MAIN, OFFICE, Line, close_document, insert_document, is_mixed, set_location,
+                                stock_count, stock_levels)
 from dibekho.excel.delivery_note import read_delivery_note
 from tests.conftest import make_note
 
@@ -159,6 +160,47 @@ def test_problems_and_prices(conn, ws, goods):
     # in the other currency: at the rate given, else none
     assert issues.last_price(conn, "Công ty A", paint, "CNY", 4000) == 125
     assert issues.last_price(conn, "Công ty A", paint, "CNY") is None
+
+
+def test_what_a_receipt_is_worth(conn, goods):
+    """The estimate of goods in (the owner, 29/11/2026): the newest priced order of each product, any customer, in
+    its own money, dong and yuan never added. A customer return shows its saved refund prices instead."""
+    paint, sand = goods
+
+    def sold(day, price, product=paint, currency="VND", code="1"):
+        with db.transaction(conn):
+            doc = insert_document(conn, "delivery", date(2026, 11, day), [Line(product, 1, unit_price=price)],
+                                  code=code, code_norm=code)
+            conn.execute("UPDATE documents SET currency = ? WHERE id = ?", (currency, doc))
+        return doc
+
+    assert receipts.latest_prices(conn) == {}
+    sold(10, 500000)
+    assert receipts.latest_prices(conn) == {paint: (500000, "VND")}
+    yuan = sold(12, 12.5, currency="CNY", code="2")
+    sold(11, 400000, code="3")  # entered later, dated earlier: not the latest
+    assert receipts.latest_prices(conn)[paint] == (12.5, "CNY")
+    sold(13, None, code="4")  # no price on it: skipped
+    assert receipts.latest_prices(conn)[paint] == (12.5, "CNY")
+    sold(12, 450000, code="5")  # the same day: the one recorded last
+    assert receipts.latest_prices(conn)[paint] == (450000, "VND")
+    with db.transaction(conn):
+        conn.execute("UPDATE documents SET status = 'cancelled' WHERE kind = 'delivery' AND id <> ?", (yuan,))
+    assert receipts.latest_prices(conn) == {paint: (12.5, "CNY")}
+
+    sold(14, 120000, product=sand, code="6")
+    with db.transaction(conn):
+        glue = catalog.create_product(conn, "Keo chưa bán", unit="can")
+    head = {"receipt_source": "supplier", "currency": ""}
+    lines = [{"product_id": p, "qty": q, "unit_price": None} for p, q in ((paint, 4), (sand, 3), (glue, 9))]
+    values = receipts.line_values(head, lines, receipts.latest_prices(conn))
+    assert values == [(12.5, 50.0, "CNY"), (120000, 360000, "VND"), (None, None, "VND")]
+    assert receipts.total_value(values) == receipts.Value(vnd=360000, cny=50, priced=2, unpriced=1)
+
+    back = receipts.line_values({"receipt_source": "return", "currency": "CNY"},
+                                [{"product_id": paint, "qty": 2, "unit_price": 10},
+                                 {"product_id": sand, "qty": 1, "unit_price": None}], receipts.latest_prices(conn))
+    assert receipts.total_value(back) == receipts.Value(cny=20, priced=1, unpriced=1)
 
 
 def test_a_yuan_note_is_written_and_recorded_in_yuan(conn, ws, goods):

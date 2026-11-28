@@ -567,6 +567,22 @@ def test_goods_in_window(app, ws, monkeypatch):
     assert ctx.conn.execute("SELECT status FROM documents WHERE id = ?", (doc,)).fetchone()[0] == "replaced"
     assert ctx.conn.execute("SELECT code FROM documents WHERE id = ?", (edit.saved_doc,)).fetchone()[0] == "HV002"
 
+    # the list and the window of a receipt show what it is worth at the latest order's price
+    from dibekho.core.stock import Line, insert_document
+    from dibekho.ui.details import DocumentDialog
+    from dibekho.ui.receipt_page import ReceiptPage
+
+    with db.transaction(ctx.conn):
+        insert_document(ctx.conn, "delivery", date(2026, 9, 2), [Line(first, 1, unit_price=1000)], code="1",
+                        code_norm="1")
+    page = ReceiptPage(ctx, lambda: None)
+    page.refresh()
+    texts = [page.table.item(r, 6).text() for r in range(page.table.rowCount())]
+    assert any("2.000" in x and "1 dòng chưa có giá" in x for x in texts)  # 2 × 1000; the new product has no price
+    detail = DocumentDialog(ctx, edit.saved_doc)
+    assert detail.table.horizontalHeaderItem(7).text() == "Đơn giá ước tính"
+    assert detail.table.columnCount() == 10
+
     # a customer return: the customer's order is suggested, nothing is saved without a customer
     return_form = form_mod.ReceiptForm(ctx)
     return_form.src_return.setChecked(True)

@@ -234,6 +234,8 @@ Result: the stock goes up at the chosen place, the receipt gets a code **HV001, 
 - A mistake: select the receipt in the list → **Edit selected…** (the old one stays in the history as "replaced").
 - Old goods-in files (the filled-in template) still import with **Choose a file to import…**.
 
+**What a goods-in receipt is worth:** the **Goods in so far** list has an **Estimated value** column. Double-click a receipt for the **Estimated price** and **Estimated amount** of each line. The app uses the selling price on the newest order with that product, worked out as you look and not saved, so the figure changes when a newer order has another price. Dong and yuan are added up apart; **n line(s) without a price** are products never sold with a price. A **customer return** is not estimated: it shows the money refunded, from the **Refund unit price**.
+
 ---
 
 ## 6. Counting stock at each place

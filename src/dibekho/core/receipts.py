@@ -228,6 +228,63 @@ def backfill_return_prices(conn) -> int:
     return done
 
 
+# ---- what a receipt is worth, to look at (the owner, 29/11/2026) ------------------------------------------------
+
+def latest_prices(conn) -> dict[int, tuple[float, str]]:
+    """product_id -> (price, 'VND' or 'CNY') on the newest order in force that has a price for the product, whoever
+    bought it, in that order's own money. A product never sold with a price is not in it."""
+    found: dict[int, tuple[float, str]] = {}
+    for product_id, price, currency in conn.execute(
+            "SELECT l.product_id, l.unit_price, d.currency FROM document_lines l JOIN documents d ON d.id = l.document_id "
+            "WHERE d.kind = 'delivery' AND d.status = 'active' AND l.unit_price IS NOT NULL "
+            "ORDER BY d.doc_date DESC, d.id DESC, l.line_no"):
+        found.setdefault(product_id, (price, "CNY" if currency == "CNY" else "VND"))
+    return found
+
+
+def line_values(head, lines, latest) -> list[tuple[float | None, float | None, str]]:
+    """(unit price, amount, 'VND' or 'CNY') of each line of a receipt; (None, None, …) without a price. Goods from a
+    supplier are estimated at latest_prices, worked out when looked at and never saved. A customer return has its own
+    saved refund prices, in the receipt's currency: those, not an estimate."""
+    returned = head["receipt_source"] == RETURN
+    out = []
+    for ln in lines:
+        price, currency = ((ln["unit_price"], head["currency"]) if returned
+                           else latest.get(ln["product_id"], (None, "")))
+        out.append((price, line_amount(ln["qty"], price), "CNY" if currency == "CNY" else "VND"))
+    return out
+
+
+@dataclass
+class Value:
+    vnd: float = 0
+    cny: float = 0  # never added to the dong
+    priced: int = 0
+    unpriced: int = 0
+
+
+def total_value(values) -> Value:
+    total = Value()
+    for _price, amount, currency in values:
+        if amount is None:
+            total.unpriced += 1
+            continue
+        total.priced += 1
+        if currency == "CNY":
+            total.cny += amount
+        else:
+            total.vnd += amount
+    return total
+
+
+def list_values(conn, docs) -> dict[int, Value]:
+    """document id -> Value of each receipt of the list."""
+    latest = latest_prices(conn)
+    return {d["id"]: total_value(line_values(d, conn.execute(
+        "SELECT product_id, qty, unit_price FROM document_lines WHERE document_id = ?", (d["id"],)), latest))
+        for d in docs}
+
+
 # ---- checks before saving -----------------------------------------------------------------------------------
 
 def problems(data: ReceiptInput) -> list[str]:
