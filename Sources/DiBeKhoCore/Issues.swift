@@ -163,14 +163,6 @@ public enum Issues {
         return try latestPriced(db, productId: productId).flatMap { inCurrency($0, currency, vndPerCny) }
     }
 
-    /// (price, "VND" or "CNY") of this product on the latest order that has a price for it, whoever bought it, in
-    /// that order's own currency: the reference column of Nhập hàng về (issues.latest_price). nil: never sold with one.
-    public static func latestPrice(_ db: Database, productId: Int64?) throws -> (price: Double, currency: String)? {
-        guard let productId, let row = try latestPriced(db, productId: productId) else { return nil }
-        let price: Double = row["unit_price"]
-        return (price, (row["currency"] as String?) == "CNY" ? "CNY" : "VND")
-    }
-
     /// (unit_price, currency, fx_rate) of the latest order in force with a price for this product (of this customer
     /// when named).
     private static func latestPriced(_ db: Database, productId: Int64, customerName: String = "") throws -> Row? {

@@ -11,8 +11,8 @@ struct DetailData: Identifiable {
 
     struct Table {
         let title: String
-        let columns: [Column]
-        let rows: [[String]]
+        var columns: [Column]
+        var rows: [[String]]
         var tones: [RowTone] = []
         var ids: [Int64?] = []
         var opens: Opens = .none
@@ -164,12 +164,40 @@ enum Details {
         let clock = created.count >= 16 ? String(Array(created)[10..<16]) : ""
         info.append((t("doc.read_at"), Format.date(created) + clock))
 
-        let table = try linesTable(db, id: id, kind: kind, lines: lines, mixed: mixed, money: money)
+        // what a receipt is worth: estimated at the latest order's price; a customer return shows its refund prices
+        let returned = kind == "receipt" && source == "return"
+        var values: [Receipts.LineValue]?
+        if kind == "receipt" {
+            let latest = try returned ? [:] : Receipts.latestPrices(db)
+            values = Receipts.lineValues(source: source, currency: currency, lines: lines, latest: latest)
+        }
+        var table = try linesTable(db, id: id, kind: kind, lines: lines, mixed: mixed, money: money)
+        if let values {
+            // after 'Đơn vị', before 'Ghi chú'
+            table.columns.insert(contentsOf: [
+                Column(title: t(returned ? "receipt_form.return_price" : "col.est_price"), width: 130, numeric: true),
+                Column(title: t(returned ? "col.amount" : "col.est_amount"), width: 150, numeric: true),
+            ], at: 7)
+            for (i, v) in values.enumerated() {
+                table.rows[i].insert(contentsOf: [
+                    Format.money(v.price, currency: v.currency, rate: nil, approx: false),
+                    Format.money(v.amount, currency: v.currency, rate: nil, approx: false),
+                ], at: 7)
+            }
+        }
 
         var footer: [(String, Bool)] = []
         if ["delivery", "receipt", "transfer", "trial"].contains(kind) {
             let total = lines.reduce(0.0) { $0 + (number($1, "qty") ?? 0) }
             footer.append((t("doc.total", ["lines": String(lines.count), "qty": Format.quantity(total)]), true))
+        }
+        if let values {
+            let total = Receipts.totalValue(values)
+            var line = t(returned ? "receipt_value.refund" : "receipt_value.total",
+                         ["total": total.priced > 0 ? Format.both(total.vnd, total.cny, approx: nil, brackets: false) : "—"])
+            if total.unpriced > 0 { line += " · " + t("receipt_value.unpriced", ["count": String(total.unpriced)]) }
+            footer.append((line, false))
+            if !returned { footer.append((t("receipt_value.hint"), true)) }
         }
         if kind == "delivery", let orderTotal = number(head, "order_total") {
             footer.append((t("doc.money", ["goods": money(number(head, "goods_amount") ?? 0, approx: false),

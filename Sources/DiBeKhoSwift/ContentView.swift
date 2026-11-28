@@ -304,6 +304,8 @@ struct ReceiptPage: View {
 
     var body: some View {
         let docs = model.read { try OrderQueries.documents($0, kind: "receipt") } ?? []
+        let values = model.read { try Receipts.listValues($0, docs: docs) } ?? [:]
+        let worth: [String] = docs.map { d in (d["id"] as Int64?).flatMap { values[$0] }.map(Receipts.valueText) ?? "—" }
         _ = model.version
         return VStack(alignment: .leading, spacing: 8) {
             PageHeader(title: t("nav.receipts"), hint: t("receipts.steps"))
@@ -334,11 +336,13 @@ struct ReceiptPage: View {
                           Column(title: t("receipt_form.source"), width: 170), Column(title: t("receipt_form.from"), width: 260),
                           Column(title: t("col.lines"), width: 60, numeric: true),
                           Column(title: t("col.total_qty"), width: 100, numeric: true),
+                          Column(title: t("col.est_value"), width: 220, numeric: true),
                           Column(title: t("col.note"), width: 200), Column(title: t("col.status"), width: 110)],
-                rows: docs.map { d in
-                    [Details.text(d, "code"), Format.date(Details.text(d, "doc_date")), Self.sourceText(d), Self.fromText(d),
-                     String((d["line_count"] as Int?) ?? 0), Format.quantity(Details.number(d, "total_qty")),
-                     Details.text(d, "note"), t("status.\(Details.text(d, "status"))")]
+                rows: docs.indices.map { i -> [String] in
+                    let d = docs[i]
+                    return [Details.text(d, "code"), Format.date(Details.text(d, "doc_date")), Self.sourceText(d), Self.fromText(d),
+                            String((d["line_count"] as Int?) ?? 0), Format.quantity(Details.number(d, "total_qty")),
+                            worth[i], Details.text(d, "note"), t("status.\(Details.text(d, "status"))")]
                 },
                 onOpen: { i in model.openOrder(docs[i]["id"]) },
                 onSelect: { selected = $0 })

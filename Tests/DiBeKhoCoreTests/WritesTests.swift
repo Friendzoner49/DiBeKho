@@ -136,6 +136,15 @@ final class WritesTests: XCTestCase {
         read("levels_oct") { try Ledger.levels($0, asOf: "2026-10-31").sorted { $0.key < $1.key }
             .map { "\($0.key):\(c.canon($0.value))" }.joined(separator: ",") }
         read("mixed_3") { c.canon(try Ledger.isMixed($0, 3)) }
+        read("latest_prices") { db in
+            try Receipts.latestPrices(db).sorted { $0.key < $1.key }
+                .map { "\($0.key):\(c.canon($0.value.price)):\($0.value.currency)" }.joined(separator: ",")
+        }
+        read("receipt_values") { db in
+            try Receipts.listValues(db, docs: OrderQueries.documents(db, kind: "receipt")).sorted { $0.key < $1.key }
+                .map { "\($0.key):\(c.canon($0.value.vnd))/\(c.canon($0.value.cny))/\($0.value.priced)/\($0.value.unpriced)" }
+                .joined(separator: ",")
+        }
 
         XCTAssertEqual(checks.count, GoldenWrites.checks.count)
         for (got, expected) in zip(checks, GoldenWrites.checks) {

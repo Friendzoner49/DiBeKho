@@ -23,7 +23,7 @@ OUT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(SRC / "src"))
 
 from dibekho import db  # noqa: E402
-from dibekho.core import catalog, receipts, stock  # noqa: E402
+from dibekho.core import catalog, queries, receipts, stock  # noqa: E402
 from dibekho.core.receipts import NewProduct, ReceiptInput, ReceiptLineInput  # noqa: E402
 from dibekho.core.stock import MAIN, OFFICE, Line  # noqa: E402
 from dibekho.core.text import matches_words, unaccent  # noqa: E402
@@ -192,6 +192,12 @@ run("levels_place", lambda: ",".join(f"{k[0]}/{k[1]}:{canon(v)}" for k, v in
 run("levels_oct", lambda: ",".join(f"{k}:{canon(v)}" for k, v in
                                    sorted(stock.stock_levels(conn, as_of=date(2026, 10, 31)).items())))
 run("mixed_3", lambda: stock.is_mixed(conn, 3))
+
+# what the receipts are worth (the owner, 29/11/2026)
+run("latest_prices", lambda: ",".join(f"{k}:{canon(v[0])}:{v[1]}" for k, v in sorted(receipts.latest_prices(conn).items())))
+run("receipt_values", lambda: ",".join(
+    f"{i}:{canon(v.vnd)}/{canon(v.cny)}/{v.priced}/{v.unpriced}"
+    for i, v in sorted(receipts.list_values(conn, queries.documents(conn, "receipt")).items())))
 
 touched = db.get_meta(conn, "last_change_at")
 assert re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d", touched), touched

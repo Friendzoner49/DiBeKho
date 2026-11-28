@@ -416,6 +416,90 @@ public enum Receipts {
         unitPrice.map { pythonRound2(qty * $0) }
     }
 
+    // ---- what a receipt is worth, to look at (receipts.latest_prices / line_values / total_value)
+
+    public struct LineValue {
+        public let price: Double?
+        public let amount: Double?
+        public let currency: String // "VND" or "CNY"
+    }
+
+    public struct Value {
+        public var vnd = 0.0
+        public var cny = 0.0 // never added to the dong
+        public var priced = 0
+        public var unpriced = 0
+    }
+
+    /// product -> (price, "VND" or "CNY") on the newest order in force that has a price for the product, whoever
+    /// bought it, in that order's own money. A product never sold with a price is not in it.
+    public static func latestPrices(_ db: Database) throws -> [Int64: (price: Double, currency: String)] {
+        var found: [Int64: (price: Double, currency: String)] = [:]
+        for row in try Row.fetchAll(db, sql: """
+            SELECT l.product_id, l.unit_price, d.currency FROM document_lines l JOIN documents d ON d.id = l.document_id
+            WHERE d.kind = 'delivery' AND d.status = 'active' AND l.unit_price IS NOT NULL
+            ORDER BY d.doc_date DESC, d.id DESC, l.line_no
+            """) {
+            let product: Int64? = row["product_id"]
+            guard let product, found[product] == nil else { continue }
+            found[product] = (row["unit_price"], (row["currency"] as String?) == "CNY" ? "CNY" : "VND")
+        }
+        return found
+    }
+
+    /// Goods from a supplier are estimated at latestPrices, worked out when looked at and never saved. A customer
+    /// return has its own saved refund prices, in the receipt's currency: those, not an estimate.
+    public static func lineValues(source: String, currency: String, lines: [Row],
+                                  latest: [Int64: (price: Double, currency: String)]) -> [LineValue] {
+        lines.map { line in
+            var price: Double?
+            var money = ""
+            if source == "return" {
+                price = line["unit_price"]
+                money = currency
+            } else if let product = line["product_id"] as Int64?, let found = latest[product] {
+                price = found.price
+                money = found.currency
+            }
+            let qty: Double = line["qty"]
+            return LineValue(price: price, amount: lineAmount(qty, price), currency: money == "CNY" ? "CNY" : "VND")
+        }
+    }
+
+    public static func totalValue(_ values: [LineValue]) -> Value {
+        var total = Value()
+        for v in values {
+            guard let amount = v.amount else {
+                total.unpriced += 1
+                continue
+            }
+            total.priced += 1
+            if v.currency == "CNY" { total.cny += amount } else { total.vnd += amount }
+        }
+        return total
+    }
+
+    /// document id -> Value of each receipt of the list
+    public static func listValues(_ db: Database, docs: [Row]) throws -> [Int64: Value] {
+        let latest = try latestPrices(db)
+        var out: [Int64: Value] = [:]
+        for d in docs {
+            let id: Int64 = d["id"]
+            let lines = try Row.fetchAll(db, sql: "SELECT product_id, qty, unit_price FROM document_lines WHERE document_id = ?",
+                                         arguments: [id])
+            out[id] = totalValue(lineValues(source: d["receipt_source"] ?? "", currency: d["currency"] ?? "",
+                                            lines: lines, latest: latest))
+        }
+        return out
+    }
+
+    /// '12.000.000 ₫ + ¥300 · 2 dòng chưa có giá'; '—' when no line has a price (receipt_page.value_text)
+    public static func valueText(_ value: Value) -> String {
+        var text = value.priced > 0 ? Format.both(value.vnd, value.cny, approx: nil, brackets: false) : "—"
+        if value.unpriced > 0 { text += " · " + t("receipt_value.unpriced", ["count": String(value.unpriced)]) }
+        return text
+    }
+
     // ---- checks before saving
 
     /// Why the receipt cannot be saved as it is: (i18n key, values).
