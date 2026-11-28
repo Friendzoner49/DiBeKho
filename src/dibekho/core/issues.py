@@ -164,14 +164,6 @@ def last_price(conn, customer_name: str, product_id: int | None, currency: str =
     return _in_currency(row, currency, vnd_per_cny) if row else None
 
 
-def latest_price(conn, product_id: int | None) -> tuple[float, str] | None:
-    """(price, 'VND' or 'CNY') of this product on the latest order that has a price for it, whoever bought it, in
-    that order's own currency (the reference column of Nhập hàng về; the owner, 28/11/2026). None: never sold with a
-    price."""
-    row = _latest_priced(conn, product_id) if product_id else None
-    return (row[0], "CNY" if row[1] == "CNY" else "VND") if row else None
-
-
 def _latest_priced(conn, product_id: int, customer_name: str = ""):
     """(unit_price, currency, fx_rate) of the latest order in force with a price for this product (of this customer
     when named)."""
