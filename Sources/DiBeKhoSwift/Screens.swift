@@ -41,6 +41,9 @@ enum Screens {
         case "receipt": ReceiptForm.open(model)
         case "issue": IssueForm.open(model)
         case "order": model.openOrder(2)
+        case "receipt-detail":
+            let id = model.read { try Int64.fetchOne($0, sql: "SELECT id FROM documents WHERE kind = 'receipt' AND receipt_source <> 'return' AND status = 'active' ORDER BY id LIMIT 1") }
+            if let id = id ?? nil { model.openOrder(id) }
         case "customer": model.openCustomer(1)
         case "product": model.openProduct(1)
         case "trials": history("trial", model)

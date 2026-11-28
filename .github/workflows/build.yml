@@ -100,6 +100,7 @@ jobs:
           shoot search customer 16-customer-detail
           shoot stock product 17-product-detail
           shoot count trials 18-trials
+          shoot receipts receipt-detail 19-receipt-detail
           echo "the app opened and stayed open on every page: OK"
       - name: The dialogs work with real clicks and keys (see the screen-20-* screenshots)
         if: inputs.screens
