@@ -10,7 +10,7 @@
 
 "use strict";
 
-const FX_URL = "https://api.fxratesapi.com/latest?base=CNY&currencies=VND";
+const FX_URL = "https://api.fxratesapi.com/latest?base=CNY&currencies=VND,USD";  // USD: for the import prices only
 const FX_SOURCE = "FXRatesAPI";
 const FX_DAILY_URL = "https://open.er-api.com/v6/latest/CNY";  // the fallback: one rate a day
 const FX_DAILY_SOURCE = "ExchangeRate-API";
@@ -26,7 +26,8 @@ function fxParse(answer, fetched = Date.now()) {
   else throw new Error(tr("fx.bad_answer"));
   const vnd = (answer.rates || {}).VND;
   if (typeof vnd !== "number" || !(vnd > 0)) throw new Error(tr("fx.bad_answer"));
-  return { vnd_per_cny: vnd, updated: Number(stamp || 0) * 1000, fetched, source };
+  const usd = (answer.rates || {}).USD;
+  return { vnd_per_cny: vnd, usd_per_cny: typeof usd === "number" && usd > 0 ? usd : null, updated: Number(stamp || 0) * 1000, fetched, source };
 }
 
 function fxCached() {
@@ -86,7 +87,7 @@ async function fxRefresh(explicit = true) {
   fxBusy = false;
   $("fx-refresh").disabled = false;
   fxShow(problem);
-  if (!problem && moneyInCny()) renderAll();  // a new rate: the amounts change
+  if (!problem && (moneyInCny() || costRateWanted)) renderAll();  // a new rate: the amounts change
   if (!FX.rate && explicit) alert(tr("fx.no_rate_error"));
 }
 
@@ -97,4 +98,4 @@ $("fx-refresh").addEventListener("click", () => fxRefresh(true));
 fxShow();
 if (moneyInCny() && Date.now() - FX.rate.fetched > FX_FRESH_MS) fxRefresh(false);
 // the page stays open all day: while yuan is shown the rate follows the market (not under an open window)
-setInterval(() => { if (moneyInCny() && !document.querySelector("dialog[open]")) fxRefresh(false); }, FX_FRESH_MS);
+setInterval(() => { if ((moneyInCny() || costRateWanted) && !document.querySelector("dialog[open]")) fxRefresh(false); }, FX_FRESH_MS);

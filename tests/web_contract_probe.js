@@ -4,7 +4,7 @@
    test checks that nothing but the account tab's own calls ever leaves the page. No network: sb and fetch are stubbed. */
 
 (async () => {
-  const out = { calls: [], froms: [], accountCalls: [], issueCalls: [], fetches: [], files: [], checks: {}, error: null };
+  const out = { calls: [], froms: [], accountCalls: [], issueCalls: [], costCalls: [], fetches: [], files: [], checks: {}, error: null };
   try {
     const F = window.__FIXTURE__;
     const reload = async () => { setData(JSON.parse(JSON.stringify(F))); renderAll(); };
@@ -21,12 +21,14 @@
         out.issueCalls.push(args);
         return { data: { id: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee", code: `W${100 + out.issueCalls.length}` }, error: null };
       }
+      if (fn === "web_api_version") return { data: 25, error: null };  // read only
+      if (fn === "web_receipt_costs") { out.costCalls.push(args); return { data: { ok: true }, error: null }; }
       out.calls.push({ fn, args });
       return { data: null, error: { message: "not in this test" } };
     };
     sb.functions = { invoke: async (name, opts) => { out.accountCalls.push({ fn: name, body: opts.body }); return { data: { ok: true }, error: null }; } };
     sb.from = (table) => { out.froms.push(table); return {}; };
-    const FX = { result: "success", base_code: "CNY", time_last_update_unix: 1794614551, rates: { VND: 3846.153846 } };
+    const FX = { result: "success", base_code: "CNY", time_last_update_unix: 1794614551, rates: { VND: 3846.153846, USD: 0.14 } };
     window.fetch = async (url) => { out.fetches.push(String(url)); return { ok: true, status: 200, json: async () => FX }; };
     const toB64 = (bytes) => { let s = ""; for (const b of bytes) s += String.fromCharCode(b); return btoa(s); };
     saveFile = (name, bytes) => out.files.push({ name, b64: toB64(bytes) });
@@ -143,6 +145,33 @@
     out.checks.stockSorted = codes.join() === codes.slice().sort((a, b) => a.localeCompare(b, "vi", { numeric: true })).join() && codes.length > 1;
     out.checks.stockHeads = [...$("stock-table").querySelectorAll("thead th")].map((th) => th.textContent.trim()).slice(0, 8).join();
     out.checks.stockFirst = [...$("stock-table").querySelectorAll("tbody tr:first-child td")].slice(0, 3).map((td) => td.textContent);
+    // import prices: nothing for staff; the owner sees them, edits them from the receipt, picks the currency
+    const receipt = data.documents.find((d) => d.kind === "receipt");
+    const heads = () => [...$("stock-table").querySelectorAll("thead th")].map((th) => th.textContent.trim());
+    const editButton = () => [...document.querySelectorAll("#dlg-buttons button")].some((b) => b.textContent === tr("cost.edit_btn"));
+    setRole("editor", "NV");
+    renderAll();
+    showOrder(receipt.id);
+    out.checks.costStaff = { heads: heads().includes(tr("col.cost")), bar: shown($("stock-costs")), total: shown($("stock-total")),
+                             receipts: $("receipts-table").textContent.includes(tr("col.cost_value")), button: editButton() };
+    dlg.close();
+    setRole("desktop", "Chủ", true);
+    renderAll();
+    out.checks.costHeads = heads().slice(8, 10).join();
+    out.checks.costTotal = $("stock-total").textContent;
+    const column = [...$("receipts-table").querySelectorAll("thead th")].findIndex((th) => th.textContent.trim() === tr("col.cost_value"));
+    out.checks.costReceipt = $("receipts-table").querySelector("tbody tr").children[column].textContent;
+    showOrder(receipt.id);
+    await press(tr("cost.edit_btn"));
+    const boxes = () => [...document.querySelectorAll("#dlg-body .cost-input")];
+    $("cost-cur").value = "USD";
+    typeIn(boxes()[0], "25.000");
+    try { await press(tr("cost.save")); out.checks.costBad = ""; } catch (e) { out.checks.costBad = String(e.message).replace(/^[^:]*: /, "").replaceAll("“", '"').replaceAll("”", '"'); }
+    typeIn(boxes()[0], "2,5");
+    await press(tr("cost.save"));
+    document.querySelector('#stock-costs [data-cost="USD"]').click(); await wait(); await wait();
+    out.checks.costDollar = $("stock-total").textContent;
+    document.querySelector('#stock-costs [data-cost="VND"]').click(); await wait();
     out.checks.zoom = document.documentElement.style.zoom;
     out.checks.scaleOwner = shown($("ui-scale").parentElement);
     setRole("desktop", "Quan ly", false);

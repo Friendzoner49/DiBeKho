@@ -52,7 +52,7 @@ def find_chrome():
 
 CHROME = find_chrome()
 needs_chrome = pytest.mark.skipif(CHROME is None, reason="Chrome is not installed")
-TABLES = ("products", "customers", "suppliers", "documents", "document_lines", "stock_movements", "meta")
+TABLES = ("products", "customers", "suppliers", "documents", "document_lines", "receipt_costs", "stock_movements", "meta")
 
 
 class Quiet(http.server.SimpleHTTPRequestHandler):
@@ -68,7 +68,8 @@ def test_the_page_has_no_code_that_writes():
         if path.name in ("config.js", "config.example.js"):
             continue
         text = re.sub(r"/\*.*?\*/", "", path.read_text(encoding="utf-8"), flags=re.S)
-        found += [f"{path.name}: {w}" for w in WRITE_CALLS if w in text]
+        # web_receipt_costs (cloud 025) is not the old web_receipt
+        found += [f"{path.name}: {w}" for w in WRITE_CALLS if w in text.replace("web_receipt_costs", "")]
         writes = re.findall(r"\.(?:insert|update|delete|upsert)\(", text.replace(".sel.delete(", ""))  # a Set's delete is fine
         found += [f"{path.name}: {m}" for m in writes]
     assert not found, found
@@ -76,7 +77,7 @@ def test_the_page_has_no_code_that_writes():
     for path in (ROOT / "webapp").glob("*.js"):
         rpcs |= set(re.findall(r"""sb\.rpc\(\s*["'](\w+)["']""", path.read_text(encoding="utf-8")))
     assert rpcs <= {"sync_pull", "web_setting_set", "web_accounts_list", "web_account_set_role", "web_account_revoke",
-                    "web_issue", "web_issue_edit", "web_issue_money", "web_api_version", "log_list", "log_get", "web_letterhead_set"} | {""}, rpcs  # web_letterhead_set: Thông tin công ty (cloud 024); web_issue_money + web_api_version (read only): a yuan note (cloud 022); web_issue_edit: the owner corrects a note (cloud 021); log_list/log_get: maychinh reads the logs (cloud 017); web_issue: the owner's Phiếu xuất kho takes the stock (cloud 015)
+                    "web_issue", "web_issue_edit", "web_issue_money", "web_api_version", "log_list", "log_get", "web_letterhead_set", "web_receipt_costs"} | {""}, rpcs  # web_receipt_costs: the owner's import prices (cloud 025); web_letterhead_set: Thông tin công ty (cloud 024); web_issue_money + web_api_version (read only): a yuan note (cloud 022); web_issue_edit: the owner corrects a note (cloud 021); log_list/log_get: maychinh reads the logs (cloud 017); web_issue: the owner's Phiếu xuất kho takes the stock (cloud 015)
 
 
 def _shop(conn):
@@ -92,7 +93,8 @@ def _shop(conn):
                               customer_id=cust, location_set=False)
         stock.transfer(conn, date(2026, 11, 2), stock.MAIN, stock.OFFICE, [stock.Line(a, 10)])
     receipts.save(conn, receipts.ReceiptInput(date(2026, 11, 1), receipts.SUPPLIER, supplier_name="Cua khau",
-                                              lines=[receipts.ReceiptLineInput(50, a),
+                                              cost_currency="VND",
+                                              lines=[receipts.ReceiptLineInput(50, a, unit_cost=1000),
                                                      receipts.ReceiptLineInput(20, b)]))
     return {"a": a, "b": b, "cust": cust}
 
@@ -116,7 +118,7 @@ def _run_page(pg, tmp_path, probe="web_contract_probe.js", extra="", head=""):
                for t in TABLES}
     fixture = {"products": fixture["products"], "customers": fixture["customers"], "suppliers": fixture["suppliers"],
                "documents": fixture["documents"], "lines": fixture["document_lines"],
-               "movements": fixture["stock_movements"], "meta": fixture["meta"]}
+               "costs": fixture["receipt_costs"], "movements": fixture["stock_movements"], "meta": fixture["meta"]}
     site = tmp_path / "site"
     shutil.rmtree(site, ignore_errors=True)
     shutil.copytree(ROOT / "webapp", site, ignore=shutil.ignore_patterns("config.js"))
@@ -160,7 +162,7 @@ def test_the_page_only_looks_and_makes_a_stock_issue_note_the_app_takes(cloud_sh
 
     # nothing but the account tab's calls left the page; the rate is the only thing fetched, once
     assert out["calls"] == [] and out["froms"] == []
-    assert out["fetches"] == ["https://api.fxratesapi.com/latest?base=CNY&currencies=VND"] and checks["fxFetches"] == 1
+    assert out["fetches"] == ["https://api.fxratesapi.com/latest?base=CNY&currencies=VND,USD"] and checks["fxFetches"] == 1
     assert checks["gone"] == []
 
     # who sees what: the overview only for the main machine's role, the issue note for it and staff
@@ -211,6 +213,17 @@ def test_the_page_only_looks_and_makes_a_stock_issue_note_the_app_takes(cloud_sh
     assert checks["fxOn"] and "3.846" in checks["fxInfo"] and checks["fxMoney"] == "¥1.000"
     assert checks["fxCustomer"] == "¥0,13" and checks["fxKpi"].startswith("¥") and "đ" not in checks["fxKpi"]
     assert checks["fxIssueAmount"] == "¥200"  # prices typed in yuan while ¥ is shown (user, 15/11/2026)
+
+    # import prices (29/11/2026): the owner only; columns, total, "Sửa giá nhập" sends prices and nothing else
+    assert checks["costStaff"] == {"heads": False, "bar": False, "total": False, "receipts": False, "button": False}
+    assert checks["costHeads"] == "Đơn giá nhập,Giá trị tồn"
+    assert checks["costTotal"].startswith("Tổng giá trị kho theo giá nhập: 42.000 ₫")  # 42 of SP001 × 1000
+    assert "1 dòng chưa có giá nhập" in checks["costTotal"]
+    assert checks["costReceipt"] == "50.000 ₫ · 1 dòng chưa có giá nhập"
+    assert checks["costBad"].startswith('Đơn giá "25.000" không đúng')
+    [saved] = out["costCalls"]
+    assert saved["p"]["currency"] == "USD" and [ln["unit_cost"] for ln in saved["p"]["lines"]] == [2.5, None]
+    assert checks["costDollar"].startswith("Tổng giá trị kho theo giá nhập: ≈ $")
 
     # stock list and interface size, as before
     assert checks["stockSorted"] and checks["zoom"] == "1"

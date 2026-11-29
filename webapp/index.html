@@ -104,6 +104,8 @@
         <label class="check"><input id="stock-low" type="checkbox"> <span data-i18n="stock.only_low"></span></label>
       </div>
       <p id="stock-banner" class="banner hidden"></p>
+      <p id="stock-total" class="cost-total hidden"></p>
+      <div id="stock-costs" class="row wrap cost-bar hidden"></div>
       <div id="stock-table"></div>
       <p id="stock-summary" class="hint"></p>
     </div>
@@ -206,6 +208,7 @@
       <h1 data-i18n="nav.receipts"></h1>
       <p class="hint" data-i18n="receipts.hint"></p>
       <h2 data-i18n="receipts.list"></h2>
+      <div id="receipts-costs" class="row wrap cost-bar hidden"></div>
       <div id="receipts-table"></div>
     </div>
 
@@ -312,6 +315,7 @@
 <script src="config.js"></script>
 <script src="i18n.js"></script>
 <script src="stats.js"></script>
+<script src="costs.js"></script>
 <script src="app.js"></script>
 <script src="views.js"></script>
 <script src="dashboard.js"></script>

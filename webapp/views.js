@@ -148,28 +148,29 @@ function orderDetailHtml(d) {
     ...(d.source_file ? [[tr("detail.file"), d.source_file]] : []),
   ].filter(([, v]) => v !== "" && v !== null && v !== undefined);
   const receipt = d.kind === "receipt";
-  const worth = receipt ? DibeStats.receiptLines(lines, DibeStats.latestPrices(data)) : null;
+  // a receipt: the import prices, for the owner; nothing about money for the others
+  const worth = receipt && isOwner() ? DibeCosts.receiptLines(costData().ix, d, costData().newest) : null;
+  const byLine = new Map((worth || []).map((v) => [v.line_id, v]));
   const rows = lines.map((l, i) => {
     const p = productById[l.product_id] || {};
-    // a receipt: estimated, each in its own money
-    const money = (key) => (!receipt ? fmtNative(l[key === "price" ? "unit_price" : "amount"], d, false) :
-      worth[i][key] === null ? "—" : fmtNative(worth[i][key], { currency: worth[i].currency }, false));
+    const cost = byLine.get(l.id);
+    const money = receipt
+      ? (!worth ? "" : `<td class="num">${esc(oneCost(cost.cost, cost.currency))}</td><td class="num">${esc(oneCost(cost.amount, cost.currency))}</td>`)
+      : `<td class="num">${esc(fmtNative(l.unit_price, d, false))}</td><td class="num">${esc(fmtNative(l.amount, d, false))}</td>`;
     return `<tr><td>${esc(p.code || "?")}</td><td>${esc(pn(p))} ${esc(pnOther(p))}</td>` +
            `<td>${esc(p.spec || "")}</td>${perLine ? `<td>${esc(placeName(l.location_id))}</td>` : ""}<td class="num">${fmtQty(l.qty)}</td>` +
-           `<td class="num">${esc(money("price"))}</td><td class="num">${esc(money("amount"))}</td>` +
+           money +
            `<td>${esc(l.note)}</td></tr>`;
   });
   const head = [tr("col.code"), tr("col.product"), tr("col.spec"), ...(perLine ? [tr("col.place")] : []), tr("col.qty_short"),
-                ...(!receipt ? [tr("col.unit_price"), tr("col.amount")] : [tr("col.est_price"), tr("col.est_amount")]),
+                ...(!receipt ? [tr("col.unit_price"), tr("col.amount")] : worth ? [tr("col.cost"), tr("col.cost_amount")] : []),
                 tr("col.note")];
   let total = "";
-  if (receipt) {
-    const sum = DibeStats.receiptValue(worth);
-    const text = receiptValueText({ ...sum, unpriced: 0 });
-    const named = tr("receipt_value.total", { total: text });
-    total = `<p><b>${esc(named)}</b>` +
-      (sum.unpriced ? esc(` · ${tr("receipt_value.unpriced", { count: sum.unpriced })}`) : "") + "</p>" +
-      `<p class="hint">${esc(tr("receipt_value.hint"))}</p>`;
+  if (worth) {
+    const sum = DibeCosts.total(worth);
+    total = `<p><b>${esc(tr("cost.receipt_total", { total: costText(sum.sums) }))}</b>` +
+      (sum.unpriced ? esc(` · ${tr("cost.unpriced", { count: sum.unpriced })}`) : "") + "</p>" +
+      `<p class="hint">${esc(tr(isReturn(d) ? "cost.return_hint" : "cost.receipt_hint"))}</p>`;
   }
   return `<dl class="info">${info.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl>` +
     plainTable(head, rows, perLine ? 4 : 3) + total;
@@ -179,7 +180,51 @@ function showOrder(id) {
   const d = docById[id];
   if (!d) return;
   const buttons = canEditIssue(d) ? [{ label: tr("issue.edit_btn"), run: async () => { openIssueForm(d); return false; } }] : [];
+  if (canEditCosts(d)) buttons.push({ label: tr("cost.edit_btn"), run: async () => { openCostForm(d); return false; } });
   openDialog(`${kindName(d.kind)} ${d.code || ""}`.trim(), orderDetailHtml(d), buttons, buttons.length ? tr("btn.close") : null);
+}
+
+/* "Sửa giá nhập" (the owner, 29/11/2026; cloud 025): currency and unit prices only, never the goods or the stock. */
+
+const canEditCosts = (d) => isOwner() && d.kind === "receipt" && d.status === "active" && !isReturn(d);
+
+function openCostForm(d) {
+  const { ix } = costData();
+  const lines = ix.lines.get(d.id) || [];
+  const prices = DibeCosts.ofReceipt(ix, d);
+  const currency = ([...prices.values()][0] || {}).currency || costViewNow;
+  const typed = (l) => { const p = prices.get(l.id); return p && p.cost !== null ? String(p.cost).replace(".", ",") : ""; };
+  const rows = lines.map((l) => {
+    const p = productById[l.product_id] || {};
+    return `<tr><td>${esc(p.code || "?")}</td><td>${esc(pn(p))} ${esc(pnOther(p))}</td><td>${esc(p.spec || "")}</td>` +
+      `<td class="num">${fmtQty(l.qty)}</td><td class="yellow"><input class="qty cost-input" inputmode="decimal" data-line="${esc(l.id)}" value="${esc(typed(l))}"></td></tr>`;
+  });
+  const names = { VND: tr("cost.currency_vnd"), CNY: tr("cost.currency_cny"), USD: tr("cost.currency_usd") };
+  let changed = false;
+  const body = openDialog(`${tr("cost.edit_btn")} ${d.code || ""}`.trim(),
+    `<p class="hint">${esc(tr("cost.edit_hint"))}</p><label>${esc(tr("cost.currency"))}<select id="cost-cur" class="cost-cur">` +
+    DibeCosts.CURRENCIES.map((c) => `<option value="${c}"${c === currency ? " selected" : ""}>${COST_SIGNS[c]}  ${esc(names[c])}</option>`).join("") +
+    "</select></label>" + plainTable([tr("col.code"), tr("col.product"), tr("col.spec"), tr("col.qty_short"), tr("col.cost")], rows, 3),
+    [{ label: tr("cost.save"), primary: true, run: () => saveCosts(d, body) }], null,
+    { dirty: () => changed, question: tr("cost.confirm_close") });
+  body.oninput = () => { changed = true; };
+}
+
+async function saveCosts(d, body) {
+  const currency = body.querySelector("#cost-cur").value;
+  const lines = [...body.querySelectorAll(".cost-input")].map((box) => {
+    const value = DibeCosts.parsePrice(box.value);
+    if (Number.isNaN(value)) { box.focus(); fail(tr("cost.bad_price", { text: box.value })); }
+    return { line_id: box.dataset.line, unit_cost: value || null };  // 0 = left blank, as in the app
+  });
+  const typed = lines.filter((l) => l.unit_cost !== null).map((l) => DibeCosts.ownText(l.unit_cost, currency, numLocale()));
+  if (!confirm(tr("cost.confirm", { code: d.code, n: typed.length, prices: typed.slice(0, 8).join("; ") || "—" }))) return false;
+  const { data: version, error: vErr } = await sb.rpc("web_api_version");
+  if (vErr || !(Number(version) >= 25)) fail(tr("cost.need_sql"));
+  const { error } = await sb.rpc("web_receipt_costs", { p: { document_id: d.id, currency, lines } });
+  if (error) fail(error.message || String(error));
+  await loadAll();
+  return true;
 }
 
 /** Phiếu chuyển hàng… / Phiếu dùng thử… / Phiếu kiểm kê… (the app's lists inside Kiểm kê). */

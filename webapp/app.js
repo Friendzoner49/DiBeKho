@@ -31,7 +31,7 @@ const statusName = (s) => (s === "active" ? "" : tr(`status.${s}`));
 const placeName = (id) => (id === 1 || id === 2 || id === 3 ? tr(`place.${id}`) : "");
 
 const $ = (id) => document.getElementById(id);
-const data = { products: [], customers: [], suppliers: [], documents: [], lines: [], movements: [], meta: {} };
+const data = { products: [], customers: [], suppliers: [], documents: [], lines: [], movements: [], costs: [], meta: {} };
 let productById = {}, customerById = {}, supplierById = {}, docById = {}, linesByDoc = {}, stockByProduct = {};
 let userRole = "", userName = "", currentUserId = "";
 let lowDefault = 30;  // the app's alarm level (meta low_stock_default; 0 = off)
@@ -309,6 +309,60 @@ $("ph-drawer").addEventListener("click", (e) => {
 });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("ph-drawer").classList.contains("hidden")) phoneMenu(false); });
 
+/* ---------------------------------------------------------------- import prices: the owner's, their own view (costs.js) */
+
+const COST_VIEW_KEY = "dibekho_cost_view";
+const COST_SIGNS = { VND: "₫", CNY: "¥", USD: "$" };
+let costViewNow = (() => { try { const v = store("localStorage").getItem(COST_VIEW_KEY); return DibeCosts.CURRENCIES.includes(v) ? v : "VND"; } catch (e) { return "VND"; } })();
+let costCache = null;
+let costRateWanted = false;  // prices on screen are converted: fx.js keeps the rate fresh and redraws
+let costRateAsked = 0;
+
+function costData() {
+  if (!costCache) { const ix = DibeCosts.index(data); costCache = { ix, newest: DibeCosts.latest(ix) }; }
+  return costCache;
+}
+
+const costText = (sums) => DibeCosts.text(sums, costViewNow, FX.rate, numLocale());
+const oneCost = (value, currency) => (value === null ? "—" : costText({ [currency]: value }));
+/** One number to sort by. */
+const costSort = (sums) => {
+  const all = DibeCosts.converted(sums, costViewNow, FX.rate);
+  return all !== null ? all : Object.values(sums).reduce((a, b) => a + b, 0);
+};
+
+/** "Xem gia nhap bang" (dong, yuan, dollar) above a table, with the rate used. used: currencies of the prices shown. */
+function costBar(id, used) {
+  const box = $(id);
+  box.classList.toggle("hidden", !isOwner());
+  if (!isOwner()) return;
+  const needed = [...used].some((c) => c !== costViewNow) ? [...new Set([...used, costViewNow])].filter((c) => c !== "VND") : [];
+  let info = "";
+  if (needed.length) {
+    costRateWanted = true;
+    const stale = needed.some((c) => !DibeCosts.vndPer(FX.rate, c)) || Date.now() - FX.rate.fetched > FX_FRESH_MS;
+    // once a minute at most: the answer redraws the page, which comes back here
+    if (stale && Date.now() - costRateAsked > 60000) {
+      costRateAsked = Date.now();
+      setTimeout(() => fxRefresh(false), 0);
+    }
+    const parts = ["USD", "CNY"].filter((c) => needed.includes(c) && DibeCosts.vndPer(FX.rate, c))
+      .map((c) => `1 ${COST_SIGNS[c]} = ${fmtVnd(Math.round(DibeCosts.vndPer(FX.rate, c)))} ₫`);
+    info = parts.length ? [...parts, tr("cost.rate_time", { when: fxTime(FX.rate.updated) })].join(" · ") : tr("cost.no_rate");
+  }
+  box.innerHTML = `<span>${esc(tr("cost.view"))}</span><div class="seg">` + DibeCosts.CURRENCIES.map((c) =>
+    `<button type="button" data-cost="${c}" class="${c === costViewNow ? "on" : ""}">${COST_SIGNS[c]}</button>`).join("") +
+    `</div><span class="hint">${esc(info)}</span>`;
+}
+
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-cost]");
+  if (!b) return;
+  costViewNow = b.dataset.cost;
+  keep(COST_VIEW_KEY, costViewNow);  // fx.js
+  renderAll();
+});
+
 /* ---------------------------------------------------------------- data */
 
 async function fetchAll(table, key = "id") {
@@ -323,16 +377,17 @@ async function fetchAll(table, key = "id") {
 }
 
 /** The tables the web reads (tests/test_web_loads_all_tables.py keeps this list complete). */
-const WEB_TABLES = ["products", "customers", "suppliers", "documents", "document_lines", "stock_movements", "meta"];
+const WEB_TABLES = ["products", "customers", "suppliers", "documents", "document_lines", "receipt_costs", "stock_movements", "meta"];
 
 async function loadAll() {
   $("load-error").textContent = "";
   try {
-    const [products, customers, suppliers, documents, lines, movements, meta] = await Promise.all([
+    const [products, customers, suppliers, documents, lines, costs, movements, meta] = await Promise.all([
       fetchAll("products"), fetchAll("customers"), fetchAll("suppliers"), fetchAll("documents"),
-      fetchAll("document_lines"), fetchAll("stock_movements"), fetchAll("meta", "key"),
+      fetchAll("document_lines"), fetchAll("receipt_costs"),  // staff get none (cloud 025)
+      fetchAll("stock_movements"), fetchAll("meta", "key"),
     ]);
-    setData({ products, customers, suppliers, documents, lines, movements, meta });
+    setData({ products, customers, suppliers, documents, lines, costs, movements, meta });
   } catch (e) {
     $("load-error").textContent = tr("load.failed", { reason: e.message || e });
     return;
@@ -341,7 +396,8 @@ async function loadAll() {
 }
 
 function setData(d) {
-  Object.assign(data, d, { meta: {} });
+  Object.assign(data, { costs: [] }, d, { meta: {} });
+  costCache = null;
   for (const m of d.meta) data.meta[m.key] = m.value;
   productById = {}; customerById = {}; supplierById = {}; docById = {}; linesByDoc = {}; stockByProduct = {};
   for (const p of data.products) productById[p.id] = p;
@@ -480,13 +536,26 @@ function renderStock() {
   const all = activeProducts();
   const items = all.filter((p) => (!onlyLow || isLow(p)) &&
     (!f || matches(f, `${p.code} ${p.name_vi} ${p.name_zh} ${p.spec} ${p.variant} ${p.category} ${p.stock_note}`)));
+  const priced = isOwner();
+  const newest = priced ? costData().newest : new Map();
+  const price = (p) => newest.get(p.id) || { cost: null, currency: "" };
+  const value = (p) => (price(p).cost === null ? null : Math.round(stockOf(p.id).total * price(p).cost * 100) / 100);
+  const priceText = (p) => oneCost(price(p).cost, price(p).currency);
+  const valueText = (p) => oneCost(value(p), price(p).currency);
+  const total = DibeCosts.stockTotal(items.map((p) => ({ qty: stockOf(p.id).total, cost: price(p).cost, currency: price(p).currency })));
+  $("stock-total").classList.toggle("hidden", !priced);
+  $("stock-total").innerHTML = `<b>${esc(tr("cost.stock_total", { total: costText(total.sums) }))}</b>` +
+    (total.unpriced ? esc(` · ${tr("cost.unpriced", { count: total.unpriced })}`) : "");
+  $("stock-total").title = tr("cost.stock_tip");
+  costBar("stock-costs", new Set(items.map((p) => price(p).currency).filter(Boolean)));
   if (PHONE) {
     // a phone: one card per product, nothing to scroll sideways; long names wrap in full (variants differ at the end)
     $("stock-table").innerHTML = '<div class="pcards">' + items.map((p) => {
       const s = stockOf(p.id), cls = s.total < 0 ? " neg" : isLow(p) ? " low" : "";
       const sub = [p.code, p.spec, p.variant].filter(Boolean).map(esc).join(" · ");
       return `<div class="pcard${cls}"><div class="pc-main"><div class="pc-name">${esc(pn(p))}</div>` +
-        `<div class="pc-sub">${sub}</div><div class="pc-sub">${esc(tr("place.1"))} ${fmtQty(s[1])} · ${esc(tr("place.2"))} ${fmtQty(s[2])} · ${esc(tr("place.3"))} ${fmtQty(s[3])}</div></div>` +
+        `<div class="pc-sub">${sub}</div><div class="pc-sub">${esc(tr("place.1"))} ${fmtQty(s[1])} · ${esc(tr("place.2"))} ${fmtQty(s[2])} · ${esc(tr("place.3"))} ${fmtQty(s[3])}</div>` +
+        (priced && price(p).cost !== null ? `<div class="pc-sub">${esc(tr("col.cost"))} ${esc(priceText(p))} · ${esc(tr("col.stock_value"))} ${esc(valueText(p))}</div>` : "") + "</div>" +
         `<div class="pc-total"><span>${fmtQty(s.total)}</span><small>${esc(p.unit || "")}</small></div></div>`;
     }).join("") + "</div>";
   } else buildTable("stock-table", [
@@ -498,6 +567,12 @@ function renderStock() {
     { label: tr("col.category"), get: (p) => p.category },
     { label: tr("col.unit"), get: (p) => p.unit },
     { label: tr("col.stock"), get: (p) => stockOf(p.id).total, num: true, cls: "num strong", html: (p) => fmtQty(stockOf(p.id).total) },
+    ...(priced ? [
+      { label: tr("col.cost"), num: true, cls: "num", html: (p) => esc(priceText(p)),
+        get: (p) => (price(p).cost === null ? null : costSort({ [price(p).currency]: price(p).cost })) },
+      { label: tr("col.stock_value"), num: true, cls: "num", html: (p) => esc(valueText(p)),
+        get: (p) => (value(p) === null ? null : costSort({ [price(p).currency]: value(p) })) },
+    ] : []),
     { label: tr("col.stock_note"), get: (p) => p.stock_note },
     { label: tr("place.1"), get: (p) => stockOf(p.id)[1], num: true, cls: "num", html: (p) => fmtQty(stockOf(p.id)[1]) },
     { label: tr("place.2"), get: (p) => stockOf(p.id)[2], num: true, cls: "num", html: (p) => fmtQty(stockOf(p.id)[2]) },
@@ -673,18 +748,15 @@ function receiptSource(d) {
   return tr({ return: "source.return", other: "source.other" }[d.receipt_source] || "source.supplier");
 }
 
-/** "12.000.000 ₫ + ¥300 · 2 dòng chưa có giá"; "—" when no line has a price (the app's receipt_page.value_text). */
-function receiptValueText(v) {
-  const money = v.priced ? fmtBoth(v.vnd, v.cny, null, false) : "—";
-  return v.unpriced ? `${money} · ${tr("receipt_value.unpriced", { count: v.unpriced })}` : money;
-}
-
 function renderReceipts() {
   // only active receipts are listed, like the app: replaced (edited) and cancelled ones are left out (user, 13/11/2026)
   const items = data.documents.filter((d) => d.kind === "receipt" && d.status === "active")
     .sort((a, b) => b.doc_date.localeCompare(a.doc_date) || String(b.code).localeCompare(String(a.code), "vi", { numeric: true }));
-  const latest = DibeStats.latestPrices(data);
-  const worth = new Map(items.map((d) => [d.id, DibeStats.receiptValue(DibeStats.receiptLines(linesByDoc[d.id] || [], latest))]));
+  const priced = isOwner();
+  const { ix, newest } = priced ? costData() : { ix: null, newest: null };
+  const worth = new Map(priced ? items.map((d) => [d.id, DibeCosts.total(DibeCosts.receiptLines(ix, d, newest))]) : []);
+  costBar("receipts-costs", new Set([...worth.values()].flatMap((v) => Object.keys(v.sums))));
+  const worthText = (v) => costText(v.sums) + (v.unpriced ? ` · ${tr("cost.unpriced", { count: v.unpriced })}` : "");
   buildTable("receipts-table", [
     { label: tr("col.receipt_date"), get: (d) => d.doc_date },
     { label: tr("col.code"), get: (d) => d.code },
@@ -694,8 +766,8 @@ function renderReceipts() {
     { label: tr("col.items"), get: (d) => (linesByDoc[d.id] || []).length, num: true, cls: "num" },
     { label: tr("col.total_qty"), get: (d) => (linesByDoc[d.id] || []).reduce((a, l) => a + l.qty, 0), num: true, cls: "num",
       html: (d) => fmtQty((linesByDoc[d.id] || []).reduce((a, l) => a + l.qty, 0)) },
-    { label: tr("col.est_value"), num: true, cls: "num", html: (d) => esc(receiptValueText(worth.get(d.id))),
-      get: (d) => (worth.get(d.id).priced ? moneyValue(worth.get(d.id).vnd, worth.get(d.id).cny) : null) },
+    ...(priced ? [{ label: tr("col.cost_value"), num: true, cls: "num", html: (d) => esc(worthText(worth.get(d.id))),
+      get: (d) => (worth.get(d.id).priced ? costSort(worth.get(d.id).sums) : null) }] : []),
     { label: tr("col.note"), get: (d) => d.note },
   ], items, { select: "one", open: (d) => showOrder(d.id), empty: tr("receipts.none") });
 }

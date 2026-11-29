@@ -237,6 +237,9 @@ select.lang { height: 36px; font-size: 14px; }
 .seg button { height: 36px; min-width: 48px; border: none; border-radius: 0; background: var(--surface); font-size: 16px; font-weight: 600; color: var(--muted); }
 .seg button + button { box-shadow: inset 1px 0 0 var(--border-strong); }
 .seg button.on { background: var(--primary); color: var(--primary-foreground); }
+.cost-bar { align-items: center; }
+.cost-total { font-size: 18px; }
+select.cost-cur { margin: 0 0 8px 8px; }
 #fx-refresh { height: 36px; width: 36px; padding: 0; font-size: 16px; color: var(--muted); }
 #fx-info { flex: 0 0 100%; margin: 0 2px; font-size: 13px; white-space: pre-line; }
 
