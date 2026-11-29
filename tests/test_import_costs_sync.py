@@ -50,6 +50,59 @@ def test_a_staff_account_never_receives_prices_but_does_not_fall_behind(tmp_path
     b.close()
 
 
+def test_a_line_deleted_by_an_app_without_prices_takes_its_price_along(tmp_path, cloud):  # noqa: F811
+    """An older app (restore / delete all on shared data) deletes lines and knows nothing of receipt_costs: a price
+    left behind would stop every machine that pulls it."""
+    a, b = _shop(tmp_path, cloud)
+    b.close()
+    _priced(a, 2, 5, 3)
+    twoway.sync_round(a, cloud, OWNER, "A")
+    pulled = cloud.rpc("sync_pull", {"p_after": 0}, OWNER)
+    line = pulled["tables"]["receipt_costs"][0]["line_id"]
+    assert cloud.rpc("sync_push", {"p_device": "old", "p_expected": pulled["max_rev"],
+                                   "p_batch": {"document_lines": [{"id": line, "deleted": True}]}}, OWNER)["ok"]
+    new = db.connect(tmp_path / "c.sqlite")
+    twoway.start_from_cloud(new)
+    twoway.sync_round(new, cloud, OWNER, "C")
+    assert new.execute("SELECT COUNT(*) FROM receipt_costs").fetchone()[0] == 0
+    twoway.sync_round(a, cloud, OWNER, "A")
+    assert a.execute("SELECT COUNT(*) FROM receipt_costs").fetchone()[0] == 0
+    a.close()
+    new.close()
+
+
+def test_an_older_app_writing_the_same_lines_again_keeps_the_prices(tmp_path, cloud):  # noqa: F811
+    """Its restore marks every line deleted and writes them again in one push."""
+    a, b = _shop(tmp_path, cloud)
+    b.close()
+    _priced(a, 2, 5, 3)
+    twoway.sync_round(a, cloud, OWNER, "A")
+    pulled = cloud.rpc("sync_pull", {"p_after": 0}, OWNER)
+    lines = [{k: v for k, v in r.items() if k != "rev"} for r in pulled["tables"]["document_lines"]]
+    batch = {"document_lines": [{"id": r["id"], "deleted": True} for r in lines] + lines}
+    assert cloud.rpc("sync_push", {"p_device": "old", "p_expected": pulled["max_rev"], "p_batch": batch}, OWNER)["ok"]
+    live = "select count(*) as n from public.receipt_costs where not deleted"
+    assert cloud.session.query(live)[0]["n"] == 1
+    a.close()
+
+
+def test_staff_and_viewers_cannot_read_the_price_table_directly(tmp_path, cloud):  # noqa: F811
+    a, b = _shop(tmp_path, cloud)
+    b.close()
+    _priced(a, 2, 5, 3)
+    twoway.sync_round(a, cloud, OWNER, "A")
+    cloud.session.query("grant select on public.receipt_costs to authenticated")  # Supabase's default grant
+    count = "select count(*) as n from public.receipt_costs"
+    try:
+        cloud.session.query("set role authenticated")
+        assert cloud.session.query(count, sub=OWNER)[0]["n"] == 1
+        assert cloud.session.query(count, sub=STAFF)[0]["n"] == 0
+        assert cloud.session.query(count, sub=VIEWER)[0]["n"] == 0
+    finally:
+        cloud.session.query("reset role")
+    a.close()
+
+
 def test_prices_in_a_staff_batch_are_dropped(cloud):  # noqa: F811
     cloud.rpc("push_request_send", {"p_device": "B", "p_base": 0, "p_summary": [],
                                     "p_batch": {"receipt_costs": [{"id": "x"}]}}, STAFF)

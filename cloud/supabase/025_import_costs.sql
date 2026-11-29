@@ -6,6 +6,9 @@
 --    stayed below core_max_rev() would have every request closed as stale. 'costs' says whether they were included.
 -- 3. push_request_send drops them from a staff batch.
 -- 4. web_receipt_costs: the web's 'Sửa giá nhập' button. Prices only, never the goods or the stock.
+-- 5. A line deleted takes its price along, also when the writer knows nothing of prices (an older app restoring or
+--    deleting all): a price left without its line would stop every machine that pulls it. Checked when the write ends,
+--    so a restore that deletes a line and writes it again keeps the price.
 
 create or replace function public.web_api_version() returns integer language sql immutable as $$
     select 25
@@ -29,6 +32,18 @@ create trigger receipt_costs_touch before insert or update on public.receipt_cos
 alter table public.receipt_costs enable row level security;
 drop policy if exists receipt_costs_read on public.receipt_costs;
 create policy receipt_costs_read on public.receipt_costs for select using (public.my_role() = 'desktop');
+
+create or replace function public.receipt_costs_follow_line() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+    if exists (select 1 from document_lines where id = new.id and deleted) then
+        update receipt_costs set deleted = true, origin = new.origin where line_id = new.id and not deleted;
+    end if;
+    return null;
+end $$;
+drop trigger if exists receipt_costs_follow on public.document_lines;
+create constraint trigger receipt_costs_follow after update on public.document_lines
+    deferrable initially deferred for each row when (new.deleted) execute function public.receipt_costs_follow_line();
 
 create or replace function public.core_tables() returns text[] language sql immutable as $$
     select array['suppliers', 'customers', 'products', 'product_aliases', 'ignored_lines', 'documents',

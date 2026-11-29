@@ -58,7 +58,8 @@ def _shop(conn, ws):
     first = receipts.save(conn, receipts.ReceiptInput(date(2026, 11, 1), receipts.SUPPLIER, supplier_name="Cửa khẩu",
                                                       lines=[receipts.ReceiptLineInput(50, a)]))
     receipts.save(conn, receipts.ReceiptInput(date(2026, 11, 1), receipts.SUPPLIER, supplier_name="Cửa khẩu",
-                                              lines=[receipts.ReceiptLineInput(60, a), receipts.ReceiptLineInput(5, b)]),
+                                              cost_currency="USD", lines=[receipts.ReceiptLineInput(60, a, unit_cost=2.5),
+                                                                          receipts.ReceiptLineInput(5, b)]),
                   replaces=first)
     with db.transaction(conn):
         stock.transfer(conn, date(2026, 11, 2), stock.MAIN, stock.OFFICE, [stock.Line(a, 7)])
@@ -77,6 +78,8 @@ def _picture(conn):
                           "JOIN documents d ON d.id = l.document_id JOIN products p ON p.id = l.product_id")),
         "replaced_first": q("SELECT status FROM documents WHERE code = 'HV001' ORDER BY id"),
         "stock": sorted(stock.stock_levels(conn, by_location=True).items()),
+        "costs": sorted(q("SELECT p.code, c.currency, IFNULL(c.unit_cost, -1) FROM receipt_costs c "
+                          "JOIN document_lines l ON l.id = c.line_id JOIN products p ON p.id = l.product_id")),
         "customers": q("SELECT name, phone FROM customers ORDER BY name"),
         "suppliers": q("SELECT name FROM suppliers ORDER BY name"),
         "aliases": q("SELECT a.key, p.code FROM product_aliases a JOIN products p ON p.id = a.product_id ORDER BY a.key"),
