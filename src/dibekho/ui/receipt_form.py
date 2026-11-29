@@ -13,6 +13,7 @@ from datetime import date
 from PySide6.QtCore import QEvent, Qt
 from PySide6.QtWidgets import (
     QButtonGroup,
+    QComboBox,
     QDialog,
     QFormLayout,
     QHBoxLayout,
@@ -27,10 +28,11 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from dibekho.core import activity, catalog, receipts
+from dibekho.core import activity, catalog, costs, fx, receipts
 from dibekho.core.receipts import NAMED, OTHER, RETURN, SUPPLIER, NewProduct, ReceiptInput, ReceiptLineInput
 from dibekho.core.text import fmt_money, fmt_qty, unaccent
-from dibekho.i18n import t
+from dibekho.i18n import language, t
+from dibekho.ui import cost_switch
 from dibekho.ui.common import (
     NoWheelCombo,
     NoWheelDate,
@@ -50,7 +52,7 @@ from dibekho.ui.common import (
 )
 from dibekho.ui.catalog_page import ProductEditor
 
-PRODUCT, SPEC, UNIT, QTY, PRICE, NOTE, REMOVE = range(7)
+PRODUCT, SPEC, UNIT, QTY, PRICE, COST, NOTE, REMOVE = range(8)
 
 
 class NewProductDialog(ProductEditor):
@@ -96,6 +98,12 @@ class _Row:
         self.price.setSpecialValueText(" ")
         self.price.setMinimumWidth(120)
         self.price_typed = False  # the user typed it: the app no longer fills it in
+        # the owner, goods that are not a return: the import price per unit (core/costs); 0 shows empty = left blank
+        self.cost = NoWheelSpin()
+        self.cost.setRange(0, 1e12)
+        self.cost.setDecimals(2)
+        self.cost.setSpecialValueText(" ")
+        self.cost.setMinimumWidth(120)
         self.note = QLineEdit()
         self.remove = QPushButton("✕")
         self.remove.setToolTip(t("receipt_form.remove_row"))
@@ -186,6 +194,14 @@ class ReceiptForm(QDialog):
         self.order_label = QLabel(t("receipt_form.order") + ":")
         form.addRow(self.order_label, self.order)
 
+        self.currency = NoWheelCombo()
+        for code in costs.CURRENCIES:
+            self.currency.addItem(f"{cost_switch.SIGNS[code]}  {t(f'cost.currency_{code.lower()}')}", code)
+        self.currency.setCurrentIndex(max(self.currency.findData(ctx.cfg.cost_currency), 0))
+        self.currency.setSizeAdjustPolicy(QComboBox.AdjustToContents)
+        self.currency_label = QLabel(t("receipt_form.cost_currency") + ":")
+        form.addRow(self.currency_label, self.currency)
+
         self.note = QLineEdit()
         form.addRow(t("col.note") + ":", self.note)
         lay.addLayout(form)
@@ -193,18 +209,20 @@ class ReceiptForm(QDialog):
         # 2. lines
         lay.addWidget(QLabel(t("receipt_form.step_lines")))
         lay.addWidget(hint_label(t("receipt_form.lines_hint")))
-        self.table = QTableWidget(0, 7)
+        self.table = QTableWidget(0, 8)
         self.table.setHorizontalHeaderLabels([t("col.product"), t("col.spec"), t("col.unit"), t("col.qty"),
-                                              t("receipt_form.return_price"), t("col.note"), ""])
+                                              t("receipt_form.return_price"), t("col.cost"), t("col.note"), ""])
         header = self.table.horizontalHeader()
         header.setSectionResizeMode(PRODUCT, QHeaderView.Stretch)
-        for col, width in ((SPEC, 120), (UNIT, 80), (QTY, 130), (PRICE, 150), (NOTE, 200), (REMOVE, 50)):
+        for col, width in ((SPEC, 120), (UNIT, 80), (QTY, 130), (PRICE, 150), (COST, 150), (NOTE, 200), (REMOVE, 50)):
             header.setSectionResizeMode(col, QHeaderView.Interactive)
             self.table.setColumnWidth(col, width)
         self.table.verticalHeader().setDefaultSectionSize(40)
         lay.addWidget(self.table)
         self.price_hint = hint_label(t("receipt_form.return_price_hint"))
         lay.addWidget(self.price_hint)
+        self.cost_hint = hint_label(t("receipt_form.cost_hint"))
+        lay.addWidget(self.cost_hint)
         add = QPushButton(t("receipt_form.add_row"))
         add.clicked.connect(lambda: self.add_row())
         add_row = QHBoxLayout()
@@ -260,6 +278,10 @@ class ReceiptForm(QDialog):
     def source(self) -> str:
         return RETURN if self.src_return.isChecked() else OTHER if self.src_other.isChecked() else SUPPLIER
 
+    def costed(self) -> bool:
+        """The import prices are typed here: the owner's receipt, not a customer's return."""
+        return cost_switch.shown(self.ctx) and self.source() != RETURN
+
     def customer_id(self) -> int | None:
         i = self.customer.currentIndex()
         if i > 0 and self.customer.itemText(i) == self.customer.currentText():
@@ -273,9 +295,11 @@ class ReceiptForm(QDialog):
             customer_name=self.customer.currentText().split(" · ")[0].strip(), customer_id=self.customer_id(),
             ref_code=self.order.currentText().strip(), note=self.note.text().strip(),
             lines=[ReceiptLineInput(r.qty.value(), r.product_id, r.new, r.note.text(),
-                                    unit_price=(r.price.value() or None) if self.source() == RETURN else None)
+                                    unit_price=(r.price.value() or None) if self.source() == RETURN else None,
+                                    unit_cost=(r.cost.value() or None) if self.costed() else None)
                    for r in self.rows],
-            location_id=self.location.currentData())
+            location_id=self.location.currentData(),
+            cost_currency=self.currency.currentData() if self.costed() else None)
 
     def dirty(self) -> bool:
         return any(r.qty.value() > 0 for r in self.rows) or self.doc_id is not None
@@ -295,6 +319,8 @@ class ReceiptForm(QDialog):
         self._fill_orders()
         self.order.setCurrentText(data.ref_code)
         self.note.setText(data.note)
+        if data.cost_currency:
+            self.currency.setCurrentIndex(max(self.currency.findData(data.cost_currency), 0))
         for ln in data.lines:
             if ln.product_id and ln.product_id not in self.products and not ln.new:
                 self.dropped += 1  # deleted or merged since the draft was kept
@@ -304,6 +330,7 @@ class ReceiptForm(QDialog):
             row.qty.setValue(ln.qty)
             row.price.setValue(ln.unit_price or 0)
             row.price_typed = True  # a saved receipt or a kept draft: its prices are the user's
+            row.cost.setValue(ln.unit_cost or 0)
             row.note.setText(ln.note)
 
     # ---- rows ------------------------------------------------------------------------------------------------
@@ -317,6 +344,7 @@ class ReceiptForm(QDialog):
         self.table.setCellWidget(r, QTY, row.qty)
         self.table.setCellWidget(r, PRICE, row.price)
         row.price.lineEdit().textEdited.connect(lambda _: setattr(row, "price_typed", True))
+        self.table.setCellWidget(r, COST, row.cost)
         self.table.setCellWidget(r, NOTE, row.note)
         self.table.setCellWidget(r, REMOVE, row.remove)
         for col in (SPEC, UNIT):
@@ -327,6 +355,8 @@ class ReceiptForm(QDialog):
         self.rows.append(row)
         row.qty.installEventFilter(self)
         row.qty.lineEdit().installEventFilter(self)
+        row.cost.installEventFilter(self)
+        row.cost.lineEdit().installEventFilter(self)
         self._show_row(row)
         if not self._loading and not suggested:
             self.table.scrollToBottom()
@@ -436,6 +466,9 @@ class ReceiptForm(QDialog):
         for w in (self.customer, self.customer_label, self.order, self.order_label, self.price_hint):
             w.setVisible(ret)
         self.table.setColumnHidden(PRICE, not ret)
+        self.table.setColumnHidden(COST, not self.costed())
+        for w in (self.currency, self.currency_label, self.cost_hint):
+            w.setVisible(self.costed())
 
     def _fill_suppliers(self):
         """The supplier list of the chosen source; 'Nhà cung cấp khác' starts empty (the user types or clicks)."""
@@ -511,7 +544,8 @@ class ReceiptForm(QDialog):
             return
         if not ask(self, self._confirm_text(data), t("receipt_form.confirm_title")):
             return
-        activity.log("receipt", self._confirm_text(data).split("\n\n" + t("receipt_form.confirm_new"))[0])
+        # the log goes to the developer's machine: without the import prices
+        activity.log("receipt", self._confirm_text(data, costs_too=False).split("\n\n" + t("receipt_form.confirm_new"))[0])
         self.ctx.log_action("receipt_edit" if self.doc_id else "receipt")
         try:
             doc = receipts.save(self.ctx.conn, data, replaces=self.doc_id, ws=self.ctx.ws)
@@ -519,6 +553,12 @@ class ReceiptForm(QDialog):
             error(self, str(exc))
             return
         self.saved_doc = doc
+        if data.cost_currency and data.cost_currency != self.ctx.cfg.cost_currency:
+            self.ctx.cfg.cost_currency = data.cost_currency  # offered again next time
+            try:
+                self.ctx.cfg.save()
+            except OSError:
+                pass  # only a preference
         if not self.doc_id:
             self.ctx.receipt_draft = None
         self.ctx.notify()
@@ -533,7 +573,7 @@ class ReceiptForm(QDialog):
             open_path(path)
         self.accept()
 
-    def _confirm_text(self, data: ReceiptInput) -> str:
+    def _confirm_text(self, data: ReceiptInput, costs_too: bool = True) -> str:
         if data.source in NAMED:
             who = t(f"receipt_form.source_{data.source}") + ": " + data.supplier_name
         else:
@@ -547,6 +587,10 @@ class ReceiptForm(QDialog):
             unit = ln.new.unit if ln.new else self.products[ln.product_id]["unit"]
             money = (f" × {fmt_money(ln.unit_price)} = {fmt_money(receipts.line_amount(ln.qty, ln.unit_price))}"
                      if data.source == RETURN and ln.unit_price else "")
+            if costs_too and data.cost_currency and ln.unit_cost:  # the sign shows a wrong currency before it is saved
+                cur = data.cost_currency
+                money = (f" × {fx.own_text(ln.unit_cost, cur, language())} = "
+                         f"{fx.own_text(costs.amount(ln.qty, ln.unit_cost), cur, language())}")
             lines.append(f"• {name}: {fmt_qty(ln.qty)} {unit}".rstrip() + money)
         skipped = sum(1 for r in self.rows if (r.product_id or r.new) and r.qty.value() <= 0)
         text = t("receipt_form.confirm", date=data.doc_date.strftime("%d/%m/%Y"), who=who,
@@ -560,14 +604,17 @@ class ReceiptForm(QDialog):
         return text
 
     def _enter_in_quantity(self, focus) -> None:
-        """Enter in a quantity box: take the typed number and go to the next row's quantity."""
+        """Enter in a quantity or import price box: take the typed number and go to the same box of the next row."""
         for i, r in enumerate(self.rows):
-            if focus is r.qty or (focus is not None and r.qty.isAncestorOf(focus)):
-                r.qty.interpretText()
-                if i + 1 < len(self.rows):
-                    self.rows[i + 1].qty.setFocus()
-                    self.rows[i + 1].qty.selectAll()
-                break
+            for name in ("qty", "cost"):
+                box = getattr(r, name)
+                if focus is box or (focus is not None and box.isAncestorOf(focus)):
+                    box.interpretText()
+                    if i + 1 < len(self.rows):
+                        after = getattr(self.rows[i + 1], name)
+                        after.setFocus()
+                        after.selectAll()
+                    return
 
     def eventFilter(self, obj, event):
         """The quantity boxes (and the line edit inside) handle Enter here, before the spin box or the dialog

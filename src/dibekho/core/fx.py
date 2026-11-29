@@ -14,7 +14,7 @@ from pathlib import Path
 
 from dibekho.core import net, workspace
 
-URL = "https://api.fxratesapi.com/latest?base=CNY&currencies=VND"
+URL = "https://api.fxratesapi.com/latest?base=CNY&currencies=VND,USD"  # USD: for the import prices only
 SOURCE = "FXRatesAPI"
 DAILY_URL = "https://open.er-api.com/v6/latest/CNY"  # the fallback: one rate a day
 DAILY_SOURCE = "ExchangeRate-API"
@@ -29,6 +29,15 @@ class Rate:
     updated: datetime  # when the provider computed it (local time)
     fetched: datetime  # when this computer got it
     source: str = SOURCE
+    usd_per_cny: float | None = None  # None: a rate kept by a version before the import prices
+
+    def vnd_per(self, currency: str) -> float | None:
+        """Dong for one unit of 'VND', 'CNY' or 'USD'; None when this rate does not say."""
+        if currency == "VND":
+            return 1.0
+        if currency == "CNY":
+            return self.vnd_per_cny
+        return self.vnd_per_cny / self.usd_per_cny if self.usd_per_cny else None
 
     def to_vnd(self, cny: float) -> float:
         return cny * self.vnd_per_cny
@@ -61,7 +70,11 @@ def parse(data: dict, fetched: datetime | None = None) -> Rate:
         updated = datetime.fromtimestamp(int(stamp or 0), timezone.utc).astimezone()
     except (TypeError, ValueError, OverflowError, OSError) as exc:
         raise ValueError("Trang tỷ giá trả lời không đúng.") from exc
-    return Rate(float(vnd), updated.replace(tzinfo=None), fetched or datetime.now(), source)
+    return Rate(float(vnd), updated.replace(tzinfo=None), fetched or datetime.now(), source, _positive(rates.get("USD")))
+
+
+def _positive(value) -> float | None:
+    return float(value) if not isinstance(value, bool) and isinstance(value, (int, float)) and value > 0 else None
 
 
 def _get(url: str, timeout: float) -> dict:
@@ -93,7 +106,8 @@ def save(rate: Rate) -> None:
         path = _path()
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps({"vnd_per_cny": rate.vnd_per_cny, "updated": rate.updated.isoformat(),
-                                    "fetched": rate.fetched.isoformat(), "source": rate.source}), encoding="utf-8")
+                                    "fetched": rate.fetched.isoformat(), "source": rate.source,
+                                    "usd_per_cny": rate.usd_per_cny}), encoding="utf-8")
     except OSError:
         pass  # only a cache
 
@@ -102,7 +116,8 @@ def cached() -> Rate | None:
     try:
         data = json.loads(_path().read_text(encoding="utf-8"))
         return Rate(float(data["vnd_per_cny"]), datetime.fromisoformat(data["updated"]),
-                    datetime.fromisoformat(data["fetched"]), str(data.get("source") or DAILY_SOURCE))
+                    datetime.fromisoformat(data["fetched"]), str(data.get("source") or DAILY_SOURCE),
+                    _positive(data.get("usd_per_cny")))
     except (OSError, ValueError, KeyError, TypeError):
         return None
 
@@ -174,12 +189,50 @@ def sort_value(vnd, cny=None, approx=None):
     return (vnd or 0) + (approx or (cny or 0) * (_rate_now() or 0))
 
 
-def cny_text(cny: float, lang: str = "vi") -> str:
-    """'¥308,88': two decimals at most; Vietnamese writes 1.234,5, Chinese and English 1,234.5."""
-    text = f"{round(cny, 2):,.2f}".rstrip("0").rstrip(".")
+def _decimals(value: float, lang: str) -> str:
+    text = f"{round(value, 2):,.2f}".rstrip("0").rstrip(".")
     if lang == "vi":
         text = text.replace(",", " ").replace(".", ",").replace(" ", ".")
-    return "¥" + text
+    return text
+
+
+def cny_text(cny: float, lang: str = "vi") -> str:
+    """'¥308,88': two decimals at most; Vietnamese writes 1.234,5, Chinese and English 1,234.5."""
+    return "¥" + _decimals(cny, lang)
+
+
+# ---- import prices (core/costs): their own ₫ | ¥ | $ view, apart from the switch above ---------------------------
+
+def own_text(value: float, currency: str, lang: str = "vi") -> str:
+    """An amount in its currency, always with its sign: '1.188.000 ₫', '¥308,88', '$12,5'."""
+    if currency == "VND":
+        return _dong(value) + " ₫"
+    return ("¥" if currency == "CNY" else "$") + _decimals(value, lang)
+
+
+def converted(sums: dict, view: str, rate: Rate | None) -> float | None:
+    """{currency: amount} as one amount of currency `view` at today's rate; None when a rate needed is unknown."""
+    total = 0.0
+    for currency, value in sums.items():
+        if currency == view:
+            total += value
+            continue
+        here, there = (rate.vnd_per(currency), rate.vnd_per(view)) if rate else (None, None)
+        if not here or not there:
+            return None
+        total += value * here / there
+    return total
+
+
+def cost_text(sums: dict, view: str, rate: Rate | None, lang: str = "vi") -> str:
+    """'≈ 12.000.000 ₫' for {currency: amount} seen in `view` ('≈' when something was converted); without a rate each
+    currency apart ('¥300 + $12'); '—' for nothing."""
+    if not sums:
+        return "—"
+    total = converted(sums, view, rate)
+    if total is None:
+        return " + ".join(own_text(sums[c], c, lang) for c in ("VND", "CNY", "USD") if c in sums)
+    return ("≈ " if set(sums) != {view} else "") + own_text(total, view, lang)
 
 
 def is_fresh(rate: Rate | None, now: datetime | None = None) -> bool:

@@ -7,7 +7,7 @@ from datetime import date, datetime
 import pytest
 
 from dibekho import db
-from dibekho.core import catalog, deliveries, issues, receipts, reset
+from dibekho.core import catalog, deliveries, issues, reset
 from dibekho.core.issues import IssueInput, IssueLineInput
 from dibekho.core.stock import (MAIN, OFFICE, Line, close_document, insert_document, is_mixed, set_location,
                                 stock_count, stock_levels)
@@ -160,50 +160,6 @@ def test_problems_and_prices(conn, ws, goods):
     # in the other currency: at the rate given, else none
     assert issues.last_price(conn, "Công ty A", paint, "CNY", 4000) == 125
     assert issues.last_price(conn, "Công ty A", paint, "CNY") is None
-
-
-def test_what_a_receipt_is_worth(conn, goods):
-    """The estimate of goods in (the owner, 29/11/2026): the newest priced order of each product, any customer, in
-    its own money, dong and yuan never added. A customer return is estimated the same way."""
-    paint, sand = goods
-
-    def sold(day, price, product=paint, currency="VND", code="1"):
-        with db.transaction(conn):
-            doc = insert_document(conn, "delivery", date(2026, 11, day), [Line(product, 1, unit_price=price)],
-                                  code=code, code_norm=code)
-            conn.execute("UPDATE documents SET currency = ? WHERE id = ?", (currency, doc))
-        return doc
-
-    assert receipts.latest_prices(conn) == {}
-    sold(10, 500000)
-    assert receipts.latest_prices(conn) == {paint: (500000, "VND")}
-    yuan = sold(12, 12.5, currency="CNY", code="2")
-    sold(11, 400000, code="3")  # entered later, dated earlier: not the latest
-    assert receipts.latest_prices(conn)[paint] == (12.5, "CNY")
-    sold(13, None, code="4")  # no price on it: skipped
-    assert receipts.latest_prices(conn)[paint] == (12.5, "CNY")
-    sold(12, 450000, code="5")  # the same day: the one recorded last
-    assert receipts.latest_prices(conn)[paint] == (450000, "VND")
-    with db.transaction(conn):
-        conn.execute("UPDATE documents SET status = 'cancelled' WHERE kind = 'delivery' AND id <> ?", (yuan,))
-    assert receipts.latest_prices(conn) == {paint: (12.5, "CNY")}
-
-    sold(14, 120000, product=sand, code="6")
-    with db.transaction(conn):
-        glue = catalog.create_product(conn, "Keo chưa bán", unit="can")
-    lines = [{"product_id": p, "qty": q, "unit_price": None} for p, q in ((paint, 4), (sand, 3), (glue, 9))]
-    values = receipts.line_values(lines, receipts.latest_prices(conn))
-    assert values == [(12.5, 50.0, "CNY"), (120000, 360000, "VND"), (None, None, "VND")]
-    assert receipts.total_value(values) == receipts.Value(vnd=360000, cny=50, priced=2, unpriced=1)
-
-    # a customer return: the latest price too, not the refund saved on it (which is left as it was)
-    with db.transaction(conn):
-        back = insert_document(conn, "receipt", date(2026, 11, 15), [Line(sand, 2, unit_price=90000, amount=180000)],
-                               code="HV900", code_norm="HV900")
-        conn.execute("UPDATE documents SET receipt_source = 'return' WHERE id = ?", (back,))
-    assert receipts.list_values(conn, [{"id": back}])[back] == receipts.Value(vnd=240000, priced=1)
-    assert conn.execute("SELECT unit_price, amount FROM document_lines WHERE document_id = ?",
-                        (back,)).fetchone()[:] == (90000, 180000)
 
 
 def test_a_yuan_note_is_written_and_recorded_in_yuan(conn, ws, goods):
@@ -459,7 +415,6 @@ def test_deleting_an_issue_note_frees_its_number_and_leaves_no_trace(conn, ws, g
 def test_a_web_issue_file_dropped_in_the_folder_links_to_the_note_already_recorded(conn, ws, goods):
     """The owner's note saved on the web (cloud 015) comes down by the sync, without a file: its file put into the
     folder later links to it and takes nothing more."""
-    from dibekho.core.stock import Line, insert_document
     from dibekho.excel.issue_note import IssueHead, IssueRow, write_issue_note
 
     paint, sand = goods
@@ -572,7 +527,6 @@ def test_only_notes_of_this_system_can_be_edited(conn, ws, goods):
 
 
 def test_a_web_note_without_a_file_is_edited_from_its_lines(conn, ws, goods):
-    from dibekho.core.stock import Line, insert_document
 
     paint, sand = goods
     with db.transaction(conn):

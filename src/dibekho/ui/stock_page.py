@@ -1,10 +1,11 @@
 from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QCheckBox, QComboBox, QFrame, QHBoxLayout, QLabel, QLineEdit, QPushButton
 
-from dibekho.core import catalog
+from dibekho.core import catalog, costs
 from dibekho.core.stock import is_low, low_stock_default, stock_table
 from dibekho.core.text import fmt_qty, matches_words
 from dibekho.i18n import t
+from dibekho.ui import cost_switch
 from dibekho.ui.catalog_import import start_catalog_import
 from dibekho.ui.common import (
     ORANGE,
@@ -24,7 +25,7 @@ from dibekho.ui.page import Page
 
 # Only Tồn kho (the total) sticks to the left edge once scrolled past, so the detail-by-place columns
 # near the end can be reached without losing sight of the running total -- see FrozenColumns(sticky=True).
-CODE, NAME, ZH, SPEC, VARIANT, CATEGORY, UNIT, STOCK, NOTE, MAIN, OFFICE, BAC_NINH, LAST_OUT = range(13)
+CODE, NAME, ZH, SPEC, VARIANT, CATEGORY, UNIT, STOCK, COST, VALUE, NOTE, MAIN, OFFICE, BAC_NINH, LAST_OUT = range(15)
 
 
 class StockPage(Page):
@@ -66,8 +67,19 @@ class StockPage(Page):
 
         self.summary = QLabel()
         self.layout_.addWidget(self.summary)
+        # the owner: what the stock on the rows shown is worth at the latest import prices
+        self.total = QLabel()
+        f = self.total.font()
+        f.setPointSize(f.pointSize() + 2)
+        self.total.setFont(f)
+        self.total.setWordWrap(True)
+        self.total.setToolTip(t("cost.stock_tip"))
+        self.layout_.addWidget(self.total)
+        self.costs = cost_switch.CostSwitch(ctx)
+        self.layout_.addWidget(self.costs)
         self.table = make_table([t("col.code"), t("col.product"), t("col.name_zh"), t("col.spec"),
                                  t("col.variant"), t("col.category"), t("col.unit"), t("col.stock"),
+                                 t("col.cost"), t("col.stock_value"),
                                  t("col.stock_note"), t("loc.main"), t("loc.office"), t("loc.office_bn"),
                                  t("col.last_out")], stretch=None)
         self.table.setEditTriggers(self.table.EditTrigger.DoubleClicked | self.table.EditTrigger.EditKeyPressed
@@ -93,6 +105,9 @@ class StockPage(Page):
         default = low_stock_default(self.ctx.conn)
         rows, ids, colors = [], [], []
         low = negative = 0
+        priced = cost_switch.shown(self.ctx)
+        newest = costs.latest(self.ctx.conn) if priced else {}
+        worth = []  # (stock, unit cost, currency) of the rows shown
         for p in stock_table(self.ctx.conn):
             if category and p["category"] != category:
                 continue
@@ -106,8 +121,11 @@ class StockPage(Page):
                 color, low = ORANGE, low + 1
             if self.only_low.isChecked() and color is None:
                 continue
+            cost, currency = newest.get(p["id"], (None, ""))
+            worth.append((p["stock"], cost, currency))
             rows.append([p["code"], p["name_vi"], p["name_zh"], p["spec"], p["variant"], p["category"], p["unit"],
-                         num_item(p["stock"]), p["stock_note"],
+                         num_item(p["stock"]), cost_switch.item(self.ctx, cost, currency),
+                         cost_switch.item(self.ctx, costs.amount(p["stock"], cost), currency), p["stock_note"],
                          num_item(p["stock_main"]), num_item(p["stock_office"]), num_item(p["stock_bn"]),
                          date_item(p["last_out"])])
             ids.append(p["id"])
@@ -128,6 +146,12 @@ class StockPage(Page):
         self.alarm.setText(t("stock.alarm_banner", count=low, level=fmt_qty(default)))
         self.alarm.setVisible(bool(low))
         self.summary.setText(t("stock.summary", count=len(rows), low=low, negative=negative))
+        for col in (COST, VALUE):
+            self.table.setColumnHidden(col, not priced)
+        total = costs.stock_total(worth)
+        self.costs.sync({currency for _q, cost, currency in worth if cost is not None} if priced else set())
+        self.total.setVisible(priced)
+        self.total.setText(cost_switch.total_text(self.ctx, "cost.stock_total", total))
 
     def _open(self, idx):
         if idx.column() != NOTE:  # the note cell is typed into instead

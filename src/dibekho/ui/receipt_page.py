@@ -3,8 +3,9 @@ from pathlib import Path
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QDialog, QDialogButtonBox, QFileDialog, QHBoxLayout, QLabel, QPushButton, QVBoxLayout
 
-from dibekho.core import fx, inbox, queries, receipts
+from dibekho.core import costs, fx, inbox, queries
 from dibekho.i18n import t
+from dibekho.ui import cost_switch
 from dibekho.ui.catalog_import import import_catalog_file
 from dibekho.ui.common import (
     SortItem,
@@ -19,7 +20,6 @@ from dibekho.ui.common import (
     num_item,
     open_path,
     row_id,
-    show_both,
     status_text,
 )
 from dibekho.ui.details import DocumentDialog
@@ -37,20 +37,6 @@ def from_text(d) -> str:
         return " · ".join(x for x in (d["customer_name"], d["ref_code"] and t("receipt_form.order") + " " + d["ref_code"])
                           if x)
     return d["supplier_name"] or ""
-
-
-def value_text(value: receipts.Value) -> str:
-    """'12.000.000 ₫ + ¥300 · 2 dòng chưa có giá'; '—' when no line has a price."""
-    text = show_both(value.vnd, value.cny, brackets=False) if value.priced else "—"
-    if value.unpriced:
-        text += " · " + t("receipt_value.unpriced", count=value.unpriced)
-    return text
-
-
-def value_item(value: receipts.Value) -> SortItem:
-    item = SortItem(value_text(value), fx.sort_value(value.vnd, value.cny) if value.priced else None)
-    item.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
-    return item
 
 
 def review_receipt(ctx, parent, item) -> bool:
@@ -109,6 +95,9 @@ def import_excel_file(ctx, parent, path: Path) -> bool:
     return False
 
 
+VALUE = 6  # the import value column
+
+
 class ReceiptPage(Page):
     def __init__(self, ctx, go_pending):
         super().__init__(ctx, t("nav.receipts"), t("receipts.steps"))
@@ -143,8 +132,10 @@ class ReceiptPage(Page):
         edit.clicked.connect(self.edit_selected)
         head.addWidget(edit)
         self.layout_.addLayout(head)
+        self.costs = cost_switch.CostSwitch(ctx)
+        self.layout_.addWidget(self.costs)
         self.table = make_table([t("col.doc_code"), t("col.date"), t("receipt_form.source"), t("receipt_form.from"),
-                                 t("col.lines"), t("col.total_qty"), t("col.est_value"), t("col.note"), t("col.status")], stretch=3)
+                                 t("col.lines"), t("col.total_qty"), t("col.cost_value"), t("col.note"), t("col.status")], stretch=3)
         self.table.doubleClicked.connect(
             lambda idx: DocumentDialog(self.ctx, row_id(self.table, idx.row()), self).exec())
         self.layout_.addWidget(self.table)
@@ -153,11 +144,27 @@ class ReceiptPage(Page):
         # only active receipts are listed: replaced (edited) and cancelled ones are left out (user, 13/11/2026; the edit keeps
         # the code, and the old version stays in the database and in Chi tiết mặt hàng's history)
         docs = queries.documents(self.ctx.conn, "receipt")
-        values = receipts.list_values(self.ctx.conn, docs)
+        newest = costs.latest(self.ctx.conn)
+        values = {d["id"]: costs.receipt_total(self.ctx.conn, d["id"], newest) for d in docs}
+        self.costs.sync({c for v in values.values() for c in v.sums})
+        self.table.setColumnHidden(VALUE, not cost_switch.shown(self.ctx))
         fill_table(self.table, [[d["code"], date_item(d["doc_date"]), source_text(d), from_text(d),
-                                 num_item(d["line_count"]), num_item(d["total_qty"]), value_item(values[d["id"]]), d["note"],
+                                 num_item(d["line_count"]), num_item(d["total_qty"]), self._value(values[d["id"]]), d["note"],
                                  status_text(d["status"])] for d in docs],
                    ids=[d["id"] for d in docs])
+
+    def _value(self, money):
+        """'≈ 12.000.000 ₫ · 2 dòng chưa có giá'; '—' when no line has an import price."""
+        text = cost_switch.text(self.ctx, money.sums)
+        if money.unpriced:
+            text += " · " + t("cost.unpriced", count=money.unpriced)
+        item = cost_switch.item(self.ctx, None, "VND")
+        if money.priced:
+            total = fx.converted(money.sums, cost_switch.view(self.ctx), fx.Display.rate)
+            item = SortItem(text, total if total is not None else sum(money.sums.values()))
+            item.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
+        item.setText(text)
+        return item
 
     def new_receipt(self):
         if open_receipt_form(self.ctx, self):

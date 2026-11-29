@@ -502,7 +502,7 @@ def test_master_file_dropped_in_input_is_imported_from_to_do(app, ws, monkeypatc
 def test_goods_in_window(app, ws, monkeypatch):
     """3 suggested rows, '+' adds one, the wheel never changes a quantity, a new product on its row; saving
     records the receipt, writes its file and keeps an undo point; editing replaces it under the same code."""
-    from datetime import date
+    from datetime import date, datetime
 
     from PySide6.QtCore import QPoint, QPointF
     from PySide6.QtGui import QWheelEvent
@@ -567,21 +567,65 @@ def test_goods_in_window(app, ws, monkeypatch):
     assert ctx.conn.execute("SELECT status FROM documents WHERE id = ?", (doc,)).fetchone()[0] == "replaced"
     assert ctx.conn.execute("SELECT code FROM documents WHERE id = ?", (edit.saved_doc,)).fetchone()[0] == "HV002"
 
-    # the list and the window of a receipt show what it is worth at the latest order's price
-    from dibekho.core.stock import Line, insert_document
+    # the import prices, typed in the window of the saved receipt (the owner, 29/11/2026)
+    from dibekho.core import costs, fx
+    from dibekho.ui import cost_switch
     from dibekho.ui.details import DocumentDialog
-    from dibekho.ui.receipt_page import ReceiptPage
+    from dibekho.ui.receipt_page import VALUE as RECEIPT_VALUE, ReceiptPage
+    from dibekho.ui.stock_page import COST, VALUE, StockPage
 
-    with db.transaction(ctx.conn):
-        insert_document(ctx.conn, "delivery", date(2026, 9, 2), [Line(first, 1, unit_price=1000)], code="1",
-                        code_norm="1")
+    priced = form_mod.ReceiptForm(ctx, doc_id=edit.saved_doc)
+    assert not priced.table.isColumnHidden(form_mod.COST) and priced.currency.currentData() == "VND"
+    priced.currency.setCurrentIndex(priced.currency.findData("USD"))
+    priced.rows[0].cost.setValue(2.5)  # the new product on the second line is left blank
+    asked.clear()
+    priced.save()
+    assert "$2,5" in asked[0] and "$5" in asked[0]  # 2 × $2.5, with the sign, before it is saved
+    assert ctx.cfg.cost_currency == "USD" and stock_levels(ctx.conn)[first] == 1 + 2
+    assert costs.latest(ctx.conn)[first] == (2.5, "USD")
+
     page = ReceiptPage(ctx, lambda: None)
     page.refresh()
-    texts = [page.table.item(r, 6).text() for r in range(page.table.rowCount())]
-    assert any("2.000" in x and "1 dòng chưa có giá" in x for x in texts)  # 2 × 1000; the new product has no price
-    detail = DocumentDialog(ctx, edit.saved_doc)
-    assert detail.table.horizontalHeaderItem(7).text() == "Đơn giá ước tính"
-    assert detail.table.columnCount() == 10
+    texts = [page.table.item(r, RECEIPT_VALUE).text() for r in range(page.table.rowCount())]
+    # no rate yet: the value stays in its own currency, nothing is made up
+    assert "$5 · 1 dòng chưa có giá nhập" in texts
+
+    monkeypatch.setattr(fx.Display, "rate", fx.Rate(3500.0, datetime(2026, 11, 29, 9), datetime.now(),
+                                                    usd_per_cny=0.14))  # 1 $ = 25 000 ₫
+    page.refresh()
+    texts = [page.table.item(r, RECEIPT_VALUE).text() for r in range(page.table.rowCount())]
+    assert "≈ 125.000 ₫ · 1 dòng chưa có giá nhập" in texts
+
+    stock_page = StockPage(ctx)
+    stock_page.refresh()
+    row = next(r for r in range(stock_page.table.rowCount())
+               if stock_page.table.item(r, 0).data(Qt.UserRole) == first)
+    assert stock_page.table.item(row, COST).text() == "≈ 62.500 ₫"
+    assert stock_page.table.item(row, VALUE).text() == "≈ 187.500 ₫"  # 3 in stock
+    assert "≈ 187.500 ₫" in stock_page.total.text() and "chưa có giá nhập" in stock_page.total.text()
+    stock_page.costs.buttons["USD"].click()
+    stock_page.refresh()
+    assert ctx.cfg.cost_view == "USD" and "$7,5" in stock_page.total.text() and "≈" not in stock_page.total.text()
+    ctx.cfg.cost_view = "VND"
+    assert fx.Display.currency == "vnd"  # the sales switch is not touched
+
+    detail = DocumentDialog(ctx, priced.saved_doc)
+    assert detail.table.horizontalHeaderItem(7).text() == "Đơn giá nhập"
+    assert detail.table.columnCount() == 10 and detail.table.item(0, 8).text() == "≈ 125.000 ₫"
+
+    # a staff account: no prices anywhere, and editing a receipt there keeps them
+    ctx.cfg.cloud_role = "editor"
+    assert not cost_switch.shown(ctx)
+    stock_page.refresh()
+    assert stock_page.table.isColumnHidden(COST) and stock_page.total.isHidden() and stock_page.costs.isHidden()
+    page.refresh()
+    assert page.table.isColumnHidden(RECEIPT_VALUE)
+    assert DocumentDialog(ctx, priced.saved_doc).table.columnCount() == 8
+    staff = form_mod.ReceiptForm(ctx, doc_id=priced.saved_doc)
+    assert staff.table.isColumnHidden(form_mod.COST) and staff.data().cost_currency is None
+    staff.save()
+    ctx.cfg.cloud_role = ""
+    assert costs.latest(ctx.conn)[first] == (2.5, "USD")
 
     # a customer return: the customer's order is suggested, nothing is saved without a customer
     return_form = form_mod.ReceiptForm(ctx)

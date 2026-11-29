@@ -106,8 +106,9 @@ class CurrencySwitch(QWidget):
     # ---------------------------------------------------------------- the rate
 
     def refresh_if_shown(self):
-        """Quét lại / F5 and the ten-minute timer: a new rate when the amounts are in yuan (no message on failure)."""
-        if fx.Display.currency == "cny":
+        """Quét lại / F5 and the ten-minute timer: a new rate when amounts are converted (the switch on yuan, or the
+        import prices seen in another currency); no message on failure."""
+        if fx.Display.currency == "cny" or self.ctx.cost_rate_wanted:
             self.refresh()
 
     def refresh(self, explicit: bool = False):
@@ -146,7 +147,7 @@ class CurrencySwitch(QWidget):
                 return
         if fx.Display.rate is None and self._explicit:
             error(self, t("fx.no_rate_error"))
-        if rate is not None and fx.Display.currency == "cny":
+        if rate is not None and (fx.Display.currency == "cny" or self.ctx.cost_rate_wanted):
             self.changed.emit()  # new rate: the amounts change
 
 

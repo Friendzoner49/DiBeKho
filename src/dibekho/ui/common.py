@@ -205,6 +205,9 @@ class AppContext(QObject):
         self.receipt_draft = None  # a new receipt closed before saving (ReceiptInput), offered again next time
         self.web_inbox = []  # requests staff sent from the web, waiting for the owner's approval (Cần xử lý)
         self.staff_pushes = []  # changes of machines signed in with a staff account, waiting (ui/staff_pushes.py)
+        self.ask_rate = None  # set by the window: fetch the exchange rate in the background (ui/currency_switch)
+        self.cost_rate_wanted = False  # the import prices on screen are converted: keep the rate fresh
+        self.rate_asked_at = float("-inf")
 
     def notify(self) -> None:
         self.changed.emit()

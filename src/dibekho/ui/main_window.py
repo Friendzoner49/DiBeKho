@@ -131,6 +131,7 @@ class MainWindow(QMainWindow):
         self.currency = CurrencySwitch(ctx, left)
         self.currency._got.connect(self._rate_arrived)  # after the switch keeps it
         self.currency.changed.connect(ctx.notify)
+        ctx.ask_rate = self.currency.refresh
         left_lay.addWidget(self.currency)
         body = QWidget()
         lay = QHBoxLayout(body)

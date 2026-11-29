@@ -19,12 +19,12 @@ from PySide6.QtWidgets import (
 )
 
 from dibekho import db
-from dibekho.core import activity, deliveries, issues, queries, receipts
+from dibekho.core import activity, costs, deliveries, issues, queries, receipts
 from dibekho.excel import report
 from dibekho.core.stock import MAIN, close_document, is_mixed, set_location
 from dibekho.core.text import fmt_qty
 from dibekho.i18n import t
-from dibekho.ui import originals
+from dibekho.ui import cost_switch, originals
 from dibekho.ui.common import (
     RED,
     AppContext,
@@ -188,11 +188,11 @@ class DocumentDialog(_Base):
             rows = [[ln["code"], ln["name_vi"], ln["name_zh"], ln["spec"], ln["variant"], num_item(ln["qty"]), ln["unit"],
                      ln["note"]] for ln in lines]
         values = None
-        if kind == "receipt":  # estimated at the latest order's price, a customer return too
-            values = receipts.line_values(lines, receipts.latest_prices(ctx.conn))
-            headers[7:7] = [t("col.est_price"), t("col.est_amount")]
-            for row, (price, amount, cur) in zip(rows, values):
-                row[7:7] = [money_item(price, cur, None, approx=False), money_item(amount, cur, None, approx=False)]
+        if kind == "receipt" and cost_switch.shown(ctx):  # the import prices; a return: at the latest ones
+            values = costs.receipt_lines(ctx.conn, doc_id)  # in line order, as `lines`
+            headers[7:7] = [t("col.cost"), t("col.cost_amount")]
+            for row, (_line, cost, cur, amount) in zip(rows, values):
+                row[7:7] = [cost_switch.item(ctx, cost, cur), cost_switch.item(ctx, amount, cur)]
         self.table = make_table(headers, stretch=1)
         fill_table(self.table, rows, ids=[ln["product_id"] for ln in lines])
         self.table.doubleClicked.connect(lambda idx: self.open_product(row_id(self.table, idx.row())))
@@ -201,13 +201,14 @@ class DocumentDialog(_Base):
             total = sum(ln["qty"] for ln in lines)
             self.layout_.addWidget(hint_label(t("doc.total", lines=len(lines), qty=fmt_qty(total))))
         if values is not None:
-            total_value = receipts.total_value(values)
-            text = t("receipt_value.total", total=show_both(total_value.vnd, total_value.cny, brackets=False)
-                     if total_value.priced else "—")
-            if total_value.unpriced:
-                text += " · " + t("receipt_value.unpriced", count=total_value.unpriced)
-            self.layout_.addWidget(QLabel(text))
-            self.layout_.addWidget(hint_label(t("receipt_value.hint")))
+            total = costs.receipt_total(ctx.conn, doc_id)
+            switch = cost_switch.CostSwitch(ctx)
+            switch.hide_buttons()
+            switch.sync(set(total.sums))
+            self.layout_.addWidget(QLabel(cost_switch.total_text(ctx, "cost.receipt_total", total)))
+            self.layout_.addWidget(switch)
+            self.layout_.addWidget(hint_label(
+                t("cost.return_hint" if head["receipt_source"] == "return" else "cost.receipt_hint")))
         if kind == "delivery" and head["order_total"] is not None:
             cur, rate = head["currency"], head["fx_rate"]
             self.layout_.addWidget(QLabel(t("doc.money", goods=show_money(head["goods_amount"] or 0, cur, rate, False),
