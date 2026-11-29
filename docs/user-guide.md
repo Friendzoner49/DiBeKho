@@ -183,6 +183,7 @@ Column order: Code, Product, Chinese name, Packing, Type/colour, Category, Unit,
 - A product running low (below its alert level) is shaded **orange**; negative stock is **red**. The line at the top of the page says how many products are running low.
 - The **Stock** column **sticks to the left edge** once you scroll the table sideways past it (drag the scrollbar under the table to see Main warehouse/Hanoi office/Bac Ninh office/Last out without losing sight of the running total).
 - The **Filter by name…** box finds products quickly. **Category** shows one group only.
+- The owner account also has **Import price**, **Stock value** (after Stock) and the stock's total value: see [Import prices and stock value](#import-prices-and-stock-value-owner-account-only).
 
 ### 4.2. Making the list to order
 
@@ -234,7 +235,17 @@ Result: the stock goes up at the chosen place, the receipt gets a code **HV001, 
 - A mistake: select the receipt in the list → **Edit selected…** (the old one stays in the history as "replaced").
 - Old goods-in files (the filled-in template) still import with **Choose a file to import…**.
 
-**What a goods-in receipt is worth:** the **Goods in so far** list has an **Estimated value** column. Double-click a receipt for the **Estimated price** and **Estimated amount** of each line. The app uses the selling price on the newest order with that product, worked out as you look and not saved, so the figure changes when a newer order has another price. Dong and yuan are added up apart; **n line(s) without a price** are products never sold with a price. A **customer return** is estimated the same way; revenue still goes down by the **Refund unit price** saved on the receipt, so the two figures can differ. The web page shows the same under **Goods in**.
+### Import prices and stock value (owner account only)
+
+Type what the goods cost you to see what the stock is worth. This has nothing to do with selling prices or revenue. Staff and view-only accounts do not see it.
+
+- **New receipt:** in the Goods in window choose **Currency of the import prices** (dong ₫, yuan ¥ or dollar $; one currency per receipt), then type the **Import price** column. It is optional: leave a row empty if you do not know.
+- **Older receipts:** select one → **Edit selected…** → type the prices → **Save goods in**. On the web page: open the receipt under **Goods in** → the **Sửa giá nhập** (edit import prices) button, which changes only the currency and the import prices (no thousands separator: 25000, not 25.000). The web page is in Vietnamese or Chinese.
+- **Several prices for one product:** the receipt with the newest **date in** wins. If it has no price, the next older priced one is used. Cancelled and replaced receipts do not count.
+- **Where to see it:** **Goods in so far** has an **Import value** column; double-click a receipt for each line. The **Stock** page has **Import price**, **Stock value** and the line **Stock value at import prices** (over the rows shown; negative stock left out; products without an import price are counted beside it).
+- **Show import prices in: ₫ | ¥ | $** (on Goods in and Stock) converts at today's rate; **≈** marks a converted figure. Without a rate, each currency is shown apart. The **₫ | ¥** switch at the bottom left is still for sales only.
+- A **customer return** takes no import price: returned goods are valued at the latest one. The **Refund unit price** is still the money given back, taken off the revenue.
+- Excel files do not carry import prices.
 
 ---
 
@@ -303,7 +314,7 @@ Prices come from the **unit price / amount** columns of the delivery notes.
 - **Revenue counts the goods only.** Shipping and other fees are recorded **apart** and never added to revenue.
 - **Goods customers send back come off the revenue** (at the Refund unit price, on the day of the return). The app shows "less goods customers sent back: …". Cancelling the return puts the revenue back.
 - A note without prices: the price cells stay empty (—) and do not count; the app says how many orders lack a price.
-- The app has no purchase prices, so it **does not compute profit**.
+- The app values the stock at the import prices the owner types, but it **does not compute profit**.
 
 ### 8.1. A customer
 

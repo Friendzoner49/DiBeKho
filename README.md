@@ -37,7 +37,7 @@ You drop Excel delivery notes into a folder. The app reads them, takes the goods
 - 💾 **Automatic daily backups**; **move all data** to another computer with one file.
 - 🌐 Interface in **Vietnamese, English and Chinese**.
 
-> The app reads the **selling prices** on the delivery notes (unit price, amount, shipping fee) to work out revenue. **Revenue counts the goods only**; shipping and other fees are shown apart. It has no purchase prices, so it does not compute profit. The shared data is on the shop's Cloud (the reference copy, the same as the web page); each computer keeps a copy to work even without internet.
+> The app reads the **selling prices** on the delivery notes (unit price, amount, shipping fee) to work out revenue. **Revenue counts the goods only**; shipping and other fees are shown apart. The owner can type import prices to see what the stock is worth; it does not compute profit. The shared data is on the shop's Cloud (the reference copy, the same as the web page); each computer keeps a copy to work even without internet.
 
 ## Download and install
 
@@ -155,6 +155,8 @@ Do these 4 steps once, in this order.
 A mistake? Select the receipt in the list and click **Edit selected…**. The old receipt stays in the history as "replaced".
 
 Closed the window before saving? The receipt is kept: click **＋ Goods in…** next time to go on. To correct a wrong stock figure use **Stock count**, not Goods in.
+
+**Import prices** (owner account only): choose **Currency of the import prices** (₫, ¥ or $) and type the **Import price** column; optional. Older receipts: **Edit selected…**, or the **Sửa giá nhập** button on the web page. The **Stock** page shows the **Stock value** and the total at the latest import prices ([details](docs/user-guide.md#import-prices-and-stock-value-owner-account-only)).
 
 Goods-in files of the old kind (a filled template) can still be imported with **Choose a file to import…**.
 

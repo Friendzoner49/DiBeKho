@@ -37,7 +37,7 @@ Bạn bỏ file phiếu giao hàng Excel vào một thư mục. App tự đọc 
 - 💾 **Sao lưu tự động** mỗi ngày; **chuyển dữ liệu** sang máy khác bằng một file.
 - 🌐 Giao diện **tiếng Việt, tiếng Anh, tiếng Trung**.
 
-> App đọc **giá bán** (đơn giá, thành tiền, phí vận chuyển) ghi trên phiếu giao hàng để tính doanh thu. **Doanh thu chỉ tính tiền hàng**; phí vận chuyển, phí khác được ghi riêng. App không có giá nhập nên không tính lãi. Dữ liệu chung nằm trên Cloud của cửa hàng (bản chuẩn, giống trang web); mỗi máy giữ một bản để làm việc cả khi mất mạng.
+> App đọc **giá bán** (đơn giá, thành tiền, phí vận chuyển) ghi trên phiếu giao hàng để tính doanh thu. **Doanh thu chỉ tính tiền hàng**; phí vận chuyển, phí khác được ghi riêng. Chủ cửa hàng gõ được giá nhập để biết giá trị hàng trong kho; app không tính lãi. Dữ liệu chung nằm trên Cloud của cửa hàng (bản chuẩn, giống trang web); mỗi máy giữ một bản để làm việc cả khi mất mạng.
 
 ## Tải và cài đặt
 
@@ -153,6 +153,8 @@ Làm 4 bước này một lần, theo thứ tự.
 Nhập nhầm? Chọn phiếu trong danh sách rồi bấm **Sửa phiếu đã chọn…**. Phiếu cũ vẫn còn trong lịch sử với trạng thái "đã thay".
 
 Lỡ đóng cửa sổ khi chưa lưu? Phiếu được giữ lại: bấm **＋ Nhập hàng về…** lần sau để nhập tiếp. Muốn sửa số tồn bị sai thì dùng **Kiểm kê**, không dùng Hàng về.
+
+**Giá nhập** (chỉ tài khoản chủ): chọn **Loại tiền của giá nhập** (₫, ¥ hoặc $) rồi gõ cột **Đơn giá nhập**; không bắt buộc. Phiếu cũ: **Sửa phiếu đã chọn…**, hoặc **Sửa giá nhập** trên trang web. Trang **Tồn kho** hiện **Giá trị tồn** và tổng giá trị kho theo giá nhập mới nhất ([chi tiết](docs/huong-dan-su-dung.md#giá-nhập-và-giá-trị-kho-chỉ-tài-khoản-chủ)).
 
 File hàng về dạng cũ (file mẫu đã điền) vẫn nhập được bằng nút **Chọn file để nhập…**.
 

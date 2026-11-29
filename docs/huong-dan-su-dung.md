@@ -183,6 +183,7 @@ Thứ tự cột: Mã, Mặt hàng, Tên Trung, Quy cách, Loại/màu, Nhóm h�
 - Mặt hàng sắp hết (dưới mức báo động) tô **cam**; tồn âm tô **đỏ**. Dòng đầu trang cho biết có bao nhiêu mặt hàng sắp hết.
 - Cột **Tồn tự dính vào mép trái** khi kéo bảng sang ngang quá nó (kéo thanh cuộn dưới bảng để xem Kho tổng/Văn phòng Hà Nội/Văn phòng Bắc Ninh/Xuất gần nhất mà vẫn thấy tổng tồn).
 - Ô **Lọc theo tên…**: gõ để tìm nhanh (không dấu cũng được). Ô **Nhóm hàng**: chỉ xem một nhóm.
+- Tài khoản chủ có thêm cột **Đơn giá nhập**, **Giá trị tồn** (sau cột Tồn) và tổng giá trị kho: xem [Giá nhập và giá trị kho](#giá-nhập-và-giá-trị-kho-chỉ-tài-khoản-chủ).
 
 ### 4.2. Lập danh sách cần đặt hàng
 
@@ -234,7 +235,17 @@ Kết quả: tồn tăng ở nơi đã chọn, phiếu có mã **HV001, HV002…
 - Nhập nhầm: chọn phiếu trong danh sách → **Sửa phiếu đã chọn…** (phiếu cũ vẫn giữ trong lịch sử với trạng thái "đã thay").
 - File hàng về dạng cũ (file mẫu đã điền) vẫn nhập được bằng **Chọn file để nhập…**.
 
-**Giá trị ước tính của phiếu hàng về:** danh sách **Các lần hàng về** có cột **Giá trị ước tính**. Nháy đúp một phiếu để xem **Đơn giá ước tính** và **Thành tiền ước tính** từng dòng. App lấy giá bán ở đơn mới nhất có mặt hàng đó, tính lúc đang xem, không lưu vào phiếu, nên con số đổi khi có đơn mới giá khác. Tiền ₫ và ¥ cộng riêng; **n dòng chưa có giá** là mặt hàng chưa bán lần nào có giá. Phiếu **Khách trả lại** cũng ước tính như vậy; doanh thu vẫn trừ theo **Đơn giá trả lại** đã lưu trên phiếu, nên hai con số có thể khác nhau. Trang web ở mục **Hàng về** cũng hiện như vậy.
+### Giá nhập và giá trị kho (chỉ tài khoản chủ)
+
+Gõ giá mua vào để biết hàng trong kho đáng bao nhiêu tiền. Giá này không liên quan đến giá bán và doanh thu. Nhân viên và tài khoản chỉ xem không thấy phần này.
+
+- **Phiếu mới:** trong cửa sổ Nhập hàng về, chọn **Loại tiền của giá nhập** (đồng ₫, nhân dân tệ ¥ hoặc đô la $; cả phiếu một loại tiền) rồi gõ cột **Đơn giá nhập**. Không bắt buộc: dòng chưa biết giá thì để trống.
+- **Phiếu cũ:** chọn phiếu → **Sửa phiếu đã chọn…** → gõ giá → **Lưu phiếu hàng về**. Trên trang web: mở phiếu ở **Hàng về** → **Sửa giá nhập** (chỉ đổi loại tiền và đơn giá nhập; không gõ dấu chấm hàng nghìn: 25000, không phải 25.000).
+- **Một mặt hàng có nhiều giá:** dùng giá của phiếu có **ngày về** mới nhất. Phiếu mới nhất để trống giá thì lấy giá ở phiếu có giá gần đó. Phiếu đã huỷ hoặc đã thay không tính.
+- **Xem ở đâu:** danh sách **Các lần hàng về** có cột **Giá trị nhập**; nháy đúp một phiếu để xem giá từng dòng. Trang **Tồn kho** có cột **Đơn giá nhập**, **Giá trị tồn** và dòng **Tổng giá trị kho theo giá nhập** (tính trên các dòng đang hiện; không cộng tồn âm; có ghi số mặt hàng chưa có giá nhập).
+- **Xem giá nhập bằng: ₫ | ¥ | $** (ở trang Hàng về và Tồn kho) quy đổi theo tỷ giá hôm nay, dấu **≈** là số đã quy đổi. Chưa lấy được tỷ giá thì mỗi loại tiền hiện riêng. Công tắc **₫ | ¥** góc trái dưới vẫn chỉ dùng cho tiền bán.
+- Phiếu **Khách trả lại** không gõ giá nhập: hàng trả về tính theo giá nhập mới nhất. **Đơn giá trả lại** vẫn là tiền hoàn cho khách, dùng để trừ doanh thu.
+- File Excel không ghi giá nhập.
 
 ---
 
@@ -303,7 +314,7 @@ App lấy giá từ cột **đơn giá / thành tiền** trên phiếu giao hàn
 - **Doanh thu chỉ tính tiền hàng.** Phí vận chuyển và phí khác được ghi **riêng**, không cộng vào doanh thu.
 - **Hàng khách trả lại được trừ khỏi doanh thu** (theo Đơn giá trả lại, vào ngày trả). App ghi rõ "đã trừ hàng khách trả lại: …". Huỷ phiếu trả hàng thì doanh thu được cộng lại.
 - Phiếu không ghi giá: ô giá để trống (—) và không tính vào doanh thu; app báo số đơn thiếu giá.
-- App không có giá nhập nên **không tính lãi**.
+- App tính giá trị hàng trong kho theo giá nhập chủ gõ vào, nhưng **không tính lãi**.
 
 ### 8.1. Xem một khách hàng
 

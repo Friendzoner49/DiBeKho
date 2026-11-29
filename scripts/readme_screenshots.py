@@ -106,8 +106,9 @@ with db.transaction(conn):
 stock_count(conn, date(2026, 9, 1), dict(zip(ids, [70, 55, 55, 45, 6, 50, 8, 40, 90])), "Kiểm kê đầu kỳ")
 receipts.save(conn, receipts.ReceiptInput(
     date(2026, 9, 20), receipts.SUPPLIER, supplier_name="Công ty mẹ", note="Hàng về quý 3",
-    lines=[receipts.ReceiptLineInput(30, ids[0]), receipts.ReceiptLineInput(15, ids[5]),
-           receipts.ReceiptLineInput(10, ids[2])]))
+    cost_currency="VND",
+    lines=[receipts.ReceiptLineInput(30, ids[0], unit_cost=950000), receipts.ReceiptLineInput(15, ids[5], unit_cost=870000),
+           receipts.ReceiptLineInput(10, ids[2], unit_cost=1020000)]))
 for code, day, c, lines in NOTES:
     name, phone = CUSTOMERS[c]
     make_note(ws.deliveries / f"2026-{day[3:5]}" / f"phieu-{code}.xlsx", code=code, day=day, customer=name,
@@ -210,6 +211,8 @@ form = ReceiptForm(ctx, win)
 form.resize(1100, 600)
 form.rows[0].qty.setValue(20)
 form.rows[1].qty.setValue(10)
+for r, value in zip(form.rows, ("950000", "480000")):
+    r.cost.setValue(float(value))
 row = form.add_row()
 form._set_product(row, None, receipts.NewProduct(P[0][0] + " (mới)", P[0][1], "5KG", unit=P[0][3]))
 row.qty.setValue(6)
