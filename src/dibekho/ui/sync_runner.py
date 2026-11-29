@@ -164,7 +164,7 @@ class SyncRunner(QObject):
         if merged.applied or merged.renamed:
             self.ctx.notify()
         self._tell_about(merged)
-        batch, seq, hold = twoway.prepare(conn)
+        batch, seq, hold = twoway.prepare(conn, "costs" in pulled)
         if staff:
             return self._send_for_approval(client, token, batch, seq)
         if twoway.empty(batch):

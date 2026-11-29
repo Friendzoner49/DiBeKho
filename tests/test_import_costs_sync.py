@@ -150,3 +150,29 @@ def test_the_web_changes_prices_only_and_only_for_the_owner(tmp_path, cloud):  #
     with pytest.raises(PgError, match="âm"):
         cloud.rpc("web_receipt_costs", {"p": {**p, "lines": [{"line_id": line, "unit_cost": -1}]}}, OWNER)
     a.close()
+
+
+class _Before025:
+    """The cloud without SQL 025: no 'costs' in what it answers, and a table it does not know is ignored."""
+
+    def __init__(self, real):
+        self.real = real
+
+    def rpc(self, name, args, token):
+        if name == "sync_push":
+            args = {**args, "p_batch": {k: v for k, v in args["p_batch"].items() if k != "receipt_costs"}}
+        answer = self.real.rpc(name, args, token)
+        if name == "sync_pull":
+            answer.pop("costs", None)
+        return answer
+
+
+def test_prices_wait_for_a_cloud_that_can_hold_them(tmp_path, cloud):  # noqa: F811
+    a, b = _shop(tmp_path, cloud)
+    b.close()
+    _priced(a, 2, 5, 3)
+    twoway.sync_round(a, _Before025(cloud), OWNER, "A")
+    assert _latest(a) == (3, "CNY")
+    twoway.sync_round(a, cloud, OWNER, "A")  # SQL 025 has run
+    assert cloud.session.query("select count(*) as n from public.receipt_costs", sub=OWNER)[0]["n"] == 1
+    a.close()

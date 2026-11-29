@@ -313,10 +313,15 @@ def stamp_clock(conn) -> None:
             db.set_meta(conn, CLOCK_KEY, str(clock_offset()))
 
 
-def prepare(conn) -> tuple[dict, int, set]:
-    """(batch, last outbox seq in it, rows held back by conflicts)."""
+def prepare(conn, cloud_has_costs: bool = True) -> tuple[dict, int, set]:
+    """(batch, last outbox seq in it, rows held back by conflicts).
+
+    cloud_has_costs False (no 'costs' in sync_pull's answer: cloud SQL 025 not run): import prices stay queued - that
+    cloud would ignore them and still answer ok."""
     stamp_clock(conn)
     hold = held(conn)
+    if not cloud_has_costs:
+        hold |= {k for k in _queued(conn) if k[0] == "receipt_costs"}
     batch, seq = replica.pending(conn, exclude=hold)
     return batch, seq, hold
 
@@ -365,8 +370,9 @@ class Round:
 def sync_round(conn, client, token: str, device: str, tries: int = 3) -> Round:
     result = Round()
     for _ in range(tries):
-        result.merged.append(merge(conn, fetch(client, token, cursor(conn), costs_behind(conn))))
-        batch, seq, hold = prepare(conn)
+        pulled = fetch(client, token, cursor(conn), costs_behind(conn))
+        result.merged.append(merge(conn, pulled))
+        batch, seq, hold = prepare(conn, "costs" in pulled)
         if empty(batch):
             return result
         answer = send(client, token, device, cursor(conn), batch)
