@@ -14,7 +14,7 @@ from datetime import date
 from pathlib import Path
 
 from dibekho import db
-from dibekho.core import catalog
+from dibekho.core import catalog, costs
 from dibekho.core.deliveries import file_hash
 from dibekho.core.stock import MAIN, Line, close_document, insert_document, low_stock_default
 from dibekho.core.text import clean, unaccent
@@ -51,6 +51,7 @@ class ReceiptLineInput:
     note: str = ""
     unit_price: float | None = None  # source 'return' only: what the customer gets back per unit; None = not known,
     #                                  the line then takes nothing off the revenue
+    unit_cost: float | None = None  # any other source: the import price per unit (core/costs); None = left blank
 
 
 @dataclass
@@ -64,6 +65,8 @@ class ReceiptInput:
     note: str = ""
     lines: list[ReceiptLineInput] = field(default_factory=list)
     location_id: int = MAIN       # where the goods are put: Kho tổng / Văn phòng
+    cost_currency: str | None = None  # of the import prices; None = the writer does not handle them (a staff account,
+    #                                   a file): an edited receipt keeps those of the version it replaces
 
     def filled(self) -> list[ReceiptLineInput]:
         """Lines that will be recorded: a product (or a new one) and a quantity above 0."""
@@ -395,6 +398,10 @@ def save(conn, data: ReceiptInput, replaces: int | None = None, ws: Workspace | 
                               amount=line_amount(ln.qty, price)))
         doc_id = insert_document(conn, "receipt", data.doc_date, lines, code=code, code_norm=code,
                                  customer_id=customer_id, note=clean(data.note), location_id=data.location_id)
+        if data.source != RETURN and data.cost_currency:
+            typed = [ln.unit_cost for ln in data.filled()]
+            if any(c is not None for c in typed) or (replaces and costs.of_receipt(conn, replaces)):
+                costs.write(conn, doc_id, data.cost_currency, dict(enumerate(typed, start=1)))
         # prices_read = 1: the prices of this return are the user's (backfill_return_prices leaves it alone)
         conn.execute("UPDATE documents SET receipt_source = ?, supplier_id = ?, ref_code = ?, prices_read = ? "
                      "WHERE id = ?", (data.source, supplier_id,
@@ -413,12 +420,15 @@ def load(conn, doc_id: int) -> ReceiptInput:
         "SELECT d.*, s.name AS supplier_name, c.name AS customer_name FROM documents d "
         "LEFT JOIN suppliers s ON s.id = d.supplier_id LEFT JOIN customers c ON c.id = d.customer_id WHERE d.id = ?",
         (doc_id,)).fetchone()
-    lines = [ReceiptLineInput(r["qty"], r["product_id"], note=r["note"], unit_price=r["unit_price"]) for r in conn.execute(
+    prices = {} if d["receipt_source"] == RETURN else costs.of_receipt(conn, doc_id)
+    lines = [ReceiptLineInput(r["qty"], r["product_id"], note=r["note"], unit_price=r["unit_price"],
+                              unit_cost=prices.get(r["id"], (None, ""))[0]) for r in conn.execute(
         "SELECT * FROM document_lines WHERE document_id = ? ORDER BY line_no", (doc_id,))]
     return ReceiptInput(date.fromisoformat(d["doc_date"]), d["receipt_source"] or SUPPLIER,
                         supplier_name=d["supplier_name"] or "", customer_name=d["customer_name"] or "",
                         customer_id=d["customer_id"], ref_code=d["ref_code"], note=d["note"], lines=lines,
-                        location_id=d["location_id"])
+                        location_id=d["location_id"],
+                        cost_currency=next((c for _cost, c in prices.values()), None))
 
 
 def _write(conn, doc_id: int, path: Path) -> None:

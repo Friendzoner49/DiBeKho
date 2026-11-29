@@ -15,7 +15,8 @@ from dibekho.core import backup, deliveries
 from dibekho.core.workspace import Workspace
 
 # children first (foreign keys)
-_STOCK_TABLES = ("stock_movements", "document_skipped_lines", "document_lines", "scanned_files", "documents",
+_STOCK_TABLES = ("stock_movements", "document_skipped_lines", "receipt_costs",
+                 "document_lines", "scanned_files", "documents",
                  "customers")
 
 

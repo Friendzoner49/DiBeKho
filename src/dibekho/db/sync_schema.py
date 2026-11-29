@@ -34,6 +34,8 @@ SYNCED = (
     SyncTable("documents", "id", refs={"customer_id": "customers", "supplier_id": "suppliers"},
               booleans=("prices_read", "location_set"), timestamps=("created_at", "closed_at")),
     SyncTable("document_lines", "id", refs={"document_id": "documents", "product_id": "products"}),
+    # import prices: the cloud gives these to the owner only (cloud 025)
+    SyncTable("receipt_costs", "id", refs={"line_id": "document_lines"}),
     SyncTable("stock_movements", "id", refs={"product_id": "products", "document_id": "documents"},
               timestamps=("created_at",)),
     SyncTable("document_skipped_lines", "rowid", refs={"document_id": "documents"}),

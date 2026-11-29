@@ -21,9 +21,9 @@ SUPABASE_FILES = ["cloud/supabase/001_init.sql", "cloud/supabase/007_core.sql", 
                   "cloud/supabase/020_customer_tax_email.sql"]
 
 
-def run(steps: list[dict], files: list[str] = SUPABASE_FILES) -> list[list[dict]]:
+def run(steps: list[dict], files: list[str] | None = None) -> list[list[dict]]:
     """Each step: {"sql", "params"?, "sub"?}. Returns the rows of every step; raises AssertionError on SQL errors."""
-    payload = {"files": [str(ROOT / f) for f in files], "steps": steps}
+    payload = {"files": [str(ROOT / f) for f in files or ALL_FILES], "steps": steps}
     done = subprocess.run([NODE, str(PG_DIR / "run.mjs")], input=json.dumps(payload), capture_output=True,
                           text=True, encoding="utf-8", cwd=PG_DIR, timeout=300)
     assert done.stdout, done.stderr[-2000:]
@@ -33,7 +33,9 @@ def run(steps: list[dict], files: list[str] = SUPABASE_FILES) -> list[list[dict]
     return out["results"]
 
 
-ALL_FILES = [*SUPABASE_FILES, "cloud/supabase/008_sync_rpc.sql"]
+# 025 adds a synced table and replaces functions of 008 and 016: it runs last
+COSTS_FILE = "cloud/supabase/025_import_costs.sql"
+ALL_FILES = [*SUPABASE_FILES, "cloud/supabase/008_sync_rpc.sql", COSTS_FILE]
 
 
 class Session:
@@ -96,4 +98,4 @@ WEB_FILES = [*ALL_FILES, "cloud/supabase/009_web_rpc.sql", "cloud/supabase/010_w
              "cloud/supabase/017_app_logs.sql", "cloud/supabase/019_issue_new_products.sql",
              "cloud/supabase/020_customer_tax_email.sql", "cloud/supabase/021_web_issue_edit.sql",
              "cloud/supabase/022_web_issue_currency.sql", "cloud/supabase/023_bac_ninh_office.sql",
-             "cloud/supabase/024_web_letterhead.sql"]  # 020 again: it replaces 019's web_issue
+             "cloud/supabase/024_web_letterhead.sql", COSTS_FILE]  # 020 again: it replaces 019's web_issue

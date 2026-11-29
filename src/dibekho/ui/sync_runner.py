@@ -123,6 +123,7 @@ class SyncRunner(QObject):
         self.busy = True
         cfg, ws, after = self.ctx.cfg, self.ctx.ws, twoway.cursor(self.ctx.conn)
         staff = approval.is_staff(cfg)
+        catch_up = twoway.costs_behind(self.ctx.conn)  # read here: the thread touches no database
 
         def pull():
             pair = cloud_sync.session(cfg, timeout=15)
@@ -130,7 +131,7 @@ class SyncRunner(QObject):
                 return None
             client, token = pair
             request = approval.mine(client, token, cfg.device_id) if staff else None
-            pulled = twoway.fetch(client, token, after)
+            pulled = twoway.fetch(client, token, after, catch_up)
             self.logs.maybe_upload(ws, cfg, client, token)  # this machine's app.log, every 10 minutes at most
             return client, token, pulled, request
 

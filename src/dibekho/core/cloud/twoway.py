@@ -28,6 +28,9 @@ from dibekho.db.sync_schema import BY_NAME, SYNCED
 
 CURSOR_KEY = "sync_cursor"  # per machine (not in SHARED_META): the highest cloud rev merged here
 CONFLICTS_KEY = "sync_conflicts"  # per machine: JSON list of unresolved conflicts
+# per machine: "1" once every import price on the cloud was received. The cloud gives them to the owner only (025), so a
+# machine that was staff, or ran a version without them, has a cursor past rows it never saw.
+COSTS_KEY = "costs_pulled"
 PREFIX = {"receipt": "HV", "transfer": "CH", "trial": "DT"}
 
 
@@ -75,8 +78,20 @@ def held(conn) -> set[tuple[str, str]]:
 
 # ---- network ------------------------------------------------------------------------------------------------------
 
-def fetch(client, token: str, after: int) -> dict:
-    return client.rpc("sync_pull", {"p_after": after}, token)
+def costs_behind(conn) -> bool:
+    return db.get_meta(conn, COSTS_KEY, "") != "1"
+
+
+def fetch(client, token: str, after: int, catch_up: bool = False) -> dict:
+    """catch_up (costs_behind): also every import price older than `after`, when this account may see them."""
+    pulled = client.rpc("sync_pull", {"p_after": after}, token)
+    if pulled.get("costs") and catch_up and after > 0:
+        every = client.rpc("sync_pull", {"p_after": 0}, token)["tables"].get("receipt_costs", [])
+        # not rows written between the two calls: their lines may not be in this pull yet
+        pulled["tables"]["receipt_costs"] = [r for r in every if r.get("rev", 0) <= pulled["max_rev"]]
+    if pulled.get("costs") and (catch_up or after == 0):
+        pulled["costs_complete"] = True
+    return pulled
 
 
 def send(client, token: str, device: str, expected: int, batch: dict) -> dict:
@@ -149,6 +164,10 @@ def merge(conn, pulled: dict) -> Merged:
             fresh = {(c.table, c.uid) for c in out.conflicts}
             _save_conflicts(conn, [c for c in open_conflicts if (c.table, c.uid) not in fresh] + out.conflicts)
         db.set_meta(conn, CURSOR_KEY, str(max(cursor(conn), int(pulled.get("max_rev") or 0))))
+        if pulled.get("costs_complete"):
+            db.set_meta(conn, COSTS_KEY, "1")
+        elif pulled.get("costs") is False:  # a staff account: catch up if it becomes the owner
+            db.set_meta(conn, COSTS_KEY, "")
     out.applied = sum(len(v) for v in tables.values())
     return out
 
@@ -346,7 +365,7 @@ class Round:
 def sync_round(conn, client, token: str, device: str, tries: int = 3) -> Round:
     result = Round()
     for _ in range(tries):
-        result.merged.append(merge(conn, fetch(client, token, cursor(conn))))
+        result.merged.append(merge(conn, fetch(client, token, cursor(conn), costs_behind(conn))))
         batch, seq, hold = prepare(conn)
         if empty(batch):
             return result
@@ -408,6 +427,7 @@ def start_from_cloud(conn) -> None:
         conn.execute("DELETE FROM sync_map")
         conn.execute("DELETE FROM sync_outbox")
         db.set_meta(conn, CURSOR_KEY, "0")
+        db.set_meta(conn, COSTS_KEY, "")
         db.set_meta(conn, CONFLICTS_KEY, "[]")
         replica.set_enabled(conn, True)
 

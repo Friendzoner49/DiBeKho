@@ -32,7 +32,8 @@ def pg():
 
 @pytest.fixture
 def cloud(pg):
-    for t in ("push_requests", "meta", "document_skipped_lines", "stock_movements", "document_lines", "documents",
+    for t in ("push_requests", "meta", "document_skipped_lines", "stock_movements", "receipt_costs", "document_lines",
+              "documents",
               "ignored_lines", "product_aliases", "products", "customers", "suppliers"):
         pg.query(f"delete from public.{t}")
     return FakeCloud(pg)

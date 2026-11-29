@@ -181,7 +181,7 @@ def staff_round(conn, client, token: str, device: str) -> "twoway.Merged":
     """One whole round of a staff machine, in order: the answer about its request, the pull and merge, then the
     queue sent for approval (tests, and callers that do not need threads)."""
     take_answer(conn, mine(client, token, device))
-    merged = twoway.merge(conn, twoway.fetch(client, token, twoway.cursor(conn)))
+    merged = twoway.merge(conn, twoway.fetch(client, token, twoway.cursor(conn), twoway.costs_behind(conn)))
     send_queue(conn, client, token, device)
     return merged
 

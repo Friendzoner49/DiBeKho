@@ -521,7 +521,7 @@ def test_bac_ninh_on_the_web(shop):
     """cloud 023 (user, 25/11/2026): place 3 = Văn phòng Bắc Ninh is taken by every web write, like the app;
     web_issue takes qty_bn; a note from Bắc Ninh only is at Bắc Ninh; web_api_version says 23."""
     s, twin, call, cloud = shop
-    assert call("web_api_version") == 23
+    assert call("web_api_version") >= 23
     a = _pid(twin, "SP001")
     with db.transaction(twin):
         stock.transfer(twin, date(2026, 11, 25), stock.MAIN, stock.BAC_NINH, [stock.Line(a, 4)])
