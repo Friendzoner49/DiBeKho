@@ -111,7 +111,7 @@ struct CatalogImportView: View {
         _items = State(initialValue: items)
         self.exists = exists
         _checked = State(initialValue: exists.map { !$0 })
-        _stockText = State(initialValue: items.map { $0.stock.map { Format.quantity($0) } ?? "" })
+        _stockText = State(initialValue: items.map { $0.stock.map { typedNumber($0) } ?? "" })
         hasStock = items.contains { $0.stock != nil }
         _useStock = State(initialValue: items.contains { $0.stock != nil })
     }

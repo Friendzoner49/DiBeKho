@@ -129,6 +129,37 @@ struct StockPage: View {
         let low = rows.filter { $0.stock >= 0 && StockQueries.isLow($0.stock, level) }.count
         let negative = rows.filter { $0.stock < 0 }.count
         let categories = Array(Set(model.stock.map(\.category).filter { !$0.isEmpty })).sorted()
+        // the owner: import prices, and what the stock on the rows shown is worth at them
+        let priced = CostPrefs.shown
+        let newest: [Int64: Costs.Latest] = priced ? (model.read { try Costs.latest($0) } ?? [:]) : [:]
+        let worth = Costs.stockTotal(rows.map { r in (qty: r.stock, price: newest[r.id]) })
+        // capped as stock_page: real (long) names don't push Tồn out of sight; the note column always 160
+        var columns = [Column(title: t("col.code"), width: 70), Column(title: t("col.product"), width: 180, cap: 180),
+                       Column(title: t("col.name_zh"), width: 150, cap: 150), Column(title: t("col.spec"), width: 100, cap: 100),
+                       Column(title: t("col.variant"), width: 90, cap: 90), Column(title: t("col.category"), width: 110, cap: 110),
+                       Column(title: t("col.unit"), width: 60, cap: 60),
+                       Column(title: t("col.stock"), width: 80, numeric: true, bold: true)]
+        if priced {
+            columns.append(Column(title: t("col.cost"), width: 130, numeric: true))
+            columns.append(Column(title: t("col.stock_value"), width: 150, numeric: true))
+        }
+        columns.append(Column(title: t("col.stock_note"), width: 160, editable: true, fixed: true))
+        columns.append(Column(title: t("loc.main"), width: 80, numeric: true))
+        columns.append(Column(title: t("loc.office"), width: 80, numeric: true))
+        columns.append(Column(title: t("loc.office_bn"), width: 80, numeric: true))
+        columns.append(Column(title: t("col.last_out"), width: 100))
+        let cells: [[String]] = rows.map { r -> [String] in
+            var out = [r.code, r.nameVi, r.nameZh, r.spec, r.variant, r.category, r.unit, Format.quantity(r.stock)]
+            if priced {
+                let price = newest[r.id]
+                out.append(CostPrefs.cell(price?.cost, price?.currency ?? ""))
+                out.append(CostPrefs.cell(Costs.amount(r.stock, price?.cost), price?.currency ?? ""))
+            }
+            out += [r.stockNote, Format.quantity(r.stockMain), Format.quantity(r.stockOffice),
+                    Format.quantity(r.stockBn), Format.date(r.lastOut)]
+            return out
+        }
+        _ = model.version
         return VStack(alignment: .leading, spacing: 6) {
             PageHeader(title: t("nav.stock"), hint: t("stock.hint"))
             HStack {
@@ -152,22 +183,14 @@ struct StockPage: View {
                     .background(RoundedRectangle(cornerRadius: 6).fill(Color(nsColor: UI.orange)))
             }
             Text(t("stock.summary", ["count": String(rows.count), "low": String(low), "negative": String(negative)]))
+            if priced {
+                RichText(text: CostPrefs.total("cost.stock_total", worth, unpriced: "cost.unpriced_products"))
+                    .font(.system(size: UI.baseSize + 2)).help(t("cost.stock_tip"))
+                CostSwitch(model: model, used: Set(rows.compactMap { newest[$0.id]?.currency }))
+            }
             DataTable(
-                // capped as stock_page: real (long) names don't push Tồn out of sight; the note column always 160
-                columns: [Column(title: t("col.code"), width: 70), Column(title: t("col.product"), width: 180, cap: 180),
-                          Column(title: t("col.name_zh"), width: 150, cap: 150), Column(title: t("col.spec"), width: 100, cap: 100),
-                          Column(title: t("col.variant"), width: 90, cap: 90), Column(title: t("col.category"), width: 110, cap: 110),
-                          Column(title: t("col.unit"), width: 60, cap: 60), Column(title: t("col.stock"), width: 80, numeric: true, bold: true),
-                          Column(title: t("col.stock_note"), width: 160, editable: true, fixed: true),
-                          Column(title: t("loc.main"), width: 80, numeric: true),
-                          Column(title: t("loc.office"), width: 80, numeric: true),
-                          Column(title: t("loc.office_bn"), width: 80, numeric: true),
-                          Column(title: t("col.last_out"), width: 100)],
-                rows: rows.map { r in
-                    [r.code, r.nameVi, r.nameZh, r.spec, r.variant, r.category, r.unit, Format.quantity(r.stock),
-                     r.stockNote, Format.quantity(r.stockMain), Format.quantity(r.stockOffice), Format.quantity(r.stockBn),
-                     Format.date(r.lastOut)]
-                },
+                columns: columns,
+                rows: cells,
                 tones: rows.map { r in r.stock < 0 ? .negative : StockQueries.isLow(r.stock, level) ? .low : .normal },
                 onOpen: { model.openProduct(rows[$0].id) },
                 onEdit: { row, _, text in
@@ -304,8 +327,34 @@ struct ReceiptPage: View {
 
     var body: some View {
         let docs = model.read { try OrderQueries.documents($0, kind: "receipt") } ?? []
-        let values = model.read { try Receipts.listValues($0, docs: docs) } ?? [:]
-        let worth: [String] = docs.map { d in (d["id"] as Int64?).flatMap { values[$0] }.map(Receipts.valueText) ?? "—" }
+        let priced = CostPrefs.shown
+        let values: [Costs.Money] = priced ? (model.read { db in
+            let newest = try Costs.latest(db)
+            var out: [Costs.Money] = []
+            for d in docs {
+                let lines = try Costs.receiptLines(db, docId: d["id"], newest: newest)
+                out.append(Costs.total(lines))
+            }
+            return out
+        } ?? []) : []
+        let worth: [String] = values.map { v in
+            CostPrefs.text(v.sums) + (v.unpriced > 0 ? " · " + t("cost.unpriced", ["count": String(v.unpriced)]) : "")
+        }
+        var columns = [Column(title: t("col.doc_code"), width: 80), Column(title: t("col.date"), width: 90),
+                       Column(title: t("receipt_form.source"), width: 170), Column(title: t("receipt_form.from"), width: 260),
+                       Column(title: t("col.lines"), width: 60, numeric: true),
+                       Column(title: t("col.total_qty"), width: 100, numeric: true)]
+        if priced { columns.append(Column(title: t("col.cost_value"), width: 260, numeric: true)) }
+        columns.append(Column(title: t("col.note"), width: 200))
+        columns.append(Column(title: t("col.status"), width: 110))
+        let table: [[String]] = docs.indices.map { i -> [String] in
+            let d = docs[i]
+            var out = [Details.text(d, "code"), Format.date(Details.text(d, "doc_date")), Self.sourceText(d), Self.fromText(d),
+                       String((d["line_count"] as Int?) ?? 0), Format.quantity(Details.number(d, "total_qty"))]
+            if priced { out.append(i < worth.count ? worth[i] : "—") }
+            out += [Details.text(d, "note"), t("status.\(Details.text(d, "status"))")]
+            return out
+        }
         _ = model.version
         return VStack(alignment: .leading, spacing: 8) {
             PageHeader(title: t("nav.receipts"), hint: t("receipts.steps"))
@@ -331,19 +380,10 @@ struct ReceiptPage: View {
                     ReceiptForm.open(model, docId: docs[i]["id"])
                 }
             }
+            if priced { CostSwitch(model: model, used: Set(values.flatMap { $0.sums.keys })) }
             DataTable(
-                columns: [Column(title: t("col.doc_code"), width: 80), Column(title: t("col.date"), width: 90),
-                          Column(title: t("receipt_form.source"), width: 170), Column(title: t("receipt_form.from"), width: 260),
-                          Column(title: t("col.lines"), width: 60, numeric: true),
-                          Column(title: t("col.total_qty"), width: 100, numeric: true),
-                          Column(title: t("col.est_value"), width: 220, numeric: true),
-                          Column(title: t("col.note"), width: 200), Column(title: t("col.status"), width: 110)],
-                rows: docs.indices.map { i -> [String] in
-                    let d = docs[i]
-                    return [Details.text(d, "code"), Format.date(Details.text(d, "doc_date")), Self.sourceText(d), Self.fromText(d),
-                            String((d["line_count"] as Int?) ?? 0), Format.quantity(Details.number(d, "total_qty")),
-                            worth[i], Details.text(d, "note"), t("status.\(Details.text(d, "status"))")]
-                },
+                columns: columns,
+                rows: table,
                 onOpen: { i in model.openOrder(docs[i]["id"]) },
                 onSelect: { selected = $0 })
         }

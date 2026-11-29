@@ -164,25 +164,19 @@ enum Details {
         let clock = created.count >= 16 ? String(Array(created)[10..<16]) : ""
         info.append((t("doc.read_at"), Format.date(created) + clock))
 
-        // what a receipt is worth: estimated at the latest order's price; a customer return shows its refund prices
-        let returned = kind == "receipt" && source == "return"
-        var values: [Receipts.LineValue]?
-        if kind == "receipt" {
-            let latest = try returned ? [:] : Receipts.latestPrices(db)
-            values = Receipts.lineValues(source: source, currency: currency, lines: lines, latest: latest)
-        }
+        // the import prices, for the owner; a customer's return is valued at the latest ones
+        var costLines: [Costs.LineCost]?
+        if kind == "receipt" && CostPrefs.shown { costLines = try Costs.receiptLines(db, docId: id) }  // in line order
         var table = try linesTable(db, id: id, kind: kind, lines: lines, mixed: mixed, money: money)
-        if let values {
+        if let costLines {
             // after 'Đơn vị', before 'Ghi chú'
             table.columns.insert(contentsOf: [
-                Column(title: t(returned ? "receipt_form.return_price" : "col.est_price"), width: 130, numeric: true),
-                Column(title: t(returned ? "col.amount" : "col.est_amount"), width: 150, numeric: true),
+                Column(title: t("col.cost"), width: 130, numeric: true),
+                Column(title: t("col.cost_amount"), width: 150, numeric: true),
             ], at: 7)
-            for (i, v) in values.enumerated() {
-                table.rows[i].insert(contentsOf: [
-                    Format.money(v.price, currency: v.currency, rate: nil, approx: false),
-                    Format.money(v.amount, currency: v.currency, rate: nil, approx: false),
-                ], at: 7)
+            for (i, line) in costLines.enumerated() where i < table.rows.count {
+                table.rows[i].insert(contentsOf: [CostPrefs.cell(line.cost, line.currency),
+                                                  CostPrefs.cell(line.amount, line.currency)], at: 7)
             }
         }
 
@@ -191,13 +185,12 @@ enum Details {
             let total = lines.reduce(0.0) { $0 + (number($1, "qty") ?? 0) }
             footer.append((t("doc.total", ["lines": String(lines.count), "qty": Format.quantity(total)]), true))
         }
-        if let values {
-            let total = Receipts.totalValue(values)
-            var line = t(returned ? "receipt_value.refund" : "receipt_value.total",
-                         ["total": total.priced > 0 ? Format.both(total.vnd, total.cny, approx: nil, brackets: false) : "—"])
-            if total.unpriced > 0 { line += " · " + t("receipt_value.unpriced", ["count": String(total.unpriced)]) }
-            footer.append((line, false))
-            if !returned { footer.append((t("receipt_value.hint"), true)) }
+        if let costLines {
+            let total = Costs.total(costLines)
+            footer.append((CostPrefs.total("cost.receipt_total", total), false))
+            let rates = CostPrefs.rateText(Set(total.sums.keys))
+            if !rates.isEmpty { footer.append((rates, true)) }
+            footer.append((t(source == "return" ? "cost.return_hint" : "cost.receipt_hint"), true))
         }
         if kind == "delivery", let orderTotal = number(head, "order_total") {
             footer.append((t("doc.money", ["goods": money(number(head, "goods_amount") ?? 0, approx: false),

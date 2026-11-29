@@ -5,7 +5,7 @@ import Foundation
 /// Nothing about the user or the data is sent: one plain GET. The data and every file stay in VND; only the text on
 /// screen changes (FX.inCny).
 public enum FX {
-    public static let url = URL(string: "https://api.fxratesapi.com/latest?base=CNY&currencies=VND")!
+    public static let url = URL(string: "https://api.fxratesapi.com/latest?base=CNY&currencies=VND,USD")!  // USD: the import prices only
     public static let source = "FXRatesAPI"
     public static let dailyURL = URL(string: "https://open.er-api.com/v6/latest/CNY")!
     public static let dailySource = "ExchangeRate-API"
@@ -17,11 +17,20 @@ public enum FX {
         public var updated: Date  // when the provider computed it
         public var fetched: Date  // when this computer got it
         public var source: String
-        public init(vndPerCny: Double, updated: Date, fetched: Date, source: String = FX.source) {
+        public var usdPerCny: Double?  // nil: a rate kept by a version before the import prices
+        public init(vndPerCny: Double, updated: Date, fetched: Date, source: String = FX.source, usdPerCny: Double? = nil) {
+            self.usdPerCny = usdPerCny
             self.vndPerCny = vndPerCny
             self.updated = updated
             self.fetched = fetched
             self.source = source
+        }
+
+        /// Dong for one unit of "VND", "CNY" or "USD"; nil when this rate does not say.
+        public func vndPer(_ currency: String) -> Double? {
+            if currency == "VND" { return 1 }
+            if currency == "CNY" { return vndPerCny }
+            return usdPerCny.map { vndPerCny / $0 }
         }
     }
 
@@ -54,7 +63,9 @@ public enum FX {
             throw FXError(message: "Trang tỷ giá không có tỷ giá VND.")
         }
         let seconds = (stamp as? NSNumber)?.doubleValue ?? 0
-        return Rate(vndPerCny: number.doubleValue, updated: Date(timeIntervalSince1970: seconds), fetched: fetched, source: src)
+        let usd = (rates["USD"] as? NSNumber)?.doubleValue
+        return Rate(vndPerCny: number.doubleValue, updated: Date(timeIntervalSince1970: seconds), fetched: fetched, source: src,
+                    usdPerCny: usd.flatMap { $0 > 0 ? $0 : nil })
     }
 
     /// Asks the provider of the minute's rate, then the once-a-day one; the rate got is cached.
@@ -99,7 +110,8 @@ public enum FX {
 
     public static func save(_ r: Rate, to file: URL? = nil) {
         let target = file ?? cacheFile
-        let object: [String: Any] = ["vnd_per_cny": r.vndPerCny, "updated": isoLocal(r.updated), "fetched": isoLocal(r.fetched), "source": r.source]
+        var object: [String: Any] = ["vnd_per_cny": r.vndPerCny, "updated": isoLocal(r.updated), "fetched": isoLocal(r.fetched), "source": r.source]
+        if let usd = r.usdPerCny { object["usd_per_cny"] = usd }
         guard let data = try? JSONSerialization.data(withJSONObject: object) else { return }
         try? FileManager.default.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
         try? data.write(to: target)  // only a cache
@@ -112,6 +124,41 @@ public enum FX {
               let updated = (object["updated"] as? String).flatMap(parseLocal),
               let fetched = (object["fetched"] as? String).flatMap(parseLocal) else { return nil }
         let src = (object["source"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? dailySource
-        return Rate(vndPerCny: value, updated: updated, fetched: fetched, source: src)
+        let usd = (object["usd_per_cny"] as? NSNumber)?.doubleValue
+        return Rate(vndPerCny: value, updated: updated, fetched: fetched, source: src, usdPerCny: usd.flatMap { $0 > 0 ? $0 : nil })
+    }
+
+    // ---- import prices: their own ₫ | ¥ | $ view, apart from the switch (core/fx.own_text / converted / cost_text)
+
+    /// An amount in its currency, always with its sign: "1.188.000 ₫", "¥308,88", "$12,5".
+    public static func ownText(_ value: Double, _ currency: String) -> String {
+        if currency == "VND" { return Format.dong(value) + " ₫" }
+        let yuan = Format.yuan(value)
+        return currency == "CNY" ? yuan : "$" + yuan.dropFirst()
+    }
+
+    /// {currency: amount} as one amount of currency view; nil when a rate needed is unknown.
+    public static func converted(_ sums: [String: Double], _ view: String, _ rate: Rate?) -> Double? {
+        var total = 0.0
+        for currency in Costs.currencies {
+            guard let value = sums[currency] else { continue }
+            if currency == view {
+                total += value
+                continue
+            }
+            guard let here = rate?.vndPer(currency), let there = rate?.vndPer(view) else { return nil }
+            total += value * here / there
+        }
+        return total
+    }
+
+    /// "≈ 12.000.000 ₫"; without a rate each currency apart ("¥300 + $12"); "—" for nothing.
+    public static func costText(_ sums: [String: Double], _ view: String, _ rate: Rate?) -> String {
+        let have = Costs.currencies.filter { sums[$0] != nil }
+        if have.isEmpty { return "—" }
+        guard let total = converted(sums, view, rate) else {
+            return have.map { ownText(sums[$0]!, $0) }.joined(separator: " + ")
+        }
+        return (have == [view] ? "" : "≈ ") + ownText(total, view)
     }
 }

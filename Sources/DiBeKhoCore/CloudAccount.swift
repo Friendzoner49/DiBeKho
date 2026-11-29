@@ -183,8 +183,17 @@ public enum CloudAccount {
         return false
     }
 
-    public static func fetch(_ client: CloudClient, _ token: String, after: Int) async throws -> Pulled {
-        CloudJSON.pulled(try await client.rpc("sync_pull", ["p_after": after], token))
+    /// catchUp (TwoWay.costsBehind): also every import price older than `after`, when this account may see them.
+    public static func fetch(_ client: CloudClient, _ token: String, after: Int, catchUp: Bool = false) async throws -> Pulled {
+        var pulled = CloudJSON.pulled(try await client.rpc("sync_pull", ["p_after": after], token))
+        guard pulled.costs == true else { return pulled }
+        if catchUp && after > 0 {
+            let every = CloudJSON.pulled(try await client.rpc("sync_pull", ["p_after": 0], token)).tables["receipt_costs"] ?? []
+            // not rows written between the two calls: their lines may not be in this pull yet
+            pulled.tables["receipt_costs"] = every.filter { Int($0["rev"]?.number ?? 0) <= pulled.maxRev }
+        }
+        if catchUp || after == 0 { pulled.costsComplete = true }
+        return pulled
     }
 
     public static func send(_ client: CloudClient, _ token: String, device: String, expected: Int,

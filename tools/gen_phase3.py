@@ -15,7 +15,7 @@ import re
 import sqlite3
 import subprocess
 import sys
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 
 SRC = Path(sys.argv[1]).resolve()
@@ -23,7 +23,7 @@ OUT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(SRC / "src"))
 
 from dibekho import db  # noqa: E402
-from dibekho.core import catalog, queries, receipts, stock  # noqa: E402
+from dibekho.core import catalog, costs, fx, queries, receipts, stock  # noqa: E402
 from dibekho.core.receipts import NewProduct, ReceiptInput, ReceiptLineInput  # noqa: E402
 from dibekho.core.stock import MAIN, OFFICE, Line  # noqa: E402
 from dibekho.core.text import matches_words, unaccent  # noqa: E402
@@ -193,17 +193,50 @@ run("levels_oct", lambda: ",".join(f"{k}:{canon(v)}" for k, v in
                                    sorted(stock.stock_levels(conn, as_of=date(2026, 10, 31)).items())))
 run("mixed_3", lambda: stock.is_mixed(conn, 3))
 
-# what the receipts are worth (the owner, 29/11/2026)
-run("latest_prices", lambda: ",".join(f"{k}:{canon(v[0])}:{v[1]}" for k, v in sorted(receipts.latest_prices(conn).items())))
-run("receipt_values", lambda: ",".join(
-    f"{i}:{canon(v.vnd)}/{canon(v.cny)}/{v.priced}/{v.unpriced}"
-    for i, v in sorted(receipts.list_values(conn, queries.documents(conn, "receipt")).items())))
+# import prices (core/costs, 29/11/2026): typed on a receipt, kept through a staff edit, the latest by date then number
+def goods_in(day, lines, currency=None, replaces=None, source="supplier"):
+    return receipts.save(conn, ReceiptInput(
+        date(2026, 11, day), source, supplier_name="Công ty mẹ", customer_id=1 if source == "return" else None,
+        cost_currency=currency, lines=[ReceiptLineInput(q, p, unit_cost=c) for p, q, c in lines]), replaces=replaces)
+
+
+def newest_receipt():
+    return conn.execute("SELECT MAX(id) FROM documents").fetchone()[0]
+
+
+def sums(money):
+    return "+".join(f"{c}{canon(money.sums[c])}" for c in costs.CURRENCIES if c in money.sums) + \
+        f"/{money.priced}/{money.unpriced}"
+
+
+run("cost_in", lambda: goods_in(20, [(1, 10, 2.5), (2, 4, None)], "USD"))
+costed = newest_receipt()
+run("cost_staff_edit", lambda: goods_in(20, [(2, 3, None), (1, 9, None)], replaces=costed))
+edited = newest_receipt()
+run("cost_same_day", lambda: goods_in(20, [(1, 2, 12.5), (3, 1, 100)], "CNY"))
+run("cost_return", lambda: goods_in(21, [(1, 1.5, None), (2, 1, None)], source="return"))
+run("cost_loaded", lambda: str(receipts.load(conn, edited).cost_currency) + "|" + "|".join(
+    f"{ln.product_id}:{canon(ln.unit_cost)}" for ln in receipts.load(conn, edited).lines))
+run("latest_costs", lambda: ",".join(f"{k}:{canon(v[0])}:{v[1]}" for k, v in sorted(costs.latest(conn).items())))
+run("receipt_cost_values", lambda: ",".join(
+    f"{d['id']}:{sums(costs.receipt_total(conn, d['id']))}"
+    for d in sorted(queries.documents(conn, "receipt"), key=lambda d: d["id"])))
+run("stock_cost_total", lambda: sums(costs.stock_total(
+    [(qty, *costs.latest(conn).get(p, (None, ""))) for p, qty in sorted(stock.stock_levels(conn).items())])))
+RATE = fx.Rate(3500.0, datetime(2026, 11, 29), datetime(2026, 11, 29), usd_per_cny=0.14)
+NO_USD = fx.Rate(3500.0, datetime(2026, 11, 29), datetime(2026, 11, 29))
+MIXED = {"VND": 100000, "CNY": 10.5, "USD": 2}
+run("cost_texts", lambda: "|".join(
+    [fx.cost_text(MIXED, v, RATE) for v in costs.CURRENCIES]
+    + [fx.cost_text(MIXED, "VND", NO_USD), fx.cost_text({"USD": 12.5}, "USD", None), fx.cost_text({}, "VND", RATE)]))
+run("cost_cleared", lambda: goods_in(20, [(2, 3, None), (1, 9, None)], "VND", replaces=edited))
+run("latest_after_clear", lambda: ",".join(f"{k}:{canon(v[0])}:{v[1]}" for k, v in sorted(costs.latest(conn).items())))
 
 touched = db.get_meta(conn, "last_change_at")
 assert re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d", touched), touched
 
 SKIP = {"created_at", "closed_at", "at"}
-TABLES = ["products", "customers", "suppliers", "documents", "document_lines", "stock_movements", "meta", "app_log",
+TABLES = ["products", "customers", "suppliers", "documents", "document_lines", "receipt_costs", "stock_movements", "meta", "app_log",
           "sync_outbox", "sync_map"]
 dump: dict[str, list[str]] = {}
 for t in TABLES:

@@ -44,11 +44,17 @@ struct ReceiptRow: Identifiable {
     var price = ""
     /// the user typed the price: the app no longer fills it in
     var priceTyped = false
+    /// the owner, goods that are not a return: the import price per unit as typed; blank = not known
+    var cost = ""
     var note = ""
 
     var qtyValue: Double { max(0, pythonRound2(parseNumber(qty) ?? 0)) }
     var priceValue: Double? {
         guard let v = parseNumber(price), v > 0 else { return nil }
+        return pythonRound2(v)
+    }
+    var costValue: Double? {
+        guard let v = parseNumber(cost), v > 0 else { return nil }
         return pythonRound2(v)
     }
     func touched() -> Bool { qtyValue > 0 || !note.trimmingCharacters(in: .whitespaces).isEmpty || !suggested }
@@ -74,11 +80,14 @@ struct ReceiptFormView: View {
     @State private var orders: [String] = []
     @State private var note = ""
     @State private var rows: [ReceiptRow] = []
+    @State private var currency = CostPrefs.typed
     @State private var products: [Int64: Product] = [:]
     @State private var loading = true
     @State private var saved = false
 
     private var isReturn: Bool { source == Receipts.customerReturn }
+    /// the import prices are typed here: the owner's receipt, not a customer's return
+    private var costed: Bool { CostPrefs.shown && !isReturn }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -135,6 +144,15 @@ struct ReceiptFormView: View {
                                    placeholder: t("receipt_form.order_placeholder"), items: orders)
                     }
                 }
+                if costed {
+                    GridRow {
+                        Text(t("receipt_form.cost_currency") + ":")
+                        HStack(spacing: 8) {
+                            CurrencyButtons(selected: currency) { currency = $0 }
+                            Text(CostPrefs.name(currency))
+                        }
+                    }
+                }
                 GridRow {
                     Text(t("col.note") + ":")
                     TextField("", text: $note).textFieldStyle(.roundedBorder)
@@ -144,6 +162,7 @@ struct ReceiptFormView: View {
             Hint(t("receipt_form.lines_hint"))
             lines
             if isReturn { Hint(t("receipt_form.return_price_hint")) }
+            if costed { Hint(t("receipt_form.cost_hint")) }
             HStack {
                 Button(t("receipt_form.add_row")) { rows.append(ReceiptRow()) }
                 Spacer()
@@ -167,6 +186,7 @@ struct ReceiptFormView: View {
         static let spec: CGFloat = 120, unit: CGFloat = 80, qty: CGFloat = 130, price: CGFloat = 150
         static let note: CGFloat = 200, remove: CGFloat = 50
         static var all: CGFloat { FormTable.numberWidth + 200 * UI.scale + spec + unit + qty + price + note + remove + 8 }
+        // a receipt has the refund price (a return) or the import price (the owner), never both
     }
 
     private var lines: some View {
@@ -179,6 +199,7 @@ struct ReceiptFormView: View {
                     Text(t("col.unit")).formHeader(W.unit)
                     Text(t("col.qty")).formHeader(W.qty)
                     if isReturn { Text(t("receipt_form.return_price")).formHeader(W.price) }
+                    if costed { Text(t("col.cost")).formHeader(W.price) }
                     Text(t("col.note")).formHeader(W.note)
                     Text("").formHeader(W.remove)
                 }
@@ -208,6 +229,7 @@ struct ReceiptFormView: View {
                             StepField(text: Binding(get: { row.price }, set: { row.price = $0; row.priceTyped = true }))
                                 .formCell(W.price, padded: false)
                         }
+                        if costed { StepField(text: $row.cost).formCell(W.price, padded: false) }
                         TextField("", text: $row.note).textFieldStyle(.roundedBorder).formCell(W.note, padded: false)
                         Button("✕") { remove(row.id) }.help(t("receipt_form.remove_row")).formCell(W.remove, .center, padded: false)
                     }
@@ -267,7 +289,7 @@ struct ReceiptFormView: View {
             let (cid, ref, day) = (customerId, order.trimmingCharacters(in: .whitespaces), date)
             price = model.read { try Receipts.returnPrice($0, customerId: cid, productId: pid, refCode: ref, on: day) } ?? nil
         }
-        rows[i].price = price.map { Format.quantity($0) } ?? ""
+        rows[i].price = price.map { typedNumber($0) } ?? ""
     }
 
     // ---- where from
@@ -323,9 +345,10 @@ struct ReceiptFormView: View {
                        note: note.trimmingCharacters(in: .whitespaces),
                        lines: rows.map { r in
                            Receipts.LineInput(r.qtyValue, r.productId, new: r.new, note: r.note,
-                                              unitPrice: isReturn ? r.priceValue : nil)
+                                              unitPrice: isReturn ? r.priceValue : nil,
+                                              unitCost: costed ? r.costValue : nil)
                        },
-                       locationId: location)
+                       locationId: location, costCurrency: costed ? currency : nil)
     }
 
     private func dirty() -> Bool { rows.contains { $0.qtyValue > 0 } || docId != nil }
@@ -356,10 +379,13 @@ struct ReceiptFormView: View {
             orders = customerId.map { id in model.read { try Receipts.customerOrders($0, customerId: id) } ?? [] } ?? []
             order = d.refCode
             note = d.note
+            if let saved = d.costCurrency { currency = saved }
             rows = d.lines.map { ln in
                 // a saved receipt or a kept draft: its prices are the user's
-                ReceiptRow(productId: ln.productId, new: ln.new, qty: ln.qty > 0 ? Format.quantity(ln.qty) : "",
-                           price: ln.unitPrice.map { Format.quantity($0) } ?? "", priceTyped: true, note: ln.note)
+                ReceiptRow(productId: ln.productId, new: ln.new, qty: ln.qty > 0 ? typedNumber(ln.qty) : "",
+                           price: ln.unitPrice.map { typedNumber($0) } ?? "", priceTyped: true,
+                           cost: ln.unitCost.map { typedNumber($0) } ?? "",
+                           note: ln.note)
             }
             loading = false
         } else {
@@ -407,12 +433,14 @@ struct ReceiptFormView: View {
         if d.date > Dates.today && !UI.ask(t("receipt_form.future_date")) { return }
         let text = confirmText(d)
         guard UI.ask(text, title: t("receipt_form.confirm_title")) else { return }
-        ActivityLog.write("receipt", text.components(separatedBy: "\n\n" + t("receipt_form.confirm_new"))[0])
+        // the log goes to the developer's machine: without the import prices
+        ActivityLog.write("receipt", confirmText(d, costsToo: false).components(separatedBy: "\n\n" + t("receipt_form.confirm_new"))[0])
         let (input, replaces, folder) = (d, docId, model.outputFolder)
         guard let doc = model.write(docId == nil ? "receipt" : "receipt_edit", {
             try Receipts.save($0, input, replaces: replaces, outputFolder: folder)
         }) else { return }
         saved = true
+        if let typed = input.costCurrency { CostPrefs.typed = typed }  // offered again next time
         if docId == nil { model.receiptDraft = nil }
         let code = model.read { try String.fetchOne($0, sql: "SELECT code FROM documents WHERE id = ?", arguments: [doc]) } ?? nil
         // the receipt is recorded; the Excel file to keep or print comes after (a file of the same name open in Excel
@@ -428,7 +456,7 @@ struct ReceiptFormView: View {
         box.close(accepted: true)
     }
 
-    private func confirmText(_ d: Receipts.Input) -> String {
+    private func confirmText(_ d: Receipts.Input, costsToo: Bool = true) -> String {
         var who: String
         if d.source != Receipts.customerReturn {
             who = t("receipt_form.source_\(d.source)") + ": " + d.supplierName
@@ -443,6 +471,10 @@ struct ReceiptFormView: View {
             var line = "• \(name): \(Format.quantity(ln.qty)) \(unit)".trimmingCharacters(in: .whitespaces)
             if d.source == Receipts.customerReturn, let price = ln.unitPrice, price != 0 {
                 line += " × \(Format.dong(price)) = \(Format.dong(Receipts.lineAmount(ln.qty, price) ?? 0))"
+            }
+            // the sign shows a wrong currency before it is saved
+            if costsToo, let money = d.costCurrency, let cost = ln.unitCost {
+                line += " × \(FX.ownText(cost, money)) = \(FX.ownText(Costs.amount(ln.qty, cost) ?? 0, money))"
             }
             return line
         }

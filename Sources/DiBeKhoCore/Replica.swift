@@ -67,7 +67,15 @@ public typealias CloudRow = [String: CloudValue]
 public struct Pulled {
     public var tables: [String: [CloudRow]]
     public var maxRev: Int
-    public init(tables: [String: [CloudRow]] = [:], maxRev: Int = 0) { self.tables = tables; self.maxRev = maxRev }
+    /// whether this account is given the import prices (cloud 025); nil = a cloud without them
+    public var costs: Bool?
+    /// every import price on the cloud is in `tables` (a pull from 0, or the catch-up)
+    public var costsComplete = false
+    public init(tables: [String: [CloudRow]] = [:], maxRev: Int = 0, costs: Bool? = nil) {
+        self.tables = tables
+        self.maxRev = maxRev
+        self.costs = costs
+    }
 }
 
 /// Python CloudError (shown to the user as it is) and its two sub-kinds.
@@ -119,7 +127,8 @@ public enum CloudJSON {
         for (name, rows) in (object["tables"] as? [String: Any]) ?? [:] {
             tables[name] = ((rows as? [Any]) ?? []).map { row($0) }
         }
-        return Pulled(tables: tables, maxRev: Int((object["max_rev"] as? NSNumber)?.int64Value ?? 0))
+        return Pulled(tables: tables, maxRev: Int((object["max_rev"] as? NSNumber)?.int64Value ?? 0),
+                      costs: (object["costs"] as? NSNumber)?.boolValue)
     }
 }
 

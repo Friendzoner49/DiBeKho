@@ -6,7 +6,7 @@ import GRDB
 /// phieu-giao-hang/da-xu-ly/ go back into phieu-giao-hang/ so they are read again.
 public enum Reset {
     // children first (foreign keys)
-    static let stockTables = ["stock_movements", "document_skipped_lines", "document_lines", "scanned_files", "documents", "customers"]
+    static let stockTables = ["stock_movements", "document_skipped_lines", "receipt_costs", "document_lines", "scanned_files", "documents", "customers"]
 
     /// Keeps the catalog (with the learned names); removes every document, movement, customer and read file.
     /// Returns the number of note files moved back out of da-xu-ly.

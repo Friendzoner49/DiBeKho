@@ -194,7 +194,7 @@ struct MoveDialog: View {
             let qty: Double = ln["qty"] ?? 0
             levels[.init(pid, src), default: 0] += qty
             levels[.init(pid, dst), default: 0] -= qty
-            typed[pid] = Format.quantity(qty)
+            typed[pid] = typedNumber(qty)
         }
         // a product the old transfer carried but since set to Ngừng dùng must still show up to edit
         let have = Set(list.map(\.id))

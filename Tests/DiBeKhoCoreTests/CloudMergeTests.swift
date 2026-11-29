@@ -108,6 +108,18 @@ final class CloudMergeTests: XCTestCase {
         XCTAssertEqual(lines, GoldenCloud.firstPush)
     }
 
+    /// A cloud without SQL 025 ignores import prices and still answers ok: they must stay queued until it has them.
+    func testImportPricesWaitForACloudThatCanHoldThem() throws {
+        let (q, _) = try build()
+        try q.write { db in
+            try db.execute(sql: "INSERT INTO receipt_costs(line_id, currency, unit_cost) SELECT MIN(id), 'CNY', 3 FROM document_lines")
+            let (without, seq, hold) = try TwoWay.prepare(db, cloudHasCosts: false)
+            XCTAssertEqual(without["receipt_costs"]?.count ?? 0, 0)
+            try TwoWay.finish(db, seq: seq, maxRev: 101, hold: hold)
+            XCTAssertEqual(try TwoWay.prepare(db).batch["receipt_costs"]?.count ?? 0, 1)
+        }
+    }
+
     func testScenariosMatchPython() throws {
         for s in GoldenCloud.scenarios {
             let (q, _) = try build()

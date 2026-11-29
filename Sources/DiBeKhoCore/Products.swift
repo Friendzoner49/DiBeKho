@@ -79,6 +79,15 @@ extension Catalog {
 }
 
 /// Python core/text.parse_number: '12', '12,5', '１２' or '１２，５' typed with a Chinese input method. nil = not a number.
+/// A number put back into a box the user types in: no thousands dots (Format.quantity writes 1000 as "1.000", which
+/// parseNumber reads as 1), a comma before at most two decimals, as the Python app's boxes show it.
+public func typedNumber(_ value: Double) -> String {
+    var text = String(format: "%.2f", value)
+    while text.hasSuffix("0") { text.removeLast() }
+    if text.hasSuffix(".") { text.removeLast() }
+    return text.replacingOccurrences(of: ".", with: ",")
+}
+
 public func parseNumber(_ text: String) -> Double? {
     var s = text.precomposedStringWithCompatibilityMapping.trimmingCharacters(in: .whitespacesAndNewlines)
     s = s.replacingOccurrences(of: " ", with: "").replacingOccurrences(of: ",", with: ".").replacingOccurrences(of: "。", with: ".")

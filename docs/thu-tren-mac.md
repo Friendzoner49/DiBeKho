@@ -303,8 +303,11 @@ Khách báo: Chuyển hàng đã gõ số mà vẫn báo «Chưa nhập số lư
 1. Đang gõ **Ghi chú tồn kho** rồi bấm sang trang khác ở cột trái (không bấm Enter): quay lại thì ghi chú còn.
 2. Cột đơn giá ở **Nhập hàng về** đã bỏ (29/11/2026): cửa sổ trở lại như cũ, **Khách hàng trả lại** vẫn có **Đơn giá trả lại**.
 
-## 29. Giá trị ước tính của phiếu hàng về (viết 29/11/2026; ⚠ chưa biên dịch)
-1. **Hàng về**: danh sách có cột **Giá trị ước tính** (₫ và ¥ cộng riêng, «n dòng chưa có giá», «—» khi không dòng nào có giá).
-2. Nháy đúp phiếu từ nhà cung cấp: có **Đơn giá ước tính**, **Thành tiền ước tính**, dòng tổng và câu giải thích.
-3. Phiếu **Khách trả lại**: cột là **Đơn giá trả lại** và **Thành tiền**, dòng **Tiền hoàn cho khách**.
-4. Phiếu chuyển hàng, dùng thử: cửa sổ chi tiết không đổi.
+## 29. Giá nhập (viết 29/11/2026, 0.7.0; ⚠ chưa biên dịch) — thay «Giá trị ước tính»
+1. **Hàng về → Sửa phiếu đã chọn…** (phiếu từ nhà cung cấp): có ô **Loại tiền của giá nhập** (₫ ¥ $) và cột **Đơn giá nhập**. Gõ giá, **không bấm Tab**, bấm **Lưu phiếu hàng về** ngay: hộp xác nhận có giá kèm ký hiệu tiền; mở lại thì giá còn.
+2. Mở sửa một phiếu có số lượng hoặc giá **từ 1.000 trở lên**, không đổi gì, Lưu: số giữ nguyên (trước đây «1.000» bị đọc thành 1 — lỗi có sẵn, sửa cùng đợt này). Thử cả Chuyển hàng (sửa phiếu cũ).
+3. Danh sách Hàng về có cột **Giá trị nhập**; nút **Xem giá nhập bằng ₫ ¥ $** quy đổi theo tỷ giá, không đụng nút ₫ | ¥ ở góc dưới.
+4. **Tồn kho**: cột **Đơn giá nhập**, **Giá trị tồn**, dòng **Tổng giá trị kho theo giá nhập**; lọc thì tổng đổi theo.
+5. Phiếu **Khách trả lại**: không có ô giá nhập; cửa sổ phiếu tính theo giá nhập mới nhất; **Đơn giá trả lại** còn nguyên.
+6. Đăng nhập tài khoản nhân viên: không thấy giá nhập ở đâu; sửa một phiếu rồi chủ duyệt: giá không mất.
+7. Cloud: gõ giá trên Windows hoặc web, máy Mac nhận được (cần SQL 025).

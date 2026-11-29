@@ -17,7 +17,11 @@ final class CurrencyModel: ObservableObject {
     private var switchAfter = false
     private var timer: Timer?
 
+    /// the one of the main window: the import prices ask it for a rate (CostPrefs)
+    static weak var shared: CurrencyModel?
+
     init() {
+        Self.shared = self
         FX.rate = FX.cached()
         let wanted = UserDefaults.standard.string(forKey: "currency") == "cny"
         FX.currency = wanted && FX.rate != nil ? "cny" : "vnd"
@@ -67,9 +71,10 @@ final class CurrencyModel: ObservableObject {
         info = text
     }
 
-    /// Quét lại / F5 and the ten-minute timer: a new rate when the amounts are in yuan (no message on failure).
+    /// Quét lại / F5 and the ten-minute timer: a new rate when amounts are converted (the switch on yuan, or the import
+    /// prices seen in another currency); no message on failure.
     func refreshIfShown() {
-        if FX.currency == "cny" { refresh() }
+        if FX.currency == "cny" || CostPrefs.rateWanted { refresh() }
     }
 
     func refresh(explicit: Bool = false) {
@@ -92,7 +97,7 @@ final class CurrencyModel: ObservableObject {
                 }
             }
             if FX.rate == nil && explicit { UI.error(t("fx.no_rate_error")) }
-            if got != nil && FX.currency == "cny" { changed() }  // new rate: the amounts change
+            if got != nil && (FX.currency == "cny" || CostPrefs.rateWanted) { changed() }  // new rate: the amounts change
         }
     }
 }

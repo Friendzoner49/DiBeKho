@@ -28,6 +28,13 @@ final class WritesTests: XCTestCase {
         return queue
     }
 
+    func testANumberPutBackIntoABoxIsReadAsTheSameNumber() {
+        for value in [1.0, 2.5, 1000, 380000, 1234567.25, 0.5] {
+            XCTAssertEqual(parseNumber(typedNumber(value)), value)
+        }
+        XCTAssertEqual(typedNumber(380000), "380000")
+    }
+
     func testTheSameOperationsWriteWhatPythonWrites() throws {
         let q = try Self.shop()
         var checks: [String] = []
@@ -136,15 +143,57 @@ final class WritesTests: XCTestCase {
         read("levels_oct") { try Ledger.levels($0, asOf: "2026-10-31").sorted { $0.key < $1.key }
             .map { "\($0.key):\(c.canon($0.value))" }.joined(separator: ",") }
         read("mixed_3") { c.canon(try Ledger.isMixed($0, 3)) }
-        read("latest_prices") { db in
-            try Receipts.latestPrices(db).sorted { $0.key < $1.key }
-                .map { "\($0.key):\(c.canon($0.value.price)):\($0.value.currency)" }.joined(separator: ",")
+        // import prices, the same steps as gen_phase3.py
+        func goodsIn(_ db: Database, _ day: Int, _ lines: [(Int64, Double, Double?)], _ currency: String? = nil,
+                     replaces: Int64? = nil, source: String = "supplier") throws -> Int64 {
+            try Receipts.save(db, Receipts.Input(
+                date: "2026-11-\(day)", source: source, supplierName: "Công ty mẹ", customerId: source == "return" ? 1 : nil,
+                lines: lines.map { Receipts.LineInput($0.1, $0.0, unitCost: $0.2) }, costCurrency: currency), replaces: replaces)
         }
-        read("receipt_values") { db in
-            try Receipts.listValues(db, docs: OrderQueries.documents(db, kind: "receipt")).sorted { $0.key < $1.key }
-                .map { "\($0.key):\(c.canon($0.value.vnd))/\(c.canon($0.value.cny))/\($0.value.priced)/\($0.value.unpriced)" }
-                .joined(separator: ",")
+        func newestReceipt() throws -> Int64 { try q.read { try Int64.fetchOne($0, sql: "SELECT MAX(id) FROM documents")! } }
+        func sums(_ money: Costs.Money) -> String {
+            Costs.currencies.compactMap { code in money.sums[code].map { code + c.canon($0) } }.joined(separator: "+")
+                + "/\(money.priced)/\(money.unpriced)"
         }
+        func latestText(_ db: Database) throws -> String {
+            try Costs.latest(db).sorted { $0.key < $1.key }
+                .map { "\($0.key):\(c.canon($0.value.cost)):\($0.value.currency)" }.joined(separator: ",")
+        }
+        write("cost_in") { c.canon(try goodsIn($0, 20, [(1, 10, 2.5), (2, 4, nil)], "USD")) }
+        let costed = try newestReceipt()
+        write("cost_staff_edit") { c.canon(try goodsIn($0, 20, [(2, 3, nil), (1, 9, nil)], replaces: costed)) }
+        let edited = try newestReceipt()
+        write("cost_same_day") { c.canon(try goodsIn($0, 20, [(1, 2, 12.5), (3, 1, 100)], "CNY")) }
+        write("cost_return") { c.canon(try goodsIn($0, 21, [(1, 1.5, nil), (2, 1, nil)], source: "return")) }
+        read("cost_loaded") { db in
+            let input = try Receipts.load(db, docId: edited)!
+            return (input.costCurrency ?? "None") + "|" + input.lines
+                .map { "\($0.productId.map { String($0) } ?? "None"):\(c.canon($0.unitCost))" }.joined(separator: "|")
+        }
+        read("latest_costs") { try latestText($0) }
+        read("receipt_cost_values") { db in
+            var parts: [String] = []
+            for id in try OrderQueries.documents(db, kind: "receipt").map({ $0["id"] as Int64 }).sorted() {
+                let lines = try Costs.receiptLines(db, docId: id)
+                parts.append("\(id):\(sums(Costs.total(lines)))")
+            }
+            return parts.joined(separator: ",")
+        }
+        read("stock_cost_total") { db in
+            let newest = try Costs.latest(db)
+            return sums(Costs.stockTotal(try Ledger.levels(db).sorted { $0.key < $1.key }
+                .map { (qty: $0.value, price: newest[$0.key]) }))
+        }
+        let rate = FX.Rate(vndPerCny: 3500, updated: Date(), fetched: Date(), usdPerCny: 0.14)
+        let noUsd = FX.Rate(vndPerCny: 3500, updated: Date(), fetched: Date())
+        let mixed: [String: Double] = ["VND": 100000, "CNY": 10.5, "USD": 2]
+        run("cost_texts") {
+            (Costs.currencies.map { FX.costText(mixed, $0, rate) }
+                + [FX.costText(mixed, "VND", noUsd), FX.costText(["USD": 12.5], "USD", nil), FX.costText([:], "VND", rate)])
+                .joined(separator: "|")
+        }
+        write("cost_cleared") { c.canon(try goodsIn($0, 20, [(2, 3, nil), (1, 9, nil)], "VND", replaces: edited)) }
+        read("latest_after_clear") { try latestText($0) }
 
         XCTAssertEqual(checks.count, GoldenWrites.checks.count)
         for (got, expected) in zip(checks, GoldenWrites.checks) {

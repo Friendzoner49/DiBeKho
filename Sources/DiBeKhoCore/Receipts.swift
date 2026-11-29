@@ -220,9 +220,12 @@ public enum Receipts {
         public var note = ""
         /// returns only: what the customer gets back per unit; nil = not known (nothing comes off the revenue)
         public var unitPrice: Double?
+        /// any other source: the import price per unit (Costs); nil = left blank
+        public var unitCost: Double?
 
         public init(_ qty: Double, _ productId: Int64? = nil, new: NewProduct? = nil, note: String = "",
-                    unitPrice: Double? = nil) {
+                    unitPrice: Double? = nil, unitCost: Double? = nil) {
+            self.unitCost = unitCost
             self.qty = qty
             self.productId = productId
             self.new = new
@@ -241,10 +244,14 @@ public enum Receipts {
         public var note = ""
         public var lines: [LineInput] = []
         public var locationId: Int64 = Ledger.main
+        /// of the import prices; nil = the writer does not handle them (a staff account, a file): an edited receipt
+        /// keeps those of the version it replaces
+        public var costCurrency: String?
 
         public init(date: String, source: String, supplierName: String = "", customerName: String = "",
                     customerId: Int64? = nil, refCode: String = "", note: String = "", lines: [LineInput] = [],
-                    locationId: Int64 = Ledger.main) {
+                    locationId: Int64 = Ledger.main, costCurrency: String? = nil) {
+            self.costCurrency = costCurrency
             self.date = date
             self.source = source
             self.supplierName = supplierName
@@ -416,90 +423,6 @@ public enum Receipts {
         unitPrice.map { pythonRound2(qty * $0) }
     }
 
-    // ---- what a receipt is worth, to look at (receipts.latest_prices / line_values / total_value)
-
-    public struct LineValue {
-        public let price: Double?
-        public let amount: Double?
-        public let currency: String // "VND" or "CNY"
-    }
-
-    public struct Value {
-        public var vnd = 0.0
-        public var cny = 0.0 // never added to the dong
-        public var priced = 0
-        public var unpriced = 0
-    }
-
-    /// product -> (price, "VND" or "CNY") on the newest order in force that has a price for the product, whoever
-    /// bought it, in that order's own money. A product never sold with a price is not in it.
-    public static func latestPrices(_ db: Database) throws -> [Int64: (price: Double, currency: String)] {
-        var found: [Int64: (price: Double, currency: String)] = [:]
-        for row in try Row.fetchAll(db, sql: """
-            SELECT l.product_id, l.unit_price, d.currency FROM document_lines l JOIN documents d ON d.id = l.document_id
-            WHERE d.kind = 'delivery' AND d.status = 'active' AND l.unit_price IS NOT NULL
-            ORDER BY d.doc_date DESC, d.id DESC, l.line_no
-            """) {
-            let product: Int64? = row["product_id"]
-            guard let product, found[product] == nil else { continue }
-            found[product] = (row["unit_price"], (row["currency"] as String?) == "CNY" ? "CNY" : "VND")
-        }
-        return found
-    }
-
-    /// Goods from a supplier are estimated at latestPrices, worked out when looked at and never saved. A customer
-    /// return has its own saved refund prices, in the receipt's currency: those, not an estimate.
-    public static func lineValues(source: String, currency: String, lines: [Row],
-                                  latest: [Int64: (price: Double, currency: String)]) -> [LineValue] {
-        lines.map { line in
-            var price: Double?
-            var money = ""
-            if source == "return" {
-                price = line["unit_price"]
-                money = currency
-            } else if let product = line["product_id"] as Int64?, let found = latest[product] {
-                price = found.price
-                money = found.currency
-            }
-            let qty: Double = line["qty"]
-            return LineValue(price: price, amount: lineAmount(qty, price), currency: money == "CNY" ? "CNY" : "VND")
-        }
-    }
-
-    public static func totalValue(_ values: [LineValue]) -> Value {
-        var total = Value()
-        for v in values {
-            guard let amount = v.amount else {
-                total.unpriced += 1
-                continue
-            }
-            total.priced += 1
-            if v.currency == "CNY" { total.cny += amount } else { total.vnd += amount }
-        }
-        return total
-    }
-
-    /// document id -> Value of each receipt of the list
-    public static func listValues(_ db: Database, docs: [Row]) throws -> [Int64: Value] {
-        let latest = try latestPrices(db)
-        var out: [Int64: Value] = [:]
-        for d in docs {
-            let id: Int64 = d["id"]
-            let lines = try Row.fetchAll(db, sql: "SELECT product_id, qty, unit_price FROM document_lines WHERE document_id = ?",
-                                         arguments: [id])
-            out[id] = totalValue(lineValues(source: d["receipt_source"] ?? "", currency: d["currency"] ?? "",
-                                            lines: lines, latest: latest))
-        }
-        return out
-    }
-
-    /// '12.000.000 ₫ + ¥300 · 2 dòng chưa có giá'; '—' when no line has a price (receipt_page.value_text)
-    public static func valueText(_ value: Value) -> String {
-        var text = value.priced > 0 ? Format.both(value.vnd, value.cny, approx: nil, brackets: false) : "—"
-        if value.unpriced > 0 { text += " · " + t("receipt_value.unpriced", ["count": String(value.unpriced)]) }
-        return text
-    }
-
     // ---- checks before saving
 
     /// Why the receipt cannot be saved as it is: (i18n key, values).
@@ -610,6 +533,16 @@ public enum Receipts {
                                               customerId: customerId, note: TextRules.clean(data.note),
                                               locationId: data.locationId)
         let isReturn = data.source == customerReturn
+        if !isReturn, let currency = data.costCurrency {
+            var typed: [Int: Double] = [:]
+            for (i, ln) in data.filled.enumerated() where ln.unitCost != nil { typed[i + 1] = ln.unitCost }
+            var had = false
+            if let replaces {
+                let before = try Costs.ofReceipt(db, docId: replaces)
+                had = !before.isEmpty
+            }
+            if !typed.isEmpty || had { try Costs.write(db, docId: docId, currency: currency, byLineNo: typed) }
+        }
         try db.execute(sql: "UPDATE documents SET receipt_source = ?, supplier_id = ?, ref_code = ?, prices_read = ? WHERE id = ?",
                        arguments: [data.source, supplierId, isReturn ? TextRules.clean(data.refCode) : "",
                                    isReturn ? 1 : 0, docId])
@@ -628,13 +561,17 @@ public enum Receipts {
             SELECT d.*, s.name AS supplier_name, c.name AS customer_name FROM documents d
             LEFT JOIN suppliers s ON s.id = d.supplier_id LEFT JOIN customers c ON c.id = d.customer_id WHERE d.id = ?
             """, arguments: [docId]) else { return nil }
+        let source: String = d["receipt_source"] ?? ""
+        var prices: [Int64: Costs.Price] = [:]
+        if source != customerReturn { prices = try Costs.ofReceipt(db, docId: docId) }
         let lines = try Row.fetchAll(db, sql: "SELECT * FROM document_lines WHERE document_id = ? ORDER BY line_no",
                                      arguments: [docId]).map { r in
-            LineInput(r["qty"], r["product_id"], note: r["note"] ?? "", unitPrice: r["unit_price"])
+            LineInput(r["qty"], r["product_id"], note: r["note"] ?? "", unitPrice: r["unit_price"],
+                      unitCost: prices[r["id"]]?.cost)
         }
-        let source: String = d["receipt_source"] ?? ""
         return Input(date: d["doc_date"], source: source.isEmpty ? supplier : source, supplierName: d["supplier_name"] ?? "",
                      customerName: d["customer_name"] ?? "", customerId: d["customer_id"], refCode: d["ref_code"] ?? "",
-                     note: d["note"] ?? "", lines: lines, locationId: d["location_id"])
+                     note: d["note"] ?? "", lines: lines, locationId: d["location_id"],
+                     costCurrency: prices.values.first?.currency)
     }
 }

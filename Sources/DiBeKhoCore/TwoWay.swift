@@ -25,6 +25,8 @@ public struct Merged {
 /// this app's), PUSH this machine's queued changes. Python core/cloud/twoway.py, rule by rule; the network is elsewhere.
 public enum TwoWay {
     static let cursorKey = "sync_cursor"  // per machine: the highest cloud rev merged here
+    /// per machine: "1" once every import price on the cloud was received (core/cloud/twoway.COSTS_KEY)
+    static let costsKey = "costs_pulled"
     static let conflictsKey = "sync_conflicts"  // per machine: JSON list of unresolved conflicts
     static let clockKey = "clock_offset_min"
     static let prefixes: [(kind: String, prefix: String)] = [("receipt", "HV"), ("transfer", "CH"), ("trial", "DT")]
@@ -35,6 +37,8 @@ public enum TwoWay {
     // ---- small state
 
     public static func cursor(_ db: Database) throws -> Int { Int(try Meta.get(db, cursorKey, "0")) ?? 0 }
+
+    public static func costsBehind(_ db: Database) throws -> Bool { try Meta.get(db, costsKey, "") != "1" }
 
     public static func conflicts(_ db: Database) throws -> [CloudConflict] {
         let text = try Meta.get(db, conflictsKey, "[]")
@@ -142,6 +146,11 @@ public enum TwoWay {
             try saveConflicts(db, kept + out.conflicts)
         }
         try Meta.set(db, cursorKey, String(max(try cursor(db), pulled.maxRev)))
+        if pulled.costsComplete {
+            try Meta.set(db, costsKey, "1")
+        } else if pulled.costs == false {  // a staff account: catch up if it becomes the owner
+            try Meta.set(db, costsKey, "")
+        }
         out.applied = tables.values.reduce(0) { $0 + $1.count }
         return out
     }
@@ -295,10 +304,12 @@ public enum TwoWay {
         if try Meta.get(db, clockKey, "").isEmpty { try Meta.set(db, clockKey, String(clockOffset())) }
     }
 
-    /// (batch, last outbox seq in it, rows held back by conflicts).
-    public static func prepare(_ db: Database) throws -> (batch: [String: [CloudRow]], seq: Int, hold: Set<RowKey>) {
+    /// (batch, last outbox seq in it, rows held back by conflicts). `cloudHasCosts` false (no 'costs' in sync_pull's
+    /// answer: cloud SQL 025 not run): import prices stay queued - that cloud would ignore them and still answer ok.
+    public static func prepare(_ db: Database, cloudHasCosts: Bool = true) throws -> (batch: [String: [CloudRow]], seq: Int, hold: Set<RowKey>) {
         try stampClock(db)
-        let hold = try held(db)
+        var hold = try held(db)
+        if !cloudHasCosts { hold.formUnion(try queuedKeys(db).filter { $0.table == "receipt_costs" }) }
         let (batch, seq) = try Replica.pending(db, exclude: hold)
         return (batch, seq, hold)
     }
@@ -364,6 +375,7 @@ public enum TwoWay {
         try db.execute(sql: "DELETE FROM sync_map")
         try db.execute(sql: "DELETE FROM sync_outbox")
         try Meta.set(db, cursorKey, "0")
+        try Meta.set(db, costsKey, "")
         try Meta.set(db, conflictsKey, "[]")
         try Replica.setEnabled(db, true)
     }

@@ -175,10 +175,11 @@ final class CloudRunner: ObservableObject {
         do {
             guard try await queue.read({ try Replica.enabled($0) }) else { busy = false; return }
             let after = try await queue.read { try TwoWay.cursor($0) }
+            let catchUp = try await queue.read { try TwoWay.costsBehind($0) }
             guard let (client, token) = try await CloudAccount.session(timeout: closing ? Self.closeTimeout : 15) else { busy = false; return }
             var request: [String: Any]?
             if staff { request = try await CloudApproval.mine(client, token, device: cfg.deviceId) }
-            let pulled = try await CloudAccount.fetch(client, token, after: after)
+            let pulled = try await CloudAccount.fetch(client, token, after: after, catchUp: catchUp)
             if !closing {
                 await logs.maybeUpload(logFile: ActivityLog.file, deviceName: cfg.deviceName, deviceId: cfg.deviceId,
                                        version: Self.version, sendLogs: cfg.sendLogs, client, token)
@@ -200,7 +201,7 @@ final class CloudRunner: ObservableObject {
             }
             tell(merged)
             if merged.applied > 0 || !merged.renamed.isEmpty || answered { model.changed() }
-            let (batch, seq, hold) = try await queue.write { try TwoWay.prepare($0) }
+            let (batch, seq, hold) = try await queue.write { try TwoWay.prepare($0, cloudHasCosts: pulled.costs != nil) }
             if staff {
                 try await sendForApproval(queue, client, token, batch: batch, seq: seq, device: cfg.deviceId)
             } else if TwoWay.isEmpty(batch) {
