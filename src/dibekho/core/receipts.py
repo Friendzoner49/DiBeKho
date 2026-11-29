@@ -242,15 +242,13 @@ def latest_prices(conn) -> dict[int, tuple[float, str]]:
     return found
 
 
-def line_values(head, lines, latest) -> list[tuple[float | None, float | None, str]]:
-    """(unit price, amount, 'VND' or 'CNY') of each line of a receipt; (None, None, …) without a price. Goods from a
-    supplier are estimated at latest_prices, worked out when looked at and never saved. A customer return has its own
-    saved refund prices, in the receipt's currency: those, not an estimate."""
-    returned = head["receipt_source"] == RETURN
+def line_values(lines, latest) -> list[tuple[float | None, float | None, str]]:
+    """(unit price, amount, 'VND' or 'CNY') of each line of a receipt, estimated at latest_prices; (None, None, …)
+    without a price. Worked out when looked at and never saved. A customer return is estimated like any other (the
+    owner, 29/11/2026): its saved refund prices stay what comes off the revenue, but are not what is shown here."""
     out = []
     for ln in lines:
-        price, currency = ((ln["unit_price"], head["currency"]) if returned
-                           else latest.get(ln["product_id"], (None, "")))
+        price, currency = latest.get(ln["product_id"], (None, ""))
         out.append((price, line_amount(ln["qty"], price), "CNY" if currency == "CNY" else "VND"))
     return out
 
@@ -280,8 +278,8 @@ def total_value(values) -> Value:
 def list_values(conn, docs) -> dict[int, Value]:
     """document id -> Value of each receipt of the list."""
     latest = latest_prices(conn)
-    return {d["id"]: total_value(line_values(d, conn.execute(
-        "SELECT product_id, qty, unit_price FROM document_lines WHERE document_id = ?", (d["id"],)), latest))
+    return {d["id"]: total_value(line_values(conn.execute(
+        "SELECT product_id, qty FROM document_lines WHERE document_id = ?", (d["id"],)), latest))
         for d in docs}
 
 

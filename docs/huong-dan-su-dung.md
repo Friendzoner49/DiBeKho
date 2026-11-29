@@ -234,7 +234,7 @@ Kết quả: tồn tăng ở nơi đã chọn, phiếu có mã **HV001, HV002…
 - Nhập nhầm: chọn phiếu trong danh sách → **Sửa phiếu đã chọn…** (phiếu cũ vẫn giữ trong lịch sử với trạng thái "đã thay").
 - File hàng về dạng cũ (file mẫu đã điền) vẫn nhập được bằng **Chọn file để nhập…**.
 
-**Giá trị ước tính của phiếu hàng về:** danh sách **Các lần hàng về** có cột **Giá trị ước tính**. Nháy đúp một phiếu để xem **Đơn giá ước tính** và **Thành tiền ước tính** từng dòng. App lấy giá bán ở đơn mới nhất có mặt hàng đó, tính lúc đang xem, không lưu vào phiếu, nên con số đổi khi có đơn mới giá khác. Tiền ₫ và ¥ cộng riêng; **n dòng chưa có giá** là mặt hàng chưa bán lần nào có giá. Phiếu **Khách trả lại** không ước tính: cột và phiếu hiện đúng số tiền hoàn theo **Đơn giá trả lại**. Trang web ở mục **Hàng về** cũng hiện như vậy.
+**Giá trị ước tính của phiếu hàng về:** danh sách **Các lần hàng về** có cột **Giá trị ước tính**. Nháy đúp một phiếu để xem **Đơn giá ước tính** và **Thành tiền ước tính** từng dòng. App lấy giá bán ở đơn mới nhất có mặt hàng đó, tính lúc đang xem, không lưu vào phiếu, nên con số đổi khi có đơn mới giá khác. Tiền ₫ và ¥ cộng riêng; **n dòng chưa có giá** là mặt hàng chưa bán lần nào có giá. Phiếu **Khách trả lại** cũng ước tính như vậy; doanh thu vẫn trừ theo **Đơn giá trả lại** đã lưu trên phiếu, nên hai con số có thể khác nhau. Trang web ở mục **Hàng về** cũng hiện như vậy.
 
 ---
 

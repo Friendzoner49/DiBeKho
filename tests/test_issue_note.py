@@ -164,7 +164,7 @@ def test_problems_and_prices(conn, ws, goods):
 
 def test_what_a_receipt_is_worth(conn, goods):
     """The estimate of goods in (the owner, 29/11/2026): the newest priced order of each product, any customer, in
-    its own money, dong and yuan never added. A customer return shows its saved refund prices instead."""
+    its own money, dong and yuan never added. A customer return is estimated the same way."""
     paint, sand = goods
 
     def sold(day, price, product=paint, currency="VND", code="1"):
@@ -191,16 +191,19 @@ def test_what_a_receipt_is_worth(conn, goods):
     sold(14, 120000, product=sand, code="6")
     with db.transaction(conn):
         glue = catalog.create_product(conn, "Keo chưa bán", unit="can")
-    head = {"receipt_source": "supplier", "currency": ""}
     lines = [{"product_id": p, "qty": q, "unit_price": None} for p, q in ((paint, 4), (sand, 3), (glue, 9))]
-    values = receipts.line_values(head, lines, receipts.latest_prices(conn))
+    values = receipts.line_values(lines, receipts.latest_prices(conn))
     assert values == [(12.5, 50.0, "CNY"), (120000, 360000, "VND"), (None, None, "VND")]
     assert receipts.total_value(values) == receipts.Value(vnd=360000, cny=50, priced=2, unpriced=1)
 
-    back = receipts.line_values({"receipt_source": "return", "currency": "CNY"},
-                                [{"product_id": paint, "qty": 2, "unit_price": 10},
-                                 {"product_id": sand, "qty": 1, "unit_price": None}], receipts.latest_prices(conn))
-    assert receipts.total_value(back) == receipts.Value(cny=20, priced=1, unpriced=1)
+    # a customer return: the latest price too, not the refund saved on it (which is left as it was)
+    with db.transaction(conn):
+        back = insert_document(conn, "receipt", date(2026, 11, 15), [Line(sand, 2, unit_price=90000, amount=180000)],
+                               code="HV900", code_norm="HV900")
+        conn.execute("UPDATE documents SET receipt_source = 'return' WHERE id = ?", (back,))
+    assert receipts.list_values(conn, [{"id": back}])[back] == receipts.Value(vnd=240000, priced=1)
+    assert conn.execute("SELECT unit_price, amount FROM document_lines WHERE document_id = ?",
+                        (back,)).fetchone()[:] == (90000, 180000)
 
 
 def test_a_yuan_note_is_written_and_recorded_in_yuan(conn, ws, goods):

@@ -735,7 +735,6 @@
   "col.est_price": "估算单价",
   "col.est_amount": "估算小计",
   "receipt_value.total": "<b>估算金额：{total}</b>",
-  "receipt_value.refund": "<b>退给客户：{total}</b>",
   "receipt_value.unpriced": "{count} 行没有价格",
   "receipt_value.hint": "按含该商品的最近一张订单的售价估算，查看时即时计算，不会存入单据。",
   "receipt_form.return_price": "退货单价",

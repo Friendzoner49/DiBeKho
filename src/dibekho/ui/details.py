@@ -187,12 +187,10 @@ class DocumentDialog(_Base):
                        t("col.note")]
             rows = [[ln["code"], ln["name_vi"], ln["name_zh"], ln["spec"], ln["variant"], num_item(ln["qty"]), ln["unit"],
                      ln["note"]] for ln in lines]
-        returned = kind == "receipt" and head["receipt_source"] == "return"
         values = None
-        if kind == "receipt":  # estimated at the latest order's price; a customer return shows its refund prices
-            values = receipts.line_values(head, lines, {} if returned else receipts.latest_prices(ctx.conn))
-            headers[7:7] = ([t("receipt_form.return_price"), t("col.amount")] if returned
-                            else [t("col.est_price"), t("col.est_amount")])
+        if kind == "receipt":  # estimated at the latest order's price, a customer return too
+            values = receipts.line_values(lines, receipts.latest_prices(ctx.conn))
+            headers[7:7] = [t("col.est_price"), t("col.est_amount")]
             for row, (price, amount, cur) in zip(rows, values):
                 row[7:7] = [money_item(price, cur, None, approx=False), money_item(amount, cur, None, approx=False)]
         self.table = make_table(headers, stretch=1)
@@ -204,14 +202,12 @@ class DocumentDialog(_Base):
             self.layout_.addWidget(hint_label(t("doc.total", lines=len(lines), qty=fmt_qty(total))))
         if values is not None:
             total_value = receipts.total_value(values)
-            key = "receipt_value.refund" if returned else "receipt_value.total"
-            text = t(key, total=show_both(total_value.vnd, total_value.cny, brackets=False)
+            text = t("receipt_value.total", total=show_both(total_value.vnd, total_value.cny, brackets=False)
                      if total_value.priced else "—")
             if total_value.unpriced:
                 text += " · " + t("receipt_value.unpriced", count=total_value.unpriced)
             self.layout_.addWidget(QLabel(text))
-            if not returned:
-                self.layout_.addWidget(hint_label(t("receipt_value.hint")))
+            self.layout_.addWidget(hint_label(t("receipt_value.hint")))
         if kind == "delivery" and head["order_total"] is not None:
             cur, rate = head["currency"], head["fx_rate"]
             self.layout_.addWidget(QLabel(t("doc.money", goods=show_money(head["goods_amount"] or 0, cur, rate, False),
