@@ -44,10 +44,10 @@ def item(ctx, value: float | None, currency: str) -> SortItem:
     return cell
 
 
-def total_text(ctx, key: str, money: costs.Money) -> str:
+def total_text(ctx, key: str, money: costs.Money, unpriced: str = "cost.unpriced") -> str:
     out = t(key, total=text(ctx, money.sums))
     if money.unpriced:
-        out += " · " + t("cost.unpriced", count=money.unpriced)
+        out += " · " + t(unpriced, count=money.unpriced)
     return out
 
 

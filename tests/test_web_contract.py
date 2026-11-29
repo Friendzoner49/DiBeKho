@@ -218,7 +218,7 @@ def test_the_page_only_looks_and_makes_a_stock_issue_note_the_app_takes(cloud_sh
     assert checks["costStaff"] == {"heads": False, "bar": False, "total": False, "receipts": False, "button": False}
     assert checks["costHeads"] == "Đơn giá nhập,Giá trị tồn"
     assert checks["costTotal"].startswith("Tổng giá trị kho theo giá nhập: 42.000 ₫")  # 42 of SP001 × 1000
-    assert "1 dòng chưa có giá nhập" in checks["costTotal"]
+    assert "1 mặt hàng còn tồn chưa có giá nhập" in checks["costTotal"]
     assert checks["costReceipt"] == "50.000 ₫ · 1 dòng chưa có giá nhập"
     assert checks["costBad"].startswith('Đơn giá "25.000" không đúng')
     [saved] = out["costCalls"]

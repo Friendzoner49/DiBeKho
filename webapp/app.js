@@ -545,7 +545,7 @@ function renderStock() {
   const total = DibeCosts.stockTotal(items.map((p) => ({ qty: stockOf(p.id).total, cost: price(p).cost, currency: price(p).currency })));
   $("stock-total").classList.toggle("hidden", !priced);
   $("stock-total").innerHTML = `<b>${esc(tr("cost.stock_total", { total: costText(total.sums) }))}</b>` +
-    (total.unpriced ? esc(` · ${tr("cost.unpriced", { count: total.unpriced })}`) : "");
+    (total.unpriced ? esc(` · ${tr("cost.unpriced_products", { count: total.unpriced })}`) : "");
   $("stock-total").title = tr("cost.stock_tip");
   costBar("stock-costs", new Set(items.map((p) => price(p).currency).filter(Boolean)));
   if (PHONE) {

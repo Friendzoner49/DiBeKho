@@ -151,7 +151,7 @@ class StockPage(Page):
         total = costs.stock_total(worth)
         self.costs.sync({currency for _q, cost, currency in worth if cost is not None} if priced else set())
         self.total.setVisible(priced)
-        self.total.setText(cost_switch.total_text(self.ctx, "cost.stock_total", total))
+        self.total.setText(cost_switch.total_text(self.ctx, "cost.stock_total", total, "cost.unpriced_products"))
 
     def _open(self, idx):
         if idx.column() != NOTE:  # the note cell is typed into instead
