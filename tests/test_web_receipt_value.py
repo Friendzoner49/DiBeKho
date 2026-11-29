@@ -24,7 +24,7 @@ const latest = S.latestPrices(data);
 const out = {};
 for (const d of data.documents) if (d.kind === "receipt") {
   const lines = data.lines.filter((l) => l.document_id === d.id).sort((a, b) => a.line_no - b.line_no);
-  out[d.code] = S.receiptValue(S.receiptLines(d, lines, latest));
+  out[d.code] = S.receiptValue(S.receiptLines(lines, latest));
 }
 process.stdout.write(JSON.stringify(out));
 """

@@ -684,7 +684,7 @@ function renderReceipts() {
   const items = data.documents.filter((d) => d.kind === "receipt" && d.status === "active")
     .sort((a, b) => b.doc_date.localeCompare(a.doc_date) || String(b.code).localeCompare(String(a.code), "vi", { numeric: true }));
   const latest = DibeStats.latestPrices(data);
-  const worth = new Map(items.map((d) => [d.id, DibeStats.receiptValue(DibeStats.receiptLines(d, linesByDoc[d.id] || [], latest))]));
+  const worth = new Map(items.map((d) => [d.id, DibeStats.receiptValue(DibeStats.receiptLines(linesByDoc[d.id] || [], latest))]));
   buildTable("receipts-table", [
     { label: tr("col.receipt_date"), get: (d) => d.doc_date },
     { label: tr("col.code"), get: (d) => d.code },

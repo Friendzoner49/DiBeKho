@@ -223,11 +223,11 @@
     return new Map([...best].map(([id, x]) => [id, { price: x.l.unit_price, currency: isCny(x.d) ? "CNY" : "VND" }]));
   }
 
-  /** {price, amount, currency} of each line of receipt d: estimated at latest, except a customer return, which has
-      its own saved refund prices in the receipt's currency. null = no price. */
-  function receiptLines(d, lines, latest) {
+  /** {price, amount, currency} of each line of a receipt, estimated at latest (a customer return too).
+      null = no price. */
+  function receiptLines(lines, latest) {
     return lines.map((l) => {
-      const found = isReturn(d) ? { price: l.unit_price, currency: d.currency } : latest.get(l.product_id) || {};
+      const found = latest.get(l.product_id) || {};
       const price = found.price === undefined ? null : found.price;
       return { price, amount: price === null ? null : Math.round(l.qty * price * 100) / 100,
                currency: found.currency === "CNY" ? "CNY" : "VND" };

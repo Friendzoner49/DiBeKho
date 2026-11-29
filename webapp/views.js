@@ -148,10 +148,10 @@ function orderDetailHtml(d) {
     ...(d.source_file ? [[tr("detail.file"), d.source_file]] : []),
   ].filter(([, v]) => v !== "" && v !== null && v !== undefined);
   const receipt = d.kind === "receipt";
-  const worth = receipt ? DibeStats.receiptLines(d, lines, isReturn(d) ? new Map() : DibeStats.latestPrices(data)) : null;
+  const worth = receipt ? DibeStats.receiptLines(lines, DibeStats.latestPrices(data)) : null;
   const rows = lines.map((l, i) => {
     const p = productById[l.product_id] || {};
-    // a receipt: estimated (or, for a customer return, the refund), each in its own money
+    // a receipt: estimated, each in its own money
     const money = (key) => (!receipt ? fmtNative(l[key === "price" ? "unit_price" : "amount"], d, false) :
       worth[i][key] === null ? "—" : fmtNative(worth[i][key], { currency: worth[i].currency }, false));
     return `<tr><td>${esc(p.code || "?")}</td><td>${esc(pn(p))} ${esc(pnOther(p))}</td>` +
@@ -160,17 +160,16 @@ function orderDetailHtml(d) {
            `<td>${esc(l.note)}</td></tr>`;
   });
   const head = [tr("col.code"), tr("col.product"), tr("col.spec"), ...(perLine ? [tr("col.place")] : []), tr("col.qty_short"),
-                ...(!receipt ? [tr("col.unit_price"), tr("col.amount")] :
-                    isReturn(d) ? [tr("col.return_price"), tr("col.amount")] : [tr("col.est_price"), tr("col.est_amount")]),
+                ...(!receipt ? [tr("col.unit_price"), tr("col.amount")] : [tr("col.est_price"), tr("col.est_amount")]),
                 tr("col.note")];
   let total = "";
   if (receipt) {
     const sum = DibeStats.receiptValue(worth);
     const text = receiptValueText({ ...sum, unpriced: 0 });
-    const named = isReturn(d) ? tr("receipt_value.refund", { total: text }) : tr("receipt_value.total", { total: text });
+    const named = tr("receipt_value.total", { total: text });
     total = `<p><b>${esc(named)}</b>` +
       (sum.unpriced ? esc(` · ${tr("receipt_value.unpriced", { count: sum.unpriced })}`) : "") + "</p>" +
-      (isReturn(d) ? "" : `<p class="hint">${esc(tr("receipt_value.hint"))}</p>`);
+      `<p class="hint">${esc(tr("receipt_value.hint"))}</p>`;
   }
   return `<dl class="info">${info.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl>` +
     plainTable(head, rows, perLine ? 4 : 3) + total;
