@@ -17,7 +17,8 @@ import UniformTypeIdentifiers
 enum IssueForm {
     /// docId: a recorded note (A… / W…) being corrected, with its own code (customer's request 19/11/2026);
     /// draft: a draft order file opened again (Xuất từ phiếu nháp…)
-    static func open(_ model: AppModel, docId: Int64? = nil, draft: URL? = nil) {
+    /// saved: called once the note is recorded (never when the window is cancelled)
+    static func open(_ model: AppModel, docId: Int64? = nil, draft: URL? = nil, saved: (() -> Void)? = nil) {
         guard model.writable else { return UI.error(Texts.notOpen) }
         var code = "", old: Issues.Input?, draftCode = "", draftData: Issues.Input?
         if let docId {
@@ -36,10 +37,11 @@ enum IssueForm {
         let title = docId != nil ? t("issue.edit_title", ["code": code])
             : draftData != nil ? t("issue.draft_title", ["code": draftCode]) : t("issue.title")
         UI.later {
-            Windows.show(title, width: 1400, height: 760, modal: true) { _ in
+            let done = Windows.show(title, width: 1400, height: 760, modal: true) { _ in
                 IssueFormView(model: model, editDoc: docId, editCode: code, old: old, draftURL: draftData == nil ? nil : draft,
                               draftCode: draftCode, draftData: draftData)
             }
+            if done { saved?() }
         }
     }
 }
@@ -94,6 +96,8 @@ struct IssueFormView: View {
     @State private var levels: [Ledger.PlaceKey: Double] = [:]
     @State private var saved = false
     @State private var loaded = false
+    /// the boxes of a row: 0–2 the places, 3 the price, 4 the note
+    @FocusState private var focus: FormCell?
     /// the switch and the rate when the window opened (Python issue_form.py: a new note while the switch shows yuan is a
     /// yuan note)
     @State private var openedInCny = FX.inCny
@@ -244,7 +248,7 @@ struct IssueFormView: View {
                                 items.append(PopMenu.Item(t("receipt_form.clear_row")) { clear(row.id) })
                             }
                             return items
-                        }) {
+                        }, logs: true) {
                             Text(label(row).isEmpty ? t("receipt_form.pick") : label(row))
                                 .foregroundColor(label(row).isEmpty ? UI.hint : .primary)
                                 .lineLimit(1)
@@ -256,18 +260,24 @@ struct IssueFormView: View {
                         Text(unit(row)).lineLimit(1).formCell(W.unit, grey: true)
                         Text(haveText(row, Ledger.main)).foregroundColor(over(row, Ledger.main) ? Color.red : .primary)
                             .formCell(W.have, .trailing, grey: true)
-                        StepField(text: $row.main).formCell(W.take, padded: false)
+                        StepField(text: $row.main, focus: $focus, cell: FormCell(row: row.id, box: 0),
+                                  onEnter: { focus = FormCell(row: row.id, box: 1) }).formCell(W.take, padded: false)
                         Text(haveText(row, Ledger.office)).foregroundColor(over(row, Ledger.office) ? Color.red : .primary)
                             .formCell(W.office, .trailing, grey: true)
-                        StepField(text: $row.office).formCell(W.office, padded: false)
+                        StepField(text: $row.office, focus: $focus, cell: FormCell(row: row.id, box: 1),
+                                  onEnter: { focus = FormCell(row: row.id, box: 2) }).formCell(W.office, padded: false)
                         Text(haveText(row, Ledger.bacNinh)).foregroundColor(over(row, Ledger.bacNinh) ? Color.red : .primary)
                             .formCell(W.office, .trailing, grey: true)
-                        StepField(text: $row.bn).formCell(W.office, padded: false)
+                        StepField(text: $row.bn, focus: $focus, cell: FormCell(row: row.id, box: 2),
+                                  onEnter: { focus = FormCell(row: row.id, box: 3) }).formCell(W.office, padded: false)
                         StepField(text: Binding(get: { row.price }, set: { row.price = $0; row.priceTyped = true }),
-                                  parse: { Self.parsePrice($0) }, thousandsDots: true)
+                                  parse: { Self.parsePrice($0) }, thousandsDots: true,
+                                  focus: $focus, cell: FormCell(row: row.id, box: 3),
+                                  onEnter: { focus = FormCell(row: row.id, box: 4) })
                             .formCell(W.price, padded: false)
                         Text(amountText(row)).lineLimit(1).formCell(W.amount, .trailing, grey: true)
-                        TextField("", text: $row.note).textFieldStyle(.roundedBorder).formCell(W.note, padded: false)
+                        TextField("", text: $row.note).textFieldStyle(.roundedBorder)
+                            .focused($focus, equals: FormCell(row: row.id, box: 4)).formCell(W.note, padded: false)
                         Button("✕") { remove(row.id) }.help(t("receipt_form.remove_row")).formCell(W.remove, .center, padded: false)
                     }
                 }
@@ -326,7 +336,7 @@ struct IssueFormView: View {
     }
 
     private func pick(_ id: UUID) {
-        guard let chosen = Forms.pickProduct(model) else { return }
+        guard let chosen = Forms.pickProduct(model, customer: customerName()) else { return }
         if products[chosen] == nil, let p = model.read({ try Catalog.product($0, id: chosen) }) ?? nil { products[chosen] = p }
         setExisting(id, chosen)
         afterPick(id)
@@ -571,7 +581,9 @@ struct IssueFormView: View {
             if !UI.ask(t("issue.short", ["lines": text])) { return }
         }
         if d.date > Dates.today && !UI.ask(t("receipt_form.future_date")) { return }
-        guard UI.ask(confirmText(d), title: editDoc == nil ? t("issue.confirm_title") : t("issue.confirm_edit_title")) else { return }
+        var text = confirmText(d)
+        if let old { text = Changes.question(changes(old, d), text) }
+        guard UI.ask(text, title: editDoc == nil ? t("issue.confirm_title") : t("issue.confirm_edit_title")) else { return }
         ActivityLog.write(editDoc == nil ? "issue" : "issue_edit", "\(d.filled.count) mặt hàng")
         guard let folders = model.folders else { return UI.error(Texts.notOpen) }
         let input = d
@@ -586,6 +598,28 @@ struct IssueFormView: View {
         let code = model.read { try String.fetchOne($0, sql: "SELECT code FROM documents WHERE id = ?", arguments: [doc]) } ?? nil
         if UI.ask(t(editDoc == nil ? "issue.saved" : "issue.saved_edit", ["code": code ?? "", "path": file.path])) { UI.open(file) }
         box.close(accepted: true)
+    }
+
+    /// What the edit changes on the note (issue_form._changes).
+    private func changes(_ before: Issues.Input, _ after: Issues.Input) -> [Changes.Change] {
+        func head(_ d: Issues.Input) -> [Changes.Field] {
+            [Changes.Field(t("issue.date"), dmy(d.date)), Changes.Field(t("issue.customer"), TextRules.clean(d.customerName)),
+             Changes.Field(t("issue.phone"), TextRules.clean(d.phone)), Changes.Field(t("issue.contact"), TextRules.clean(d.contact)),
+             Changes.Field(t("issue.address"), TextRules.clean(d.address)), Changes.Field(t("col.tax_code"), TextRules.clean(d.taxCode)),
+             Changes.Field(t("col.email"), TextRules.clean(d.email))]
+        }
+        func item(_ ln: Issues.LineInput) -> Changes.Item {
+            var fields: [Changes.Field] = ln.byPlace.map { place in
+                Changes.Field(UI.locationName(place.0), place.1 == 0 ? "" : Format.quantity(place.1))
+            }
+            let price = ln.unitPrice ?? 0
+            fields.append(Changes.Field(t("col.unit_price"), price == 0 ? "" : moneyText(price)))
+            fields.append(Changes.Field(t("col.note"), TextRules.clean(ln.note)))
+            if let n = ln.new { return Changes.Item("new " + n.key.joined(separator: "|"), "★ " + n.label, fields) }
+            let id = ln.productId ?? 0
+            return Changes.Item(String(id), products[id]?.longLabel ?? "", fields)
+        }
+        return Changes.compare(head(before), head(after), before.filled.map(item), after.filled.map(item))
     }
 
     private func confirmText(_ d: Issues.Input) -> String {

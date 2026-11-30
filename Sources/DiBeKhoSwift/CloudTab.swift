@@ -100,15 +100,18 @@ struct CloudBox: View {
 /// (cloud_tab.CloudRestoreDialog).
 @MainActor
 enum CloudScreens {
+    static let signInKey = "sign-in"
+
     static func signIn(_ model: AppModel, message: String = "", done: @escaping () -> Void = {}) {
         guard model.live else { return UI.error(Texts.noLive) }
-        Windows.show(t("app.name"), width: 560, height: CloudBuiltin.has ? 290 : 360, modal: false) { _ in
+        Windows.show(t("app.name"), width: 560, height: CloudBuiltin.has ? 290 : 360, modal: false,
+                     key: signInKey) { _ in
             LoginView(model: model, problem: message, done: done)
         }
     }
 
     static func conflicts(_ model: AppModel) {
-        Windows.show(t("sync.conflict_title"), width: 900, height: 480, modal: false) { _ in
+        Windows.show(t("sync.conflict_title"), width: 900, height: 480, modal: false, key: "conflicts") { _ in
             ConflictsView(model: model, cloud: model.cloud)
         }
     }

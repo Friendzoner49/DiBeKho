@@ -11,15 +11,19 @@ struct Column {
     /// at most this wide once fitted to the contents (stock_page: long real names must not push Tồn out of sight);
     /// the rest is elided, hover to read it
     var cap: CGFloat? = nil
+    /// only as wide as its title (stock_page: the group is looked at least); the rest is elided, hover to read it
+    var narrow = false
     /// always `width`, whatever the contents (stock_page: setColumnWidth(NOTE, 160))
     var fixed = false
     /// the cells in bold (Tồn kho: the stock column stands out, the owner's request 21/11/2026)
     var bold = false
     /// what hovering a cell says, before its text (the note cells)
     var tip: String? = nil
+    /// a tick box: the cell's text is "☑ …" or "☐ …", a click goes to onTick
+    var tick = false
 }
 
-/// header: a row in bold (an order over its lines in the customer window)
+/// header: a row in bold (an order over its lines in the customer window, the goods used most in the product window)
 enum RowTone { case normal, low, negative, grey, header }
 
 /// ⌘C copies the cell last clicked, as a Qt table does.
@@ -52,8 +56,12 @@ struct DataTable: NSViewRepresentable {
     /// more than one row can be selected (⌘ or Shift click); the rows chosen, as indexes in rows, go to onSelectMany
     var onSelectMany: (([Int]) -> Void)? = nil
     var onEdit: ((Int, Int, String) -> Void)? = nil
+    /// a tick box clicked: its row (index in rows) and whether it is ticked now
+    var onTick: ((Int, Bool) -> Void)? = nil
     /// cells of one row painted red (a difference after a count)
     var redCells: Set<[Int]> = []
+    /// what hovering one cell ([row, column]) says instead of its text (Tồn kho: the import price on the value)
+    var cellTips: [[Int]: String] = [:]
     /// columns shrink to the window's width when the table has cells to type in
     var fitWidth = true
     /// a click on a column title sorts by it (qt: setSortingEnabled); off for the tables whose rows are typed into
@@ -141,9 +149,11 @@ struct DataTable: NSViewRepresentable {
         coordinator.onSelectMany = onSelectMany
         (view.documentView as? NSTableView)?.allowsMultipleSelection = onSelectMany != nil
         coordinator.onEdit = onEdit
+        coordinator.onTick = onTick
         coordinator.rowMenu = rowMenu
         coordinator.selectsFirst = selectsFirst
-        if coordinator.rows != rows || coordinator.ids != ids || coordinator.tones != tones || coordinator.redCells != redCells {
+        if coordinator.rows != rows || coordinator.ids != ids || coordinator.tones != tones || coordinator.redCells != redCells
+            || coordinator.cellTips != cellTips {
             let selectedId = coordinator.selectedId
             coordinator.ids = ids
             let sameShape = coordinator.rows.count == rows.count
@@ -154,6 +164,7 @@ struct DataTable: NSViewRepresentable {
             coordinator.rows = rows
             coordinator.tones = tones
             coordinator.redCells = redCells
+            coordinator.cellTips = cellTips
             if sameShape && coordinator.table?.currentEditor() != nil {
                 // typing in a cell: the order stays and only the rows that changed are drawn again, so the cell being
                 // typed in keeps the keyboard
@@ -197,6 +208,7 @@ struct DataTable: NSViewRepresentable {
         @objc func menuPicked(_ sender: NSMenuItem) {
             guard sender.tag >= 0, sender.tag < menuActions.count else { return }
             let action = menuActions[sender.tag]
+            ActivityLog.write("menu", sender.title)
             // after the menu has closed (the action may open a message box)
             UI.later { action() }  // also inside a dialog's modal session
         }
@@ -205,6 +217,7 @@ struct DataTable: NSViewRepresentable {
         var rows: [[String]] = []
         var tones: [RowTone] = []
         var redCells: Set<[Int]> = []
+        var cellTips: [[Int]: String] = [:]
         var baseWidths: [CGFloat] = []
         var stretch: Int?
         /// the widths that fit the contents (common.fill_table: resizeColumnsToContents, at most 520)
@@ -342,8 +355,10 @@ struct DataTable: NSViewRepresentable {
             let sample = rows.prefix(1000)  // as Qt's resize-to-contents precision
             natural = columns.indices.map { c in
                 var width = (columns[c].title as NSString).size(withAttributes: [.font: bold]).width + 26  // sort arrow
-                for row in sample where c < row.count && !row[c].isEmpty {
-                    width = max(width, (row[c] as NSString).size(withAttributes: [.font: columns[c].bold ? bold : font]).width + 14)
+                if columns[c].narrow { return ceil(width) }
+                for (i, row) in sample.enumerated() where c < row.count && !row[c].isEmpty {
+                    let strong = columns[c].bold || (i < tones.count && tones[i] == .header)
+                    width = max(width, (row[c] as NSString).size(withAttributes: [.font: strong ? bold : font]).width + 14)
                 }
                 if columns[c].fixed { return columns[c].width * UI.scale }
                 return min(ceil(width), 520, (columns[c].cap ?? 520) * UI.scale)
@@ -377,6 +392,31 @@ struct DataTable: NSViewRepresentable {
         var onSelect: ((Int?) -> Void)?
         var onSelectMany: (([Int]) -> Void)?
         var onEdit: ((Int, Int, String) -> Void)?
+        var onTick: ((Int, Bool) -> Void)?
+
+        @objc func ticked(_ sender: NSButton) {
+            guard let table else { return }
+            let row = table.row(for: sender)
+            guard row >= 0 && row < rows.count else { return }
+            let (shown, on) = (dataRow(row), sender.state == .on)
+            UI.endTyping()  // a cell being typed in is kept first: the row is drawn again after the tick
+            onTick?(shown, on)
+        }
+
+        /// The tick box of a cell; its whole width can be clicked.
+        private func tickBox(_ tableView: NSTableView, _ identifier: NSUserInterfaceItemIdentifier, _ text: String) -> NSButton {
+            let button: NSButton
+            if let reused = tableView.makeView(withIdentifier: identifier, owner: self) as? NSButton {
+                button = reused
+            } else {
+                button = NSButton(checkboxWithTitle: "", target: self, action: #selector(ticked(_:)))
+                button.identifier = identifier
+                button.font = UI.font()
+            }
+            button.title = String(text.dropFirst(2))
+            button.state = text.hasPrefix("☑") ? .on : .off
+            return button
+        }
 
         @objc func doubleClicked(_ sender: NSTableView) {
             let row = sender.clickedRow
@@ -406,6 +446,10 @@ struct DataTable: NSViewRepresentable {
             guard let identifier = tableColumn?.identifier,
                   let index = Int(identifier.rawValue.dropFirst()), index < columns.count, row < rows.count else { return nil }
             let column = columns[index]
+            if column.tick {
+                let cells = rows[dataRow(row)]
+                return tickBox(tableView, identifier, index < cells.count ? cells[index] : "")
+            }
             let field: NSTextField
             if let reused = tableView.makeView(withIdentifier: identifier, owner: self) as? NSTextField {
                 field = reused
@@ -426,10 +470,12 @@ struct DataTable: NSViewRepresentable {
             let shown = dataRow(row)
             let text = index < rows[shown].count ? rows[shown][index] : ""
             field.stringValue = text
-            if let tip = column.tip {
+            if let own = cellTips[[shown, index]] {
+                field.toolTip = own
+            } else if let tip = column.tip {
                 field.toolTip = text.isEmpty ? tip : tip + "\n" + text
             } else {
-                field.toolTip = !text.isEmpty && (text.count > 18 || column.cap != nil) ? text : nil
+                field.toolTip = !text.isEmpty && (text.count > 18 || column.cap != nil || column.narrow) ? text : nil
             }
             field.alignment = column.numeric ? .right : .left
             if column.editable {

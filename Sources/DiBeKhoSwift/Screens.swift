@@ -7,26 +7,27 @@ import SwiftUI
 @MainActor
 enum Screens {
     static func orders(_ model: AppModel) {
-        Windows.show(t("nav.orders"), width: 1200, height: 760, modal: false) { _ in OrdersPage(model: model) }
+        Windows.show(t("nav.orders"), width: 1200, height: 760, modal: false, key: "orders") { _ in OrdersPage(model: model) }
     }
 
     static func customers(_ model: AppModel) {
-        Windows.show(t("nav.customers"), width: 1200, height: 760, modal: false) { _ in CustomersPage(model: model) }
+        Windows.show(t("nav.customers"), width: 1200, height: 760, modal: false, key: "customers") { _ in CustomersPage(model: model) }
     }
 
     static func stats(_ model: AppModel) {
-        Windows.show(t("nav.stats"), width: 1200, height: 760, modal: false) { _ in StatsPage(model: model) }
+        Windows.show(t("nav.stats"), width: 1200, height: 760, modal: false, key: "stats") { _ in StatsPage(model: model) }
     }
 
     /// Phiếu chuyển hàng… / Phiếu dùng thử… / Phiếu kiểm kê… (OrdersPage(fixed_kind=…) of the Python app)
     static func history(_ kind: String, _ model: AppModel) {
-        Windows.show(t("kind.\(kind)_plural"), width: 1200, height: 760, modal: false) { _ in
+        Windows.show(t("kind.\(kind)_plural"), width: 1200, height: 760, modal: false, key: "history-\(kind)") { _ in
             OrdersPage(model: model, fixedKind: kind)
         }
     }
 
-    static func detail(_ data: DetailData, _ model: AppModel) {
-        Windows.show(data.title, width: 1100, height: 700, modal: false) { _ in DetailView(data: data, model: model) }
+    /// key: "order-12", "customer-3"…: one window for each
+    static func detail(_ data: DetailData, _ model: AppModel, key: String) {
+        Windows.show(data.title, width: 1100, height: 700, modal: false, key: key, refresh: true) { _ in DetailView(data: data, model: model) }
     }
 
     /// For the screenshots of the build workflow (DIBEKHO_WINDOW).
@@ -238,6 +239,8 @@ struct OrdersFilterRows: View {
     @Binding var text: String
     @Binding var includeClosed: Bool
     @Binding var currency: String
+    @State private var customerText = ""
+    @State private var productText = ""
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -268,12 +271,22 @@ struct OrdersFilterRows: View {
 
     private var customerChoices: [FilterChoice] {
         let rows = model.read { try Lookup.customers($0) } ?? []
-        return rows.map { FilterChoice(id: $0["id"], name: Details.text($0, "name")) }
+        return FilterChoice.unique(rows.map { (id: $0["id"], name: Details.text($0, "name"), mark: Details.text($0, "phone")) })
     }
 
     private var productChoices: [FilterChoice] {
         let products = model.read { try Catalog.products($0, includeInactive: true) } ?? []
-        return products.map { FilterChoice(id: $0.id, name: $0.longLabel) }
+        return FilterChoice.unique(products.map { (id: $0.id, name: $0.longLabel, mark: $0.code) })
+    }
+
+    /// A filter box to type in: what fits is listed under it. Empty, or only part of a name: every customer (product).
+    private func chooser(_ choices: [FilterChoice], text: Binding<String>, id: Binding<Int64>) -> some View {
+        ComboField(text: Binding(get: { text.wrappedValue }, set: { typed in
+            text.wrappedValue = typed
+            let name = TextRules.clean(typed)
+            id.wrappedValue = choices.first(where: { TextRules.clean($0.name) == name })?.id ?? 0
+        }), placeholder: t("filter.all"), items: choices.map(\.name), suggests: true)
+        .frame(maxWidth: 360 * UI.scale)
     }
 
     private var whoRow: some View {
@@ -282,20 +295,10 @@ struct OrdersFilterRows: View {
         return HStack {
             if fixedKind == nil {
                 Text(t("col.customer"))
-                Picker("", selection: $customerId) {
-                    Text(t("filter.all")).tag(Int64(0))
-                    ForEach(customers) { c in Text(c.name).tag(c.id) }
-                }
-                .labelsHidden()
-                .frame(maxWidth: 360 * UI.scale)
+                chooser(customers, text: $customerText, id: $customerId)
             }
             Text(t("col.product"))
-            Picker("", selection: $productId) {
-                Text(t("filter.all")).tag(Int64(0))
-                ForEach(products) { p in Text(p.name).tag(p.id) }
-            }
-            .labelsHidden()
-            .frame(maxWidth: 360 * UI.scale)
+            chooser(products, text: $productText, id: $productId)
             Toggle(t("orders.include_cancelled"), isOn: $includeClosed)
             Spacer()
         }
@@ -322,6 +325,16 @@ struct OrdersFilterRows: View {
 struct FilterChoice: Identifiable {
     let id: Int64
     let name: String
+
+    /// Two of the same name are told apart by their mark (phone number, product code): the box finds one by its name.
+    static func unique(_ all: [(id: Int64, name: String, mark: String)]) -> [FilterChoice] {
+        var count: [String: Int] = [:]
+        for c in all { count[c.name, default: 0] += 1 }
+        return all.map { c in
+            let twin = (count[c.name] ?? 0) > 1 && !c.mark.isEmpty
+            return FilterChoice(id: c.id, name: twin ? c.name + " · " + c.mark : c.name)
+        }
+    }
 }
 
 // ---- Khách hàng (ui/orders_page.CustomersPage)

@@ -80,6 +80,9 @@ final class CloudRunner: ObservableObject {
         schedule(after: Self.afterChange)
     }
 
+    /// A round or an upload of original files is on its way (Gỡ app waits for neither: it asks to try again)
+    var working: Bool { busy || sendingOriginals }
+
     /// Is there a signed-in, running sync to say goodbye to?
     var flushNeeded: Bool {
         active && model?.live == true && model?.queue != nil && CloudConfig.load()?.hasSavedSession == true
@@ -89,6 +92,7 @@ final class CloudRunner: ObservableObject {
     /// app delegate caps the whole wait. Python send_before_closing + _cloud_backup_on_close.
     func flushBeforeQuit() async {
         closing = true
+        model?.stopWatching()
         timer?.invalidate()
         soon?.invalidate()
         ActivityLog.write("cloud", "quit: sending what is left")
@@ -128,7 +132,7 @@ final class CloudRunner: ObservableObject {
     // ---- what the screens show
 
     /// May rows change under the user now? Not while a dialog is open or on a page where they type.
-    private var safe: Bool {
+    var safe: Bool {
         guard let model else { return false }
         return NSApp.modalWindow == nil && model.page != .count && model.page != .pending
     }

@@ -25,10 +25,11 @@ enum Forms {
     }
 
     /// Chọn mặt hàng khác… (pending_page.ProductPicker): the product chosen, or nil.
-    static func pickProduct(_ model: AppModel, title: String = t("pending.other_title")) -> Int64? {
+    /// customer: the name on the note being made, its own goods are offered first.
+    static func pickProduct(_ model: AppModel, title: String = t("pending.other_title"), customer: String = "") -> Int64? {
         var chosen: Int64?
         Windows.show(title, width: 1000, height: 600, modal: true) { _ in
-            ProductPicker(model: model) { chosen = $0 }
+            ProductPicker(model: model, customer: customer) { chosen = $0 }
         }
         return chosen
     }
@@ -185,8 +186,10 @@ struct TrialDialog: View {
 }
 
 /// The whole catalog with a search box (Vietnamese, Chinese, code, no accents, any words in any order).
+/// The goods used most come first, in bold (30/11/2026); the rest by code.
 struct ProductPicker: View {
     @ObservedObject var model: AppModel
+    var customer = ""
     let done: (Int64?) -> Void
     @EnvironmentObject var box: WindowBox
     @State private var search = ""
@@ -194,6 +197,8 @@ struct ProductPicker: View {
     @State private var selected: Int64?
     @State private var products: [Product] = []
     @State private var levels: [Int64: Double] = [:]
+    /// the goods used most and their place in the list
+    @State private var often: [Int64: Int] = [:]
 
     var body: some View {
         let shown = products.filter { search.isEmpty || TextRules.matchesWords(search, $0.haystack) }
@@ -201,11 +206,13 @@ struct ProductPicker: View {
             TextField(t("pending.other_search"), text: $search)
                 .textFieldStyle(.roundedBorder)
                 .onSubmit { if shown.count == 1 { finish(shown[0].id) } }
+            if !often.isEmpty { Hint(customer.isEmpty ? t("pending.frequent") : t("pending.frequent_customer")) }
             DataTable(
                 columns: [Column(title: t("col.code"), width: 70), Column(title: t("col.product"), width: 300),
                           Column(title: t("col.spec"), width: 120), Column(title: t("col.variant"), width: 100),
                           Column(title: t("col.name_zh"), width: 160), Column(title: t("col.stock"), width: 80, numeric: true)],
                 rows: shown.map { [$0.code, $0.nameVi, $0.spec, $0.variant, $0.nameZh, Format.quantity(levels[$0.id] ?? 0)] },
+                tones: shown.map { often[$0.id] == nil ? RowTone.normal : RowTone.header },
                 onOpen: { finish(shown[$0].id) },
                 onSelect: { i in selected = i.flatMap { $0 < shown.count ? shown[$0].id : nil } },
                 ids: shown.map(\.id), selectsFirst: !search.isEmpty)
@@ -220,8 +227,13 @@ struct ProductPicker: View {
             }
         }
         .onAppear {
-            products = (model.read { try Catalog.products($0) } ?? [])
-                .sorted { ($0.code.count, $0.code) < ($1.code.count, $1.code) }
+            let first = model.read { try Advice.frequent($0, customer: customer) } ?? []
+            let places = Dictionary(uniqueKeysWithValues: first.enumerated().map { ($0.element, $0.offset) })
+            often = places
+            products = (model.read { try Catalog.products($0) } ?? []).sorted { a, b in
+                let (x, y) = (places[a.id] ?? first.count, places[b.id] ?? first.count)
+                return (x, a.code.count, a.code) < (y, b.code.count, b.code)
+            }
             levels = model.read { try Ledger.levels($0) } ?? [:]
         }
     }

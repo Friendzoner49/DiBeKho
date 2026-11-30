@@ -82,6 +82,9 @@ final class AppModel: ObservableObject {
     @Published private(set) var pendingTotal = 0
     private var lastScan: ScanResult?
     private var queued: QueuedScan?
+    /// new notes are read by themselves (NoteWatch), from the moment the window opens
+    private let watch = NoteWatch()
+    private var watchTimer: Timer?
     /// changes after every write: the pages read again
     @Published private(set) var version = 0
     @Published var errorText: String?
@@ -238,6 +241,10 @@ final class AppModel: ObservableObject {
         cloud.start()
         changed()
         rescan(quiet: true)
+        watchTimer?.invalidate()
+        watchTimer = Timer.scheduledTimer(withTimeInterval: NoteWatch.period, repeats: true) { [weak self] _ in
+            Task { @MainActor in self?.watchTick() }
+        }
         if let root = workFolder?.root, let service = FirstRun.syncService(root) {
             UI.later { UI.info(t("app.cloud_warning", ["service": service])) }
         }
@@ -257,6 +264,7 @@ final class AppModel: ObservableObject {
             queue = folder.queue
             demo = false
             errorText = nil
+            if Maintenance.due() { Maintenance.run(folder.queue, backups: folder.backups) }  // before the sync starts
             ActivityLog.write("start", "DiBeKho Swift \(GeneralSettings.version()) · \(ProcessInfo.processInfo.operatingSystemVersionString)")
             cloud.model = self
             return true
@@ -269,6 +277,7 @@ final class AppModel: ObservableObject {
     }
 
     func closeWorkFolder() {
+        stopWatching()
         guard let folder = workFolder else { return }
         cloud.stop()
         if queue === folder.queue { queue = nil }
@@ -344,7 +353,8 @@ final class AppModel: ObservableObject {
     /// Scans phieu-giao-hang/ in the background and shows what came in. quiet: the pages are refreshed only when a
     /// note came in (the scan at opening, and the one before a stock count). partial: right after "Áp dụng", the
     /// waiting notes are imported with the lines that were decided. `then` gets the result (nil when it failed).
-    func rescan(quiet: Bool = false, partial: Bool = false, then: ((ScanResult?) -> Void)? = nil) {
+    /// auto: the app's own scan of a new note (quiet, and nothing is shown when it fails).
+    func rescan(quiet: Bool = false, partial: Bool = false, auto: Bool = false, then: ((ScanResult?) -> Void)? = nil) {
         guard let queue, let folders, writable else {
             if !quiet { UI.error(refusal) }
             then?(nil)
@@ -362,6 +372,7 @@ final class AppModel: ObservableObject {
         }
         scanning = true
         status = Texts.scanning
+        watch.scanning(folders)
         Task {
             var outcome: ScanResult?
             do {
@@ -381,7 +392,11 @@ final class AppModel: ObservableObject {
             } catch {
                 scanning = false
                 updateBadge()
-                UI.error(t("main.scan_failed", ["error": UI.message(error)]))
+                if auto {
+                    ActivityLog.write("error", "automatic scan: \(error)")
+                } else {
+                    UI.error(t("main.scan_failed", ["error": UI.message(error)]))
+                }
             }
             then?(outcome)
             if let next = queued {
@@ -389,6 +404,20 @@ final class AppModel: ObservableObject {
                 rescan(quiet: next.quiet, partial: next.partial) { result in next.callbacks.forEach { $0(result) } }
             }
         }
+    }
+
+    /// main_window._watch_tick: a new delivery note is ready in phieu-giao-hang/; it is read when nobody is in the
+    /// middle of something (otherwise at a later tick).
+    private func watchTick() {
+        guard stage == .ready, live, writable, !scanning, let queue, let folders else { return }
+        let due = watch.due(queue, folders)
+        if due && cloud.safe && !UI.typingInTable { rescan(quiet: true, auto: true) }
+    }
+
+    /// Quitting or closing the folder: no scan starts any more.
+    func stopWatching() {
+        watchTimer?.invalidate()
+        watchTimer = nil
     }
 
     /// main_window._currencies, after a scan and after original files came down: old notes get their currency and yuan
@@ -497,12 +526,12 @@ final class AppModel: ObservableObject {
 
     // ---- the detail windows (double click)
 
-    func openOrder(_ id: Int64) { showDetail { try Details.order($0, id: id) } }
-    func openCustomer(_ id: Int64) { showDetail { try Details.customer($0, id: id) } }
-    func openProduct(_ id: Int64) { showDetail { try Details.product($0, id: id) } }
+    func openOrder(_ id: Int64) { showDetail("order-\(id)") { try Details.order($0, id: id) } }
+    func openCustomer(_ id: Int64) { showDetail("customer-\(id)") { try Details.customer($0, id: id) } }
+    func openProduct(_ id: Int64) { showDetail("product-\(id)") { try Details.product($0, id: id) } }
 
-    private func showDetail(_ make: (Database) throws -> DetailData?) {
-        if let data = read(make) ?? nil { Screens.detail(data, self) }
+    private func showDetail(_ key: String, _ make: (Database) throws -> DetailData?) {
+        if let data = read(make) ?? nil { Screens.detail(data, self, key: key) }
     }
 }
 

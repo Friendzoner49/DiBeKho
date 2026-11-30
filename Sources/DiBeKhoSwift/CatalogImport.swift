@@ -120,7 +120,7 @@ struct CatalogImportView: View {
         VStack(alignment: .leading, spacing: 8) {
             Hint(t("catalog.hint"))
             DataTable(
-                columns: [Column(title: t("catalog.row"), width: 80), Column(title: t("col.product"), width: 330, editable: true),
+                columns: [Column(title: t("catalog.row"), width: 80, tick: true), Column(title: t("col.product"), width: 330, editable: true),
                           Column(title: t("col.name_zh"), width: 230, editable: true), Column(title: t("col.spec"), width: 110, editable: true),
                           Column(title: t("col.variant"), width: 120, editable: true), Column(title: t("col.unit"), width: 70, editable: true),
                           Column(title: t("col.category"), width: 140, editable: true),
@@ -132,8 +132,8 @@ struct CatalogImportView: View {
                             it.category, stockText[i], t(exists[i] ? "catalog.exists" : "catalog.new")]
                 },
                 tones: exists.map { $0 ? .grey : .normal },
-                onOpen: { i in checked[i].toggle() },
                 onEdit: { r, c, text in edit(r, c, text) },
+                onTick: { r, on in checked[r] = on },
                 fitWidth: false, sortable: false)
             HStack {
                 Button(t("catalog.check_all")) { checked = checked.map { _ in true } }

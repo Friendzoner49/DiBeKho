@@ -194,6 +194,20 @@ final class WritesTests: XCTestCase {
         }
         write("cost_cleared") { c.canon(try goodsIn($0, 20, [(2, 3, nil), (1, 9, nil)], "VND", replaces: edited)) }
         read("latest_after_clear") { try latestText($0) }
+        for day in ["2026-11-14", "2026-11-30"] {
+            for cid in [0, 1, 2] {
+                read("frequent_\(day.suffix(2))_\(cid)") { db -> String in
+                    let name = try String.fetchOne(db, sql: "SELECT name FROM customers WHERE id = ?", arguments: [cid]) ?? ""
+                    return try Advice.frequent(db, customer: name, today: day).map(String.init).joined(separator: ",")
+                }
+            }
+            read("to_order_\(day.suffix(2))") { db -> String in
+                let tips = try Advice.toOrder(db, today: day)
+                return tips.map { x -> String in
+                    "\(x.productId):\(c.canon(x.stock)):\(c.canon(x.sold)):\(x.daysLeft):\(x.quantity)"
+                }.joined(separator: ",")
+            }
+        }
 
         XCTAssertEqual(checks.count, GoldenWrites.checks.count)
         for (got, expected) in zip(checks, GoldenWrites.checks) {

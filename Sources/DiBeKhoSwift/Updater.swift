@@ -41,36 +41,65 @@ enum Updater {
                 return
             }
             ActivityLog.write("update", "offered \(release.version)")
-            offer(release, current: current)
+            offer(release, current: current, explicit: explicit)
         } catch {
             ActivityLog.write("update", "check failed: \(error)")
             if explicit { UI.error(t("update.check_failed")) }
         }
     }
 
-    private static func offer(_ release: Update.Release, current: String) {
+    /// The user is signing in, or a window or a message waits for an answer: not the moment to offer anything.
+    private static var userIsBusy: Bool {
+        NSApp.modalWindow != nil || Windows.isOpen(CloudScreens.signInKey) || AppModel.running?.stage != .ready
+    }
+
+    private static func offer(_ release: Update.Release, current: String, explicit: Bool) {
+        if !explicit && userIsBusy {
+            Task {
+                try? await Task.sleep(nanoseconds: 30_000_000_000)  // BUSY_RETRY_MS
+                offer(release, current: current, explicit: false)
+            }
+            return
+        }
         let text = t("update.ask", ["new": release.version, "current": current])
         if runsFromDiskImage {
             return UI.info(text.components(separatedBy: "\n\n")[0] + "\n\n" + t("update.mac_from_dmg"))
         }
         guard UI.ask(text, title: t("update.title")) else { return }
-        Task { await install(release) }
+        install(release)
     }
 
-    private static func install(_ release: Update.Release) async {
+    /// the download under way: one at a time (two would write the same file)
+    private static var window: NSWindow?
+
+    private static func install(_ release: Update.Release) {
+        if let window { return window.makeKeyAndOrderFront(nil) }
         let progress = UpdateProgress(version: release.version)
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 420, height: 90), styleMask: [.titled], backing: .buffered, defer: false)
-        window.title = t("update.title")
-        window.contentView = NSHostingView(rootView: UpdateProgressView(progress: progress))
-        window.center()
-        window.makeKeyAndOrderFront(nil)
-        defer { window.close() }
+        let shown = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 420, height: 130), styleMask: [.titled], backing: .buffered, defer: false)
+        shown.isReleasedWhenClosed = false
+        shown.title = t("update.title")
+        shown.contentView = NSHostingView(rootView: UpdateProgressView(progress: progress))
+        shown.center()
+        shown.makeKeyAndOrderFront(nil)
+        window = shown
+        let task = Task { await download(release, progress) }
+        progress.cancel = { task.cancel() }
+    }
+
+    private static func closeWindow() {
+        window?.close()
+        window = nil
+    }
+
+    /// The part downloaded stays after a cancel or a failure: the next try goes on from it.
+    private static func download(_ release: Update.Release, _ progress: UpdateProgress) async {
         do {
             let file = try await Update.download(release) { done, total in
                 Task { @MainActor in progress.set(done, total) }
             }
+            closeWindow()
+            if progress.cancelled { return }  // Huỷ bỏ pressed as the last bytes came in
             ActivityLog.write("update", "downloaded \(release.version)")
-            window.close()
             guard NSWorkspace.shared.open(file) else {
                 ActivityLog.write("update", "install failed: could not open \(file.lastPathComponent)")
                 UI.error(t("update.install_failed"))
@@ -78,11 +107,10 @@ enum Updater {
             }
             UI.info(t("update.mac_steps"))
             UI.quit()
-        } catch is CancellationError {
-            return
         } catch {
+            closeWindow()
+            if progress.cancelled || error is CancellationError { return }
             ActivityLog.write("update", "download failed: \(error)")
-            window.close()
             UI.error(t("update.download_failed"))
         }
     }
@@ -93,6 +121,14 @@ final class UpdateProgress: ObservableObject {
     @Published var text: String
     @Published var fraction = 0.0
     let version: String
+    private(set) var cancelled = false
+    /// stops the download (set once it has begun)
+    var cancel: () -> Void = {}
+
+    func stop() {
+        cancelled = true
+        cancel()
+    }
 
     init(version: String) {
         self.version = version
@@ -113,6 +149,10 @@ private struct UpdateProgressView: View {
         VStack(alignment: .leading, spacing: 8) {
             Text(progress.text)
             ProgressView(value: progress.fraction)
+            HStack {
+                Spacer()
+                Button(t("btn.cancel")) { progress.stop() }
+            }
         }
         .padding(16)
     }

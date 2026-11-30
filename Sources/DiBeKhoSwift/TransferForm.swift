@@ -30,6 +30,9 @@ struct TransferForm: View {
     @State private var products: [Int64: Product] = [:]
     @State private var levels: [Ledger.PlaceKey: Double] = [:]
     @State private var loaded = false
+    /// the transfer being edited, as it was: what the edit is compared with
+    @State private var old: (head: [Changes.Field], items: [Changes.Item])?
+    @FocusState private var focus: FormCell?
 
     static let startRows = 3
 
@@ -105,7 +108,7 @@ struct TransferForm: View {
                     Text(have(row).map { Format.quantity($0) } ?? "")
                         .foregroundColor(over(row) ? Color.red : .primary)
                         .formCell(W.have, .trailing, grey: true)
-                    StepField(text: $row.qty)
+                    StepField(text: $row.qty, focus: $focus, cell: FormCell(row: row.id, box: 0), onEnter: { nextRow(row.id) })
                         .padding(4)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .background(Color(nsColor: UI.yellow))
@@ -132,6 +135,12 @@ struct TransferForm: View {
         if i == rows.count - 1 { rows.append(TransferRow()) }
     }
 
+    /// Enter: the quantity of the next row
+    private func nextRow(_ id: UUID) {
+        guard let i = rows.firstIndex(where: { $0.id == id }), i + 1 < rows.count else { return }
+        focus = FormCell(row: rows[i + 1].id, box: 0)
+    }
+
     private func remove(_ id: UUID) {
         guard let i = rows.firstIndex(where: { $0.id == id }) else { return }
         if rows[i].productId != nil && rows[i].value > 0
@@ -153,8 +162,11 @@ struct TransferForm: View {
         let dst: Int64 = head["to_location_id"] ?? Ledger.office
         from = src
         to = dst
-        date = head["doc_date"] ?? Dates.today
-        note = head["note"] ?? ""
+        let day: String = head["doc_date"] ?? Dates.today
+        let memo: String = head["note"] ?? ""
+        date = day
+        note = memo
+        var items: [Changes.Item] = []
         for ln in model.read({ try OrderQueries.lines($0, docId: docId) }) ?? [] {
             let pid: Int64 = ln["product_id"]
             let qty: Double = ln["qty"] ?? 0
@@ -164,8 +176,19 @@ struct TransferForm: View {
             if products[pid] == nil, let p = model.read({ try Catalog.product($0, id: pid) }) ?? nil { products[pid] = p }
             let text = typedNumber(qty)
             rows.append(TransferRow(productId: pid, qty: text, saved: (qty, text)))
+            items.append(Self.item(pid, products[pid], qty))
         }
+        old = (head: Self.heading(day, src, dst, memo), items: items)
         rows.append(TransferRow())
+    }
+
+    private static func heading(_ day: String, _ src: Int64, _ dst: Int64, _ memo: String) -> [Changes.Field] {
+        [Changes.Field(t("transfer.date"), dmy(day)), Changes.Field(t("transfer.from"), UI.locationName(src)),
+         Changes.Field(t("transfer.to"), UI.locationName(dst)), Changes.Field(t("col.note"), TextRules.clean(memo))]
+    }
+
+    private static func item(_ id: Int64, _ product: Product?, _ qty: Double) -> Changes.Item {
+        Changes.Item(String(id), product?.longLabel ?? "", [Changes.Field(t("col.qty"), Format.quantity(qty))])
     }
 
     private func save() {
@@ -184,6 +207,11 @@ struct TransferForm: View {
         var text = t("transfer.confirm", ["src": UI.locationName(from), "dst": UI.locationName(to), "lines": lines])
         if !short.isEmpty {
             text += "\n\n" + t("transfer.confirm_short", ["place": UI.locationName(from), "names": short.joined(separator: ", ")])
+        }
+        if let old {
+            let found = Changes.compare(old.head, Self.heading(date, from, to, note), old.items,
+                                        quantities.map { Self.item($0.0.id, $0.0, $0.1) })
+            text = Changes.question(found, text)
         }
         guard UI.ask(text) else { return }
         let ledger = quantities.map { LedgerLine($0.0.id, $0.1) }

@@ -75,6 +75,20 @@ enum UI {
         NSApp.keyWindow?.makeFirstResponder(nil)
     }
 
+    /// A cell of a table is being typed in (a stock note): drawing the table again would throw the text away.
+    @MainActor
+    static var typingInTable: Bool {
+        for window in NSApp.windows {
+            guard let editor = window.firstResponder as? NSTextView, editor.isFieldEditor else { continue }
+            var view = editor.delegate as? NSView
+            while let here = view {
+                if here is NSTableView { return true }
+                view = here.superview
+            }
+        }
+        return false
+    }
+
     /// For a button that saves what was typed in a table: the cell is left first, and the work runs on the next turn,
     /// when what onEdit stored is read back.
     @MainActor
@@ -371,6 +385,20 @@ struct AppButtonStyle: ButtonStyle {
 }
 
 
+extension Button where Label == Text {
+    /// Every button with a text goes through here (it is preferred to SwiftUI's own Button("…")), so that each click is
+    /// in the activity log (common.ActivityFilter). Only the button's text: the window's title may be a customer's
+    /// name. A button whose text is itself a name uses Button(action:label:), which is not logged.
+    init(_ title: String, action: @MainActor @escaping () -> Void) {
+        self.init(action: {
+            MainActor.assumeIsolated {
+                if !title.isEmpty { ActivityLog.write("click", title) }
+                action()
+            }
+        }, label: { Text(title) })
+    }
+}
+
 /// A button that pops up a menu of the Mac's own (NSMenu). Inside a dialog (Windows.show with modal: true runs
 /// NSApp.runModal, as QDialog.exec) a menu item's action is sent after the menu closed, in a run-loop mode the modal
 /// session never runs, so it never came: SwiftUI's Menu did nothing there («Chọn mặt hàng có sẵn…», an old customer;
@@ -378,10 +406,12 @@ struct AppButtonStyle: ButtonStyle {
 /// highlighted when the menu closes is run here at once instead.
 struct PopMenuButton<Label: View>: View {
     let items: () -> [PopMenu.Item]
+    /// the item picked goes to the activity log: only a menu of commands, never one of names
+    var logs = false
     @ViewBuilder let label: () -> Label
 
     var body: some View {
-        Button(action: { PopMenu.show(items()) }, label: label)
+        Button(action: { PopMenu.show(items(), logs: logs) }, label: label)
     }
 }
 
@@ -405,6 +435,7 @@ enum PopMenu {
     @MainActor
     private final class Watcher: NSObject, NSMenuDelegate {
         var items: [Item] = []
+        var logs = false
         /// the window the menu belongs to: an action arriving after it closed must not act on a window that is gone
         weak var window: NSWindow?
         /// the last item the mouse or the keyboard was on
@@ -431,6 +462,7 @@ enum PopMenu {
             // a late action: its window may be closed by then (the user gave up and left the form)
             guard window?.isVisible == true else { return }
             done = true
+            if logs { ActivityLog.write("menu", items[index].title) }
             let work = items[index].run
             UI.later(work)
         }
@@ -441,12 +473,13 @@ enum PopMenu {
     private static var keeper: (NSMenu, Watcher)?
 
     /// the menu opens where the mouse was pressed; returns once the item picked ran or the menu was dismissed
-    static func show(_ items: [Item]) {
+    static func show(_ items: [Item], logs: Bool = false) {
         guard !items.isEmpty, let window = NSApp.keyWindow, let view = window.contentView else { return }
         let menu = NSMenu()
         menu.autoenablesItems = false
         let watcher = Watcher()
         watcher.items = items
+        watcher.logs = logs
         watcher.window = window
         keeper = (menu, watcher)  // alive until the next press: a late action still finds its target
         for item in items {

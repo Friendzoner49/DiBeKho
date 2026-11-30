@@ -144,12 +144,18 @@ struct StockPage: View {
         // capped as stock_page: real (long) names don't push Tồn out of sight; the note column always 160
         var columns = [Column(title: t("col.code"), width: 70), Column(title: t("col.product"), width: 180, cap: 180),
                        Column(title: t("col.name_zh"), width: 150, cap: 150), Column(title: t("col.spec"), width: 100, cap: 100),
-                       Column(title: t("col.variant"), width: 90, cap: 90), Column(title: t("col.category"), width: 110, cap: 110),
+                       Column(title: t("col.variant"), width: 90, cap: 90), Column(title: t("col.category"), width: 80, narrow: true),
                        Column(title: t("col.unit"), width: 60, cap: 60),
                        Column(title: t("col.stock"), width: 80, numeric: true, bold: true)]
+        // the import price has no column of its own: hover the value to see it (30/11/2026)
+        let valueColumn = columns.count
+        var tips: [[Int]: String] = [:]
         if priced {
-            columns.append(Column(title: t("col.cost"), width: 130, numeric: true))
-            columns.append(Column(title: t("col.stock_value"), width: 150, numeric: true))
+            columns.append(Column(title: t("col.stock_value"), width: 110, numeric: true))
+            for (i, r) in rows.enumerated() {
+                guard let price = newest[r.id] else { continue }
+                tips[[i, valueColumn]] = t("stock.cost_tip", ["price": CostPrefs.cell(price.cost, price.currency)])
+            }
         }
         columns.append(Column(title: t("col.stock_note"), width: 160, editable: true, fixed: true,
                               tip: t("note.edit_tip")))
@@ -161,7 +167,6 @@ struct StockPage: View {
             var out = [r.code, r.nameVi, r.nameZh, r.spec, r.variant, r.category, r.unit, Format.quantity(r.stock)]
             if priced {
                 let price = newest[r.id]
-                out.append(CostPrefs.cell(price?.cost, price?.currency ?? ""))
                 out.append(CostPrefs.cell(Costs.amount(r.stock, price?.cost), price?.currency ?? ""))
             }
             out += [r.stockNote, Format.quantity(r.stockMain), Format.quantity(r.stockOffice),
@@ -211,6 +216,7 @@ struct StockPage: View {
                     let id = rows[row].id
                     model.write("stock_note") { try Catalog.saveStockNote($0, productId: id, text: text) }
                 },
+                cellTips: tips,
                 fitWidth: false,
                 // Tồn (the 8th column) sticks too, as in the Python app
                 pinned: PinTicks.columns(pins) + [7])
@@ -341,8 +347,28 @@ struct ReceiptPage: View {
         return Details.text(d, "supplier_name")
     }
 
+    /// goods to order soon: only the most urgent, nothing to click, so little room (user, 30/11/2026)
+    private static let tipCount = 2
+
+    /// A few small lines: what to order so that it lasts 90 days (receipt_page._tips_text); "" = nothing to order.
+    private var orderTips: String {
+        model.read { db -> String in
+            var lines: [String] = []
+            for tip in try Advice.toOrder(db).prefix(Self.tipCount) {
+                guard let p = try Catalog.product(db, id: tip.productId) else { continue }
+                let values = ["product": p.longLabel, "stock": Format.quantity(tip.stock), "unit": p.unit,
+                              "days": String(tip.daysLeft), "qty": Format.quantity(Double(tip.quantity))]
+                let line = tip.stock > 0 ? t("receipts.order_tip", values) : t("receipts.order_tip_out", values)
+                lines.append(line.trimmingCharacters(in: .whitespaces))
+            }
+            if lines.isEmpty { return "" }
+            return ([t("receipts.order_tips")] + lines).joined(separator: "\n")
+        } ?? ""
+    }
+
     var body: some View {
         let docs = model.read { try OrderQueries.documents($0, kind: "receipt") } ?? []
+        let tips = orderTips
         let priced = CostPrefs.shown
         let values: [Costs.Money] = priced ? (model.read { db in
             let newest = try Costs.latest(db)
@@ -390,6 +416,7 @@ struct ReceiptPage: View {
                 }
                 Spacer()
             }
+            if !tips.isEmpty { Hint(tips).font(.system(size: UI.baseSize * 0.9)) }
             HStack {
                 Text(t("receipts.history"))
                 Spacer()
@@ -439,7 +466,7 @@ struct SettingsPage: View {
 
     @ViewBuilder private var general: some View {
         GeneralBox(model: model)
-        UninstallBox()
+        UninstallBox(model: model)
     }
 
     @ViewBuilder private var cloudTab: some View {
@@ -647,22 +674,19 @@ struct DetailView: View {
             if let id = data.docId, data.docStatus == "active", model.writable {
                 if data.docKind == "receipt" {
                     Button(t("receipts.edit")) {
-                        box.close()
-                        ReceiptForm.open(model, docId: id)
+                        ReceiptForm.open(model, docId: id) { box.close() }  // cancelled: this window stays (details.py)
                     }
                     .help(t("receipts.edit_tip"))
                 }
                 if data.docKind == "transfer" {
                     Button(t("transfer.edit")) {
-                        box.close()
-                        UI.later { _ = Forms.transfer(model, docId: id) }
+                        UI.later { if Forms.transfer(model, docId: id) { box.close() } }
                     }
                     .help(t("transfer.edit_tip"))
                 }
                 if Issues.canEdit(kind: data.docKind, status: data.docStatus, code: data.docCode) {
                     Button(t("issue.edit_btn")) {
-                        box.close()
-                        IssueForm.open(model, docId: id)
+                        IssueForm.open(model, docId: id) { box.close() }
                     }
                     .help(t("issue.edit_tip"))
                 }

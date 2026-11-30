@@ -139,6 +139,7 @@ public enum Update {
             } catch let error as DownloadError {
                 throw error
             } catch {
+                if Task.isCancelled { throw CancellationError() }  // URLSession says URLError.cancelled
                 last = error
                 if attempt < 5 { try await Task.sleep(nanoseconds: UInt64(2_000_000_000 * (attempt + 1))) }
             }

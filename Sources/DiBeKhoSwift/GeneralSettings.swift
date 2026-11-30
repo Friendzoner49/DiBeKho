@@ -27,27 +27,71 @@ enum GeneralSettings {
         return url.pathExtension == "app" ? url : nil
     }
 
-    /// Gỡ app: confirm, forget the preferences, move the app to the Trash. The shop's data folder is never touched.
+    /// Gỡ app (settings_page.uninstall): confirm, ask about the data, close it, remove the settings (and the saved
+    /// Cloud session), then the data if asked, then the app, which goes to the Trash; the app always quits after that.
     @MainActor
-    static func uninstall() {
+    static func uninstall(_ model: AppModel) {
         guard UI.ask(t("settings.confirm_uninstall")) else { return }
+        UI.endTyping()  // a note still in its cell is saved now, not while the data goes
+        guard let root = model.workFolder?.root else { return UI.error(Texts.notOpen) }
+        let deleteData = askDeleteData(root, unsent: model.read { try TwoWay.queuedCount($0) } ?? 0)
+        // only now: a sync round may have begun while the questions were open
+        guard !model.scanning, !model.replacing, !model.cloud.working else { return UI.error(t("admin.busy")) }
+        model.replacing = true  // nothing is written or scanned any more
+        ActivityLog.write("action", "uninstall")
+        ActivityLog.file = nil  // data/app.log must not come back
+        model.closeWorkFolder()  // also stops the sync: nothing is sent on quit
+        var failed: [String] = []
+        do { try Uninstall.removeConfig() } catch { failed.append(UI.message(error)) }
         if let id = Bundle.main.bundleIdentifier { UserDefaults.standard.removePersistentDomain(forName: id) }
-        guard let bundle = bundleToRemove() else {
-            return UI.info(t("settings.uninstall_done_mac"))
+        if deleteData {
+            do {
+                try Uninstall.removeData(root: root) { try FileManager.default.trashItem(at: $0, resultingItemURL: nil) }
+            } catch {
+                failed.append("\(root.path): \(UI.message(error))")
+            }
+        }
+        if !failed.isEmpty {
+            UI.error(tr("Chưa xoá được hết. Hãy tự xoá phần còn lại trong Finder:",
+                        "Not everything could be removed. Please remove the rest yourself in Finder:",
+                        "未能全部删除。请在访达中自行删除剩余部分：") + "\n\n" + failed.joined(separator: "\n"))
+        }
+        guard let bundle = bundleToRemove(), !Updater.runsFromDiskImage else {
+            UI.info(t("settings.uninstall_done_mac"))
+            return UI.quit()
         }
         NSWorkspace.shared.recycle([bundle]) { _, error in
             let moved = error == nil
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
-                    if moved {
-                        UI.info(t("settings.uninstall_done_mac_auto", ["path": bundle.path]))
-                        UI.quit()
-                    } else {
-                        UI.info(t("settings.uninstall_done_mac"))
-                    }
+                    UI.info(moved ? t("settings.uninstall_done_mac_auto", ["path": bundle.path]) : t("settings.uninstall_done_mac"))
+                    UI.quit()
                 }
             }
         }
+    }
+
+    /// "Xoá luôn thư mục dữ liệu?": «Không» is the default answer, so Enter by reflex keeps the data.
+    @MainActor
+    private static func askDeleteData(_ root: URL, unsent: Int) -> Bool {
+        var text = t("settings.confirm_delete_data", ["path": root.path]) + "\n\n"
+            + tr("Chỉ các thư mục của DiBeKho được chuyển vào Thùng rác, các file khác giữ nguyên.",
+                 "Only DiBeKho's own folders go to the Trash; other files stay.",
+                 "只有 DiBeKho 自己的文件夹会移到废纸篓，其他文件保留。")
+        if unsent > 0 {
+            text += "\n\n⚠ " + tr("Còn \(unsent) thay đổi chưa gửi lên Cloud: xoá dữ liệu là mất các thay đổi này.",
+                                  "\(unsent) changes are not on the Cloud yet: deleting the data loses them.",
+                                  "还有 \(unsent) 项更改未上传到云端：删除数据会丢失这些更改。")
+        }
+        let alert = NSAlert()
+        alert.messageText = t("app.name")
+        alert.informativeText = text
+        alert.alertStyle = .warning
+        alert.addButton(withTitle: t("btn.no"))
+        alert.addButton(withTitle: t("btn.yes"))
+        let yes = alert.runModal() == .alertSecondButtonReturn
+        ActivityLog.write("ask", "\(text) → \(yes ? "yes" : "no")")
+        return yes
     }
 }
 
@@ -208,12 +252,14 @@ struct CompanyBox: View {
 
 /// "Gỡ app khỏi máy này"
 struct UninstallBox: View {
+    let model: AppModel
+
     var body: some View {
         GroupBox(t("settings.uninstall_title")) {
             VStack(alignment: .leading, spacing: 8) {
                 Hint(t("settings.uninstall_hint"))
                 HStack {
-                    Button(t("settings.uninstall")) { GeneralSettings.uninstall() }
+                    Button(t("settings.uninstall")) { GeneralSettings.uninstall(model) }
                     Spacer()
                 }
             }
@@ -230,7 +276,7 @@ enum LogScreen {
     static func open(_ model: AppModel) {
         let dataFolder = model.workFolder?.root.appendingPathComponent("data")
             ?? (model.demo ? DemoShop.folder.appendingPathComponent("data") : nil)
-        Windows.show(t("log.title"), width: 1000, height: 640, modal: false) { _ in
+        Windows.show(t("log.title"), width: 1000, height: 640, modal: false, key: "log") { _ in
             LogView(model: model, dataFolder: dataFolder)
         }
     }
@@ -358,7 +404,7 @@ private struct LogText: NSViewRepresentable {
 @MainActor
 enum LicenseScreen {
     static func open() {
-        Windows.show(t("license.title"), width: 900, height: 680, modal: false) { _ in LicenseView() }
+        Windows.show(t("license.title"), width: 900, height: 680, modal: false, key: "license") { _ in LicenseView() }
     }
 
     /// The software the Swift app is built from (the Python app's list is another one: Python, Qt, openpyxl…)

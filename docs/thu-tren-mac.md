@@ -334,3 +334,13 @@ Khách báo: Chuyển hàng đã gõ số mà vẫn báo «Chưa nhập số lư
 6. Cửa sổ chọn mặt hàng: chọn một dòng, gõ chữ tìm khác rồi bấm Đồng ý: phải ra đúng mặt hàng đang tô xanh. Vừa mở, chưa chọn gì, bấm Enter: không có gì được chọn.
 7. Tra cứu → Danh mục: mức báo động gõ 1000, Enter: vẫn là 1000. Chọn một mặt hàng, đợi đồng bộ: dòng đang chọn không nhảy sang mặt hàng khác.
 8. Bấm một ô rồi ⌘C, dán vào Ghi chú. Phiếu có hơn 10 dòng: hộp hỏi cuộn được, vẫn thấy nút Có / Không.
+
+## 32. Tự đọc phiếu, hàng hay dùng, hàng nên nhập, xem thay đổi (viết 30/11/2026; ⚠ chưa biên dịch)
+
+1. **Tự đọc phiếu:** mở app ở trang Tồn kho, chép một phiếu mới vào thư mục phiếu giao hàng, đợi khoảng 45 giây: phiếu tự vào, không cần bấm **Quét lại phiếu**.
+2. Mở phiếu mới trong Excel rồi để đó: app không đọc. Đóng Excel, đợi khoảng một phút: app đọc.
+3. Chép lại một phiếu cũ thành file tên khác: app không tự quét. Đang ở **Cần xử lý**, **Kiểm kê**, đang mở cửa sổ nhập hoặc đang gõ ghi chú ở Tồn kho: app chờ, chữ đang gõ không mất.
+4. **Phiếu xuất kho:** chọn khách rồi bấm ô mặt hàng: tối đa 10 mặt hàng in đậm ở đầu, hàng khách này hay mua đứng trước. Ở Hàng về, Chuyển hàng: hàng hay xuất đứng đầu. Gõ chữ tìm, chọn, Đồng ý: đúng mặt hàng.
+5. **Hàng về:** có dòng chữ nhỏ «Nên nhập sớm…» và tối đa 2 mặt hàng gấp nhất (không có gì cần nhập thì không hiện). So với bản Windows cùng dữ liệu: giống nhau.
+6. **Sửa phiếu** xuất kho (A…/W…), hàng về, chuyển hàng: hộp hỏi có **PHẦN THAY ĐỔI (cũ → mới)** ở trên cùng. Không sửa gì: ghi «Chưa có gì thay đổi…». Tài khoản nhân viên sửa phiếu hàng về: không thấy giá nhập.
+7. **Tồn kho** (tài khoản chủ): không còn cột Đơn giá nhập; rê chuột vào số ở **Giá trị tồn** thì hiện giá nhập. Cột **Nhóm hàng** chỉ rộng bằng tiêu đề, rê chuột để đọc đủ. Ghim cột và sắp xếp vẫn đúng.

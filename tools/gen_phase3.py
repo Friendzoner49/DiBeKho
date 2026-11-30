@@ -23,7 +23,7 @@ OUT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(SRC / "src"))
 
 from dibekho import db  # noqa: E402
-from dibekho.core import catalog, costs, fx, queries, receipts, stock  # noqa: E402
+from dibekho.core import advice, catalog, costs, fx, queries, receipts, stock  # noqa: E402
 from dibekho.core.receipts import NewProduct, ReceiptInput, ReceiptLineInput  # noqa: E402
 from dibekho.core.stock import MAIN, OFFICE, Line  # noqa: E402
 from dibekho.core.text import matches_words, unaccent  # noqa: E402
@@ -231,6 +231,14 @@ run("cost_texts", lambda: "|".join(
     + [fx.cost_text(MIXED, "VND", NO_USD), fx.cost_text({"USD": 12.5}, "USD", None), fx.cost_text({}, "VND", RATE)]))
 run("cost_cleared", lambda: goods_in(20, [(2, 3, None), (1, 9, None)], "VND", replaces=edited))
 run("latest_after_clear", lambda: ",".join(f"{k}:{canon(v[0])}:{v[1]}" for k, v in sorted(costs.latest(conn).items())))
+
+# goods offered first and goods to order (core/advice, 30/11/2026), read only
+for day in (date(2026, 11, 14), date(2026, 11, 30)):
+    for cid in (0, 1, 2):
+        name = conn.execute("SELECT name FROM customers WHERE id = ?", (cid,)).fetchone()[0] if cid else ""
+        run(f"frequent_{day.day}_{cid}", lambda: ",".join(map(str, advice.frequent(conn, name, day))))
+    run(f"to_order_{day.day}", lambda: ",".join(
+        f"{x.product_id}:{canon(x.stock)}:{canon(x.sold)}:{x.days_left}:{x.quantity}" for x in advice.to_order(conn, day)))
 
 touched = db.get_meta(conn, "last_change_at")
 assert re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d", touched), touched

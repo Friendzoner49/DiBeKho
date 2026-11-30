@@ -72,6 +72,12 @@ struct FormRowNumber: View {
     }
 }
 
+/// One number box of a lines table: its row and which box of the row (from the left).
+struct FormCell: Hashable {
+    let row: UUID
+    let box: Int
+}
+
 /// A number box with ▲▼ (QDoubleSpinBox): a third decimal is not taken ("390.000" would be read as 390) unless the box
 /// reads thousands dots itself; the arrows add or take away `step`, never below 0.
 struct StepField: View {
@@ -80,17 +86,31 @@ struct StepField: View {
     var parse: (String) -> Double? = { parseNumber($0) }
     /// the box reads 390.000 as 390000 (the price of Phiếu xuất kho)
     var thousandsDots = false
+    /// which box has the keyboard, and which one this is: Enter then goes to another box (onEnter), it never saves
+    var focus: FocusState<FormCell?>.Binding? = nil
+    var cell: FormCell? = nil
+    var onEnter: (() -> Void)? = nil
     /// the last text taken
     @State private var taken = ""
 
     var body: some View {
         HStack(spacing: 1) {
-            TextField("", text: $text).textFieldStyle(.roundedBorder).multilineTextAlignment(.trailing)
+            field
             Stepper("", onIncrement: { bump(step) }, onDecrement: { bump(-step) }).labelsHidden()
         }
         .onAppear { taken = text }
         .onChange(of: text) { typed in
             if !thousandsDots && numberBoxRefuses(typed) { text = taken } else { taken = typed }
+        }
+    }
+
+    @ViewBuilder private var field: some View {
+        let box = TextField("", text: $text).textFieldStyle(.roundedBorder).multilineTextAlignment(.trailing)
+            .onSubmit { if let onEnter { UI.later(onEnter) } }
+        if let focus, let cell {
+            box.focused(focus, equals: cell)
+        } else {
+            box
         }
     }
 

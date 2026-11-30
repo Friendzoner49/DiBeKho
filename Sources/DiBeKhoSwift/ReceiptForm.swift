@@ -8,7 +8,8 @@ import SwiftUI
 /// 'Lưu phiếu hàng về'. A new receipt closed half typed is kept for the next time.
 @MainActor
 enum ReceiptForm {
-    static func open(_ model: AppModel, docId: Int64? = nil) {
+    /// saved: called once the receipt is recorded (never when the window is cancelled)
+    static func open(_ model: AppModel, docId: Int64? = nil, saved: (() -> Void)? = nil) {
         guard model.writable else { return UI.error(Texts.notOpen) }
         var draft: Receipts.Input?
         var dropped = 0
@@ -27,9 +28,10 @@ enum ReceiptForm {
         // on the next run-loop turn, as the issue form: a modal session opened from inside a button action
         // left Huỷ bỏ / ✕ dead
         UI.later {
-            Windows.show(title, width: 1150, height: 760, modal: true) { _ in
+            let done = Windows.show(title, width: 1150, height: 760, modal: true) { _ in
                 ReceiptFormView(model: model, docId: docId, draft: draft, title: title)
             }
+            if done { saved?() }
         }
     }
 }
@@ -84,6 +86,10 @@ struct ReceiptFormView: View {
     @State private var products: [Int64: Product] = [:]
     @State private var loading = true
     @State private var saved = false
+    /// the saved receipt an edit is compared with
+    @State private var old: Receipts.Input?
+    /// the boxes of a row: 0 the quantity, 1 the import price
+    @FocusState private var focus: FormCell?
 
     private var isReturn: Bool { source == Receipts.customerReturn }
     /// the import prices are typed here: the owner's receipt, not a customer's return
@@ -127,7 +133,8 @@ struct ReceiptFormView: View {
                             HStack {
                                 Text(t("receipt_form.recent_suppliers"))
                                 ForEach(recent, id: \.self) { name in
-                                    Button(name) { supplier = name; contextChanged() }
+                                    // not Button(name): its click would put the name in the log (UI.swift)
+                                    Button(action: { supplier = name; contextChanged() }, label: { Text(name) })
                                 }
                             }
                         }
@@ -214,7 +221,7 @@ struct ReceiptFormView: View {
                                 items.append(PopMenu.Item(t("receipt_form.clear_row")) { setProduct(row.id, nil, nil, suggested: false) })
                             }
                             return items
-                        }) {
+                        }, logs: true) {
                             Text(label(row).isEmpty ? t("receipt_form.pick") : label(row))
                                 .foregroundColor(label(row).isEmpty ? UI.hint : .primary)
                                 .lineLimit(1)
@@ -224,12 +231,16 @@ struct ReceiptFormView: View {
                         .formCell(nil, padded: false)
                         Text(spec(row)).lineLimit(1).formCell(W.spec)
                         Text(unit(row)).lineLimit(1).formCell(W.unit)
-                        StepField(text: $row.qty).formCell(W.qty, padded: false)
+                        StepField(text: $row.qty, focus: $focus, cell: FormCell(row: row.id, box: 0),
+                                  onEnter: { nextRow(row.id, 0) }).formCell(W.qty, padded: false)
                         if isReturn {
                             StepField(text: Binding(get: { row.price }, set: { row.price = $0; row.priceTyped = true }))
                                 .formCell(W.price, padded: false)
                         }
-                        if costed { StepField(text: $row.cost).formCell(W.price, padded: false) }
+                        if costed {
+                            StepField(text: $row.cost, focus: $focus, cell: FormCell(row: row.id, box: 1),
+                                      onEnter: { nextRow(row.id, 1) }).formCell(W.price, padded: false)
+                        }
                         TextField("", text: $row.note).textFieldStyle(.roundedBorder).formCell(W.note, padded: false)
                         Button("✕") { remove(row.id) }.help(t("receipt_form.remove_row")).formCell(W.remove, .center, padded: false)
                     }
@@ -248,6 +259,12 @@ struct ReceiptFormView: View {
     private func unit(_ row: ReceiptRow) -> String { row.new?.unit ?? row.productId.flatMap { products[$0]?.unit } ?? "" }
 
     private func index(_ id: UUID) -> Int? { rows.firstIndex { $0.id == id } }
+
+    /// Enter: the same box of the next row (_enter_in_quantity)
+    private func nextRow(_ id: UUID, _ box: Int) {
+        guard let i = index(id), i + 1 < rows.count else { return }
+        focus = FormCell(row: rows[i + 1].id, box: box)
+    }
 
     private func remove(_ id: UUID) {
         guard let i = index(id) else { return }
@@ -365,6 +382,7 @@ struct ReceiptFormView: View {
             }
         }) ?? []
         let loaded = docId.flatMap { id in model.read { try Receipts.load($0, docId: id) } ?? nil } ?? draft
+        if docId != nil { old = loaded }
         if let d = loaded {
             source = d.source
             date = d.date
@@ -431,7 +449,8 @@ struct ReceiptFormView: View {
         }
         d = data()
         if d.date > Dates.today && !UI.ask(t("receipt_form.future_date")) { return }
-        let text = confirmText(d)
+        var text = confirmText(d)
+        if let old { text = Changes.question(changes(old, d), text) }
         guard UI.ask(text, title: t("receipt_form.confirm_title")) else { return }
         // the log goes to the developer's machine: without the import prices
         ActivityLog.write("receipt", confirmText(d, costsToo: false).components(separatedBy: "\n\n" + t("receipt_form.confirm_new"))[0])
@@ -454,6 +473,38 @@ struct ReceiptFormView: View {
             UI.info(t("receipt_form.saved_no_file", ["code": code ?? "", "error": UI.message(error)]))
         }
         box.close(accepted: true)
+    }
+
+    /// What the edit changes on the receipt (receipt_form._changes); the import prices are never shown to staff.
+    private func changes(_ before: Receipts.Input, _ after: Receipts.Input) -> [Changes.Change] {
+        func head(_ d: Receipts.Input) -> [Changes.Field] {
+            let back = d.source == Receipts.customerReturn
+            return [Changes.Field(t("receipt_form.date"), dmy(d.date)),
+                    Changes.Field(t("loc.put_in"), UI.locationName(d.locationId)),
+                    Changes.Field(t("receipt_form.source"), t("receipt_form.source_\(d.source)")),
+                    Changes.Field(t("receipt_form.supplier"), back ? "" : TextRules.clean(d.supplierName)),
+                    Changes.Field(t("receipt_form.customer"), back ? TextRules.clean(d.customerName) : ""),
+                    Changes.Field(t("receipt_form.order"), back ? TextRules.clean(d.refCode) : ""),
+                    Changes.Field(t("col.note"), TextRules.clean(d.note))]
+        }
+        func items(_ d: Receipts.Input) -> [Changes.Item] {
+            let back = d.source == Receipts.customerReturn
+            return d.filled.map { ln -> Changes.Item in
+                let price: Double = back ? (ln.unitPrice ?? 0) : 0
+                var cost = ""
+                if CostPrefs.shown, let money = d.costCurrency, let value = ln.unitCost, value != 0 {
+                    cost = FX.ownText(value, money)
+                }
+                let fields = [Changes.Field(t("col.qty"), Format.quantity(ln.qty)),
+                              Changes.Field(t("receipt_form.return_price"), price == 0 ? "" : Format.dong(price)),
+                              Changes.Field(t("col.cost"), cost),
+                              Changes.Field(t("col.note"), TextRules.clean(ln.note))]
+                if let n = ln.new { return Changes.Item("new " + n.key.joined(separator: "|"), "★ " + n.label, fields) }
+                let id = ln.productId ?? 0
+                return Changes.Item(String(id), products[id]?.longLabel ?? "", fields)
+            }
+        }
+        return Changes.compare(head(before), head(after), items(before), items(after))
     }
 
     private func confirmText(_ d: Receipts.Input, costsToo: Bool = true) -> String {
