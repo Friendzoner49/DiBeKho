@@ -7,6 +7,7 @@
   const out = { calls: [], froms: [], accountCalls: [], issueCalls: [], costCalls: [], fetches: [], files: [], checks: {}, error: null };
   try {
     const F = window.__FIXTURE__;
+    todayLocal = () => "2026-11-30";  // the shop's orders are of November 2026: the overview opens on "this month"
     const reload = async () => { setData(JSON.parse(JSON.stringify(F))); renderAll(); };
     loadAll = reload;
     sb.rpc = async (fn, args) => {
