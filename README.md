@@ -29,7 +29,8 @@ You drop Excel delivery notes into a folder. The app reads them, takes the goods
 - 📥 **Enter goods in** in one window: from a border gate / parent company, or a customer return.
 - 📤 **Stock issue note:** pick the customer and the goods, taken from the Main warehouse, the Hanoi office, the Bac Ninh office or several places; the stock goes down at once and an Excel file shaped like a delivery note is written. Not confirmed yet? **Save as draft** (no stock, no revenue), then **From a draft…** once the customer confirms ([details](docs/user-guide.md#35-stock-issue-note)).
 - 💱 **Amounts in dong or yuan:** the **₫ | ¥** switch at the bottom left shows every amount in yuan at today's market rate (statistics files stay in VND; a **stock issue note** made while ¥ is on takes its prices and writes its file in ¥). A note priced in yuan is recognised as a yuan order: its revenue is kept apart from the dong, with the approximate value in ₫ in brackets; in Orders, yuan orders have their own **Goods (CNY)** column.
-- 🔢 **Stock count** per place (main warehouse, Hanoi office, Bac Ninh office): type what you counted, the app records the difference. **Transfer** goods between any two places.
+- 🔢 **Stock count** per place (main warehouse, Hanoi office, Bac Ninh office): type what you counted, the app records the difference. **Transfer** goods between any two places: search and pick each product, row by row, as on the stock issue note.
+- 📌 **Pin columns** Code, Vietnamese name, Chinese name: scroll sideways and the names stay put, next to the numbers ([how](docs/user-guide.md#45-pin-columns-to-read-a-name-across-to-its-numbers)).
 - 🔎 **Search** products, customers, phone numbers and note numbers; accents are optional and Chinese works.
 - 💰 **Revenue per customer:** goods only (shipping apart), the products they buy most, every order with unit prices and amounts, for any period.
 - 📊 **Statistics** by day, month, quarter or year, and **export to Excel**.

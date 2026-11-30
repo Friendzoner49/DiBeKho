@@ -10,7 +10,7 @@ Hướng dẫn này đi từng bước, theo đúng tên nút trên màn hình. 
 1. [Làm quen với màn hình](#1-làm-quen-với-màn-hình)
 2. [Ngày đầu tiên](#2-ngày-đầu-tiên)
 3. [Hằng ngày: đọc phiếu giao hàng](#3-hằng-ngày-đọc-phiếu-giao-hàng) · [Phiếu xuất kho](#35-phiếu-xuất-kho) · [Xem tiền bằng VND hoặc nhân dân tệ](#36-xem-tiền-bằng-vnd-hoặc-nhân-dân-tệ)
-4. [Xem tồn kho, hàng sắp hết, ghi chú](#4-xem-tồn-kho-hàng-sắp-hết-ghi-chú)
+4. [Xem tồn kho, hàng sắp hết, ghi chú](#4-xem-tồn-kho-hàng-sắp-hết-ghi-chú) · [Ghim cột](#45-ghim-cột-để-dóng-tên-sang-số)
 5. [Hàng về](#5-hàng-về)
 6. [Kiểm kê từng nơi](#6-kiểm-kê-từng-nơi)
 7. [Chuyển hàng giữa Kho tổng và các văn phòng](#7-chuyển-hàng-giữa-kho-tổng-và-các-văn-phòng) · [Xuất dùng thử](#7b-xuất-dùng-thử)
@@ -181,8 +181,7 @@ Thứ tự cột: Mã, Mặt hàng, Tên Trung, Quy cách, Loại/màu, Nhóm h�
 | **Xuất gần nhất** | Ngày giao hàng gần nhất |
 
 - Mặt hàng sắp hết (dưới mức báo động) tô **cam**; tồn âm tô **đỏ**. Dòng đầu trang cho biết có bao nhiêu mặt hàng sắp hết.
-- Cột **Tồn tự dính vào mép trái** khi kéo bảng sang ngang quá nó (kéo thanh cuộn dưới bảng để xem Kho tổng/Văn phòng Hà Nội/Văn phòng Bắc Ninh/Xuất gần nhất mà vẫn thấy tổng tồn).
-- **Ghim cột:** tick **Mã**, **Tên Việt (Mặt hàng)** hoặc **Tên Trung** (tick được nhiều ô). Khi kéo bảng sang ngang, cột đã tick đứng yên bên trái, cột Tồn đứng ngay cạnh, để dóng tên sang số tồn kho. App nhớ lựa chọn trên từng máy. Trang web trên máy tính cũng có dòng này ở Tồn kho và Kiểm kê (**Mã** tick sẵn; cột Tồn kho cũng tự dính như trên app).
+- Kéo thanh cuộn dưới bảng để xem Kho tổng, Văn phòng Hà Nội, Văn phòng Bắc Ninh, Xuất gần nhất. Cột **Tồn** tự đứng lại ở mép trái nên vẫn thấy tổng tồn. Muốn giữ cả tên mặt hàng: [ghim cột](#45-ghim-cột-để-dóng-tên-sang-số).
 - Ô **Lọc theo tên…**: gõ để tìm nhanh (không dấu cũng được). Ô **Nhóm hàng**: chỉ xem một nhóm.
 - Tài khoản chủ có thêm cột **Đơn giá nhập**, **Giá trị tồn** (sau cột Tồn) và tổng giá trị kho: xem [Giá nhập và giá trị kho](#giá-nhập-và-giá-trị-kho-chỉ-tài-khoản-chủ).
 
@@ -207,6 +206,23 @@ Ghi chú này **dùng chung** với cột Ghi chú ở trang Kiểm kê, hiện 
 - Ghi chú tồn kho (nếu có).
 - **Lịch sử nhập, xuất**: từng lần giao hàng, hàng về, kiểm kê, chuyển hàng, kèm nơi và số tồn sau mỗi lần. Nháy đúp một dòng để mở phiếu đó.
 - **Khách lấy nhiều nhất** mặt hàng này, kèm doanh thu.
+
+---
+
+### 4.5. Ghim cột để dóng tên sang số
+
+Bảng rộng, kéo sang phải để xem số ở từng nơi thì tên mặt hàng trôi mất. Ghim cột để tên đứng yên:
+
+1. Ở trên bảng **Tồn kho**, tìm dòng **Ghim cột:**.
+2. Tick **Mã**, **Tên Việt (Mặt hàng)** hoặc **Tên Trung**. Tick một, hai hay cả ba đều được.
+3. Kéo bảng sang ngang. Các cột đã tick đứng yên ở bên trái, xếp cạnh nhau; cột **Tồn** đứng ngay sau đó.
+4. Thôi ghim: bỏ tick.
+
+- Chưa kéo qua cột nào thì bảng trông như thường; cột chỉ "dính lại" khi sắp trôi khỏi màn hình.
+- Bấm hoặc nháy đúp vào cột đang ghim vẫn chọn và mở đúng mặt hàng đó.
+- Cửa sổ hẹp quá thì app không ghim hết, để còn chỗ cho các cột số: phóng to cửa sổ, hoặc bỏ bớt một ô.
+- App nhớ lựa chọn trên từng máy. Trang **Kiểm kê** cũng có dòng này và nhớ riêng.
+- Trên trang web (máy tính, iPad) cũng có dòng **Ghim cột:** ở Tồn kho và Kiểm kê, **Mã** được tick sẵn. Điện thoại hiện mỗi mặt hàng một ô nên không cần ghim.
 
 ---
 
@@ -272,7 +288,7 @@ Kiểm kê = đếm hàng thật rồi ghi vào app. App chỉ ghi **phần chê
 **Ví dụ:** app đang ghi Kho tổng 25. Chọn **Đếm ở:** Kho tổng, gõ 20, lưu. App ghi −5 ở Kho tổng; tồn Kho tổng mới là 20. Sau đó chọn **Đếm ở:** Văn phòng Bắc Ninh để đếm nơi đó.
 
 - Cột **Ghi chú tồn kho** ở cuối bảng giống hệt cột ở trang Tồn kho: nháy đúp để ghi thùng lỗi, hết hạn… trong lúc đếm. Ghi chú lưu ngay và **không** làm mất các số bạn đang gõ.
-- **Ghim cột:** như ở Tồn kho, tick **Mã**, **Tên Việt (Mặt hàng)** hoặc **Tên Trung** để cột đó đứng yên bên trái khi kéo bảng sang ngang. Kiểm kê nhớ lựa chọn riêng, không chung với Tồn kho.
+- Bảng rộng: tick ở dòng **Ghim cột:** để giữ **Mã**, **Tên Việt (Mặt hàng)**, **Tên Trung** đứng yên khi kéo sang ngang (xem [mục 4.5](#45-ghim-cột-để-dóng-tên-sang-số)).
 - App tự quét phiếu giao hàng trước khi hiện số, để phiếu đã có không bị tính hai lần.
 - 2 nút **Phiếu chuyển hàng…** và **Phiếu kiểm kê…** ở đầu trang mở danh sách các lần đã làm trước đó (nháy đúp để xem lại).
 
@@ -285,14 +301,24 @@ Dùng khi mang hàng từ nơi này sang nơi kia, ví dụ chở 5 thùng sơn 
 ![Chuyển hàng](images/chuyen-hang.png)
 
 1. Vào **Kiểm kê**, bấm **Chuyển hàng…** (góc phải).
-2. Chọn **Ngày chuyển**, **Chuyển từ** và **Chuyển đến** (hai nơi luôn khác nhau; có thể là hai trong ba nơi bất kỳ).
-3. Trên mỗi dòng, bấm ô **Mặt hàng** (**— Bấm để chọn mặt hàng —**): cửa sổ tìm hiện ra, gõ vài chữ tên Việt, tên Trung, mã hoặc quy cách rồi nháy đúp mặt hàng cần chuyển (giống **Phiếu xuất kho**). Cột **Đang có ở nơi chuyển đi** cho biết số hiện có; gõ số lượng vào ô vàng **Số lượng chuyển**. Cần thêm mặt hàng thì chọn ở dòng trống kế tiếp hoặc bấm **＋ Thêm dòng**; bỏ một dòng bằng nút **✕**. Mỗi mặt hàng chỉ nằm trên một dòng.
-4. (Tuỳ chọn) gõ **Ghi chú**.
-5. Bấm **Lưu phiếu chuyển**, đọc tóm tắt và đồng ý. Phiếu có mã **CH001, CH002…**
+2. Chọn **Ngày chuyển**, **Chuyển từ** và **Chuyển đến** (hai nơi luôn khác nhau; hai trong ba nơi bất kỳ).
+3. Ở dòng đầu, bấm ô **— Bấm để chọn mặt hàng —**. Cửa sổ tìm hiện ra (giống **Phiếu xuất kho**): gõ vài chữ tên Việt, tên Trung, mã hoặc quy cách, không cần dấu, rồi **nháy đúp** mặt hàng cần chuyển.
+4. Xem cột **Đang có ở nơi chuyển đi**, rồi gõ số vào ô vàng **Số lượng chuyển**.
+5. Còn mặt hàng khác thì làm tiếp ở dòng trống bên dưới; hết dòng thì bấm **＋ Thêm dòng**.
+6. (Tuỳ chọn) gõ **Ghi chú**.
+7. Bấm **Lưu phiếu chuyển**, đọc tóm tắt và đồng ý. Phiếu có mã **CH001, CH002…**
 
-Nơi chuyển đi không đủ hàng theo app? App vẫn cho lưu nhưng báo trước; số ở nơi đó sẽ âm cho tới lần kiểm kê sau.
+- Bỏ một dòng: bấm **✕** ở cuối dòng.
+- Bấm Enter không lưu phiếu; phiếu chỉ được lưu khi bấm **Lưu phiếu chuyển** và đồng ý.
+- Nơi chuyển đi không đủ hàng theo app: số **Đang có** chuyển đỏ. App vẫn cho lưu nhưng báo trước; số ở nơi đó sẽ âm cho tới lần kiểm kê sau.
 
-Xem lại, sửa hoặc huỷ phiếu chuyển: **Kiểm kê → Phiếu chuyển hàng…** (hoặc **Tra cứu → Danh sách đơn hàng**, ở ô **Loại phiếu** chọn **Phiếu chuyển hàng**). Nháy đúp phiếu để xem chi tiết, có nút **Sửa phiếu…** (mở lại để sửa mặt hàng/số lượng, phiếu cũ vẫn giữ trong lịch sử) và **Huỷ phiếu**; trong danh sách còn có nút **Sửa phiếu đã chọn…** để sửa ngay phiếu đang bôi đen.
+| App báo | Nghĩa là | Cách làm |
+|---|---|---|
+| “… đã có ở dòng …” | Mỗi mặt hàng chỉ nằm trên một dòng | Sửa số ở dòng đã có |
+| “Chưa nhập số lượng cho: …” | Đã chọn mặt hàng nhưng để trống số | Gõ số, hoặc bấm **✕** bỏ dòng |
+| “Có dòng đã gõ số lượng nhưng chưa chọn mặt hàng” | Gõ số vào dòng trống | Chọn mặt hàng cho dòng đó, hoặc bấm **✕** |
+
+Xem lại, sửa hoặc huỷ phiếu chuyển: **Kiểm kê → Phiếu chuyển hàng…** (hoặc **Tra cứu → Danh sách đơn hàng**, ở ô **Loại phiếu** chọn **Phiếu chuyển hàng**). Nháy đúp phiếu để xem chi tiết, có nút **Sửa phiếu…** (mở lại đúng các dòng cũ để sửa, phiếu cũ vẫn giữ trong lịch sử) và **Huỷ phiếu**; trong danh sách còn có nút **Sửa phiếu đã chọn…** để sửa ngay phiếu đang bôi đen.
 
 ### 7b. Xuất dùng thử
 
@@ -468,6 +494,7 @@ File của bạn (phiếu giao hàng, `input/`, `output/`, sao lưu) **không ba
 | Một đơn nhập nhầm | Mở đơn → **Huỷ phiếu** |
 | Chọn nhầm nơi lấy hàng | Mở đơn → đổi ô **Lấy hàng từ** |
 | Tồn ở một nơi bị âm | Thường do hàng thực ra lấy ở nơi kia, hoặc chưa ghi chuyển hàng. Sửa nơi lấy hàng của đơn, ghi **Chuyển hàng…**, hoặc kiểm kê nơi đó |
+| Kéo bảng sang ngang thì không biết số của mặt hàng nào | Tick **Tên Việt (Mặt hàng)** hoặc **Tên Trung** ở dòng **Ghim cột:** ([mục 4.5](#45-ghim-cột-để-dóng-tên-sang-số)) |
 | Tổng tồn bị âm | Thiếu phiếu hàng về hoặc chưa kiểm kê |
 | Quá nhiều hàng báo "Sắp hết" | Hạ **Báo động khi tồn dưới** ([mục 12](#12-danh-mục-mặt-hàng-và-mức-báo-động)) |
 | Đơn không có giá (—) | Phiếu giấy không ghi đơn giá / thành tiền. Sửa file phiếu rồi **Dùng bản mới** ở Cần xử lý |

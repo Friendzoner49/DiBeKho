@@ -10,7 +10,7 @@ This guide goes step by step, using the exact button names on screen. Not instal
 1. [Getting to know the screen](#1-getting-to-know-the-screen)
 2. [The first day](#2-the-first-day)
 3. [Every day: reading delivery notes](#3-every-day-reading-delivery-notes) · [Stock issue note](#35-stock-issue-note) · [Amounts in dong or yuan](#36-amounts-in-dong-or-yuan)
-4. [Stock, low stock and notes](#4-stock-low-stock-and-notes)
+4. [Stock, low stock and notes](#4-stock-low-stock-and-notes) · [Pin columns](#45-pin-columns-to-read-a-name-across-to-its-numbers)
 5. [Goods in](#5-goods-in)
 6. [Counting stock at each place](#6-counting-stock-at-each-place)
 7. [Transfer between the main warehouse and the offices](#7-transfer-between-the-main-warehouse-and-the-offices) · [Trial use](#7b-trial-use)
@@ -181,8 +181,7 @@ Column order: Code, Product, Chinese name, Packing, Type/colour, Category, Unit,
 | **Last out** | Date of the last delivery |
 
 - A product running low (below its alert level) is shaded **orange**; negative stock is **red**. The line at the top of the page says how many products are running low.
-- The **Stock** column **sticks to the left edge** once you scroll the table sideways past it (drag the scrollbar under the table to see Main warehouse/Hanoi office/Bac Ninh office/Last out without losing sight of the running total).
-- **Pin columns:** tick **Code**, **Vietnamese name (Product)** or **Chinese name** (several if you like). When you scroll the table sideways the ticked columns stay on the left with Stock next to them, so a name can be read across to its numbers. The app remembers the choice on each computer. The web page on a computer has the same row on Stock and Stock count (**Code** ticked at first; the Stock column sticks there too).
+- Drag the scrollbar under the table to see Main warehouse, Hanoi office, Bac Ninh office and Last out. The **Stock** column stays at the left edge, so the total stays in sight. To keep the product names too, [pin columns](#45-pin-columns-to-read-a-name-across-to-its-numbers).
 - The **Filter by name…** box finds products quickly. **Category** shows one group only.
 - The owner account also has **Import price**, **Stock value** (after Stock) and the stock's total value: see [Import prices and stock value](#import-prices-and-stock-value-owner-account-only).
 
@@ -207,6 +206,23 @@ This note is **shared** with the note column on the Stock count page, and shows 
 - The stock note, if any.
 - **History**: every delivery, goods in, count and transfer, with the place and the balance after each. Double-click a row to open that document.
 - The **customers who take the most** of it, with revenue.
+
+---
+
+### 4.5. Pin columns to read a name across to its numbers
+
+The table is wide: scrolling right to the stock at each place pushes the product names off the screen. Pin them:
+
+1. Above the **Stock** table find **Pin columns:**.
+2. Tick **Code**, **Vietnamese name (Product)** or **Chinese name**. One, two or all three.
+3. Scroll the table sideways. The ticked columns stay on the left, side by side, with **Stock** next to them.
+4. To stop pinning, untick.
+
+- Until a column is about to leave the screen the table looks as usual.
+- Clicking or double-clicking a pinned cell selects and opens that product.
+- In a narrow window not every column is pinned, so that the numbers keep some room: make the window wider or untick one.
+- The app remembers the choice on each computer. **Stock count** has the same row and remembers its own.
+- The web page (computer, iPad) has the row on Stock and Stock count, with **Code** ticked at first. A phone shows one card per product, so nothing needs pinning.
 
 ---
 
@@ -272,7 +288,7 @@ Changing **Count at:** while numbers are typed but not saved? The app asks wheth
 **Example:** the app has Main warehouse 25. Pick **Count at:** Main warehouse, type 20, save. The app records −5 at the main warehouse; the new stock is 20. Then pick **Count at:** Bac Ninh office to count that place.
 
 - The **Stock note** column at the end is the same as on the Stock page: double-click to note damaged or expired boxes while counting. It is saved at once and does **not** clear the numbers you are typing.
-- **Pin columns:** as on the Stock page, tick **Code**, **Vietnamese name (Product)** or **Chinese name** to keep that column on the left while you scroll sideways. Stock count remembers its own choice.
+- A wide table: tick **Pin columns:** to keep **Code**, **Vietnamese name (Product)** or **Chinese name** in place while scrolling sideways (see [4.5](#45-pin-columns-to-read-a-name-across-to-its-numbers)).
 - The app scans delivery notes before showing the numbers, so no note is counted twice.
 - Two buttons at the top, **Transfers…** and **Stock counts…**, open a list of past ones (double-click to view).
 
@@ -286,13 +302,23 @@ For goods carried from one place to the other, e.g. 5 boxes of paint from the ma
 
 1. Open **Stock count**, click **Transfer…** (top right).
 2. Choose the **Date**, **From** and **To** (always two different places; any two of the three).
-3. On each row click the **Product** box (**— Click to choose a product —**): a search window opens; type a few letters of the Vietnamese or Chinese name, the code or the packing and double-click the product (as on the goods-out note). **On hand at the source** shows what is there; type the quantity in the yellow **Quantity to move** box. For more products use the next empty row or **＋ Add row**; **✕** removes a row. A product stands on one row only.
-4. (Optional) type a **Note**.
-5. Click **Save transfer**, read the summary and agree. Transfers get codes **CH001, CH002…**
+3. On the first row click **— Click to choose a product —**. A search window opens (as on the stock issue note): type a few letters of the Vietnamese or Chinese name, the code or the packing, then **double-click** the product.
+4. Check **On hand at the source**, then type the number in the yellow **Quantity to move** box.
+5. More products go on the empty rows below; press **＋ Add row** when you run out.
+6. (Optional) type a **Note**.
+7. Click **Save transfer**, read the summary and agree. Transfers get codes **CH001, CH002…**
 
-The source does not have enough according to the app? You can still save, with a warning; that place goes negative until its next count.
+- To remove a row press **✕** at its end.
+- Enter never saves: only **Save transfer** and your agreement do.
+- Not enough at the source according to the app: **On hand** turns red. You can still save, with a warning; that place goes negative until its next count.
 
-To see, edit or cancel a transfer: **Stock count → Transfers…** (or **Search → Order list**, set **Document type** to **Transfers**). Double-click it to see the details, with an **Edit…** button (reopens it to change products/quantities, the old one stays in the history) and **Cancel document**; the list also has an **Edit selected…** button for the highlighted row.
+| The app says | Meaning | What to do |
+|---|---|---|
+| “… is already on row …” | A product stands on one row only | Change the quantity on that row |
+| “No quantity entered for: …” | A product is chosen but the quantity is empty | Type it, or press **✕** |
+| “A row has a quantity but no product” | A number was typed on an empty row | Choose the product, or press **✕** |
+
+To see, edit or cancel a transfer: **Stock count → Transfers…** (or **Search → Order list**, set **Document type** to **Transfers**). Double-click it to see the details, with an **Edit…** button (reopens it with its rows to change them, the old one stays in the history) and **Cancel document**; the list also has an **Edit selected…** button for the highlighted row.
 
 ### 7b. Trial use
 
@@ -468,6 +494,7 @@ Your own files (delivery notes, `input/`, `output/`, backups) are **never** dele
 | An order recorded by mistake | Open it → **Cancel document** |
 | Wrong place for an order | Open it → change **Taken from** |
 | Negative stock at one place | Usually the goods came from the other place, or a transfer was not recorded. Fix the order's place, record a **Transfer…**, or count that place |
+| After scrolling sideways you cannot tell which product a number belongs to | Tick **Vietnamese name (Product)** or **Chinese name** at **Pin columns:** ([4.5](#45-pin-columns-to-read-a-name-across-to-its-numbers)) |
 | Negative total stock | A goods in or a stock count is missing |
 | Too many "Running low" | Lower **Alert when stock is below** ([section 12](#12-product-catalog-and-alert-level)) |
 | An order without prices (—) | The paper note has no unit price / amount. Fix the file, then **Use new version** in To do |
