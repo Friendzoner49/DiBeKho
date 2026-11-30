@@ -207,13 +207,13 @@ Open **Stock count**, pick the date and the place in the **Count at:** box, type
 
 ### 8. Backups
 
-The app backs up once a day when it starts, keeps the newest 10 copies in `sao-luu/`, and drops anything over 30 days old. **Settings → Data transfer and backups** has **Back up now**, **Restore selected**, and **Restore a deleted product…** (for a product deleted by mistake). The owner's computer also sends a backup to the Cloud whenever the app closes (**Settings → Cloud → Restore from cloud…**). Restoring a backup replaces the shared data for every computer (owner accounts only).
+The app backs up once a day when it starts, keeps the newest 10 copies in `sao-luu/`, and drops anything over 30 days old. **Settings → Data transfer and backups** has **Back up now**, **Restore selected** (Windows only), and **Restore a deleted product…** (for a product deleted by mistake). The owner's computer also sends a backup to the Cloud whenever the app closes (**Settings → Cloud → Restore from cloud…**). Restoring a backup replaces the shared data for every computer (owner accounts only).
 
 **Settings → Company information**: edit the company name and address printed on stock issue notes, then **Save company information**.
 
 ### 9. Starting over
 
-**Settings → General → Reset data** (the app always backs up first; owner accounts only, and it applies to **every computer** sharing the data):
+**Settings → General → Reset data** (Windows only; the app always backs up first; owner accounts only, and it applies to **every computer** sharing the data):
 - **Reset stock (keep products)…**: keeps the catalog and learned names; removes notes, goods in, stock counts and customers; reads every note again right away.
 - **Delete all data…**: the app is as freshly installed (only language, size and working folder are kept).
 
@@ -234,7 +234,7 @@ Your own files (delivery notes, `input/`, `output/`, backups) are never deleted.
 | On opening: "DiBeKho's data was not found" | Plug in the USB stick / network drive holding the workspace, or rename the folder back, then open the app again. Choose **Create new data** only to start over |
 | On opening: "DiBeKho is already open" | The app is open in another window: look in the taskbar (Windows) or the Dock (Mac) |
 | A product was deleted by mistake | **Settings → Data transfer and backups → Restore a deleted product…** |
-| You want to go back to an earlier day | **Settings → Data transfer and backups**, pick a backup, **Restore selected** (replaces the data for every computer, owner accounts only) |
+| You want to go back to an earlier day | **Settings → Data transfer and backups**, pick a backup, **Restore selected** (Windows only; on a Mac use **Settings → Cloud → Restore from cloud…**; replaces the data for every computer, owner accounts only) |
 | A note priced in yuan sits in the **Goods (VND)** column | Wait about a minute after the first sign-in (the app downloads the original notes from the Cloud), then click **⟳ Rescan notes**. Still in VND: open the app on the owner's computer (the one that has the original note); it corrects the order and sends it to every computer through the Cloud |
 | On opening: the Cloud cannot be reached | The first sign-in on a computer needs the internet: check the connection (turn the VPN off/on) and click **Sign in** again. Once signed in, the app works offline and sends everything when the connection is back |
 

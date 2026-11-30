@@ -205,13 +205,13 @@ Vào **Kiểm kê**, chọn ngày và nơi đang đếm ở ô **Đếm ở:**, 
 
 ### 8. Sao lưu
 
-App tự sao lưu mỗi ngày khi mở, giữ 10 bản gần nhất trong thư mục `sao-luu/` và tự xoá bản quá 30 ngày. Trong **Cài đặt → Chuyển dữ liệu và sao lưu** có **Sao lưu ngay**, **Khôi phục bản đã chọn** và **Khôi phục mặt hàng đã xoá…** (lỡ xoá nhầm một mặt hàng). Máy của chủ còn gửi bản sao lưu lên Cloud mỗi khi tắt app (**Cài đặt → Cloud → Khôi phục từ Cloud…**). Khôi phục một bản sao lưu là thay dữ liệu chung cho mọi máy (chỉ tài khoản chủ).
+App tự sao lưu mỗi ngày khi mở, giữ 10 bản gần nhất trong thư mục `sao-luu/` và tự xoá bản quá 30 ngày. Trong **Cài đặt → Chuyển dữ liệu và sao lưu** có **Sao lưu ngay**, **Khôi phục bản đã chọn** (chỉ bản Windows) và **Khôi phục mặt hàng đã xoá…** (lỡ xoá nhầm một mặt hàng). Máy của chủ còn gửi bản sao lưu lên Cloud mỗi khi tắt app (**Cài đặt → Cloud → Khôi phục từ Cloud…**). Khôi phục một bản sao lưu là thay dữ liệu chung cho mọi máy (chỉ tài khoản chủ).
 
 **Cài đặt → Thông tin công ty**: sửa tên và địa chỉ công ty in trên Phiếu xuất kho, rồi bấm **Lưu thông tin công ty**.
 
 ### 9. Làm lại từ đầu
 
-**Cài đặt → Chung → Đặt lại dữ liệu** (app luôn sao lưu trước; chỉ tài khoản chủ, và áp dụng cho **mọi máy** dùng dữ liệu chung):
+**Cài đặt → Chung → Đặt lại dữ liệu** (chỉ bản Windows; app luôn sao lưu trước; chỉ tài khoản chủ, và áp dụng cho **mọi máy** dùng dữ liệu chung):
 - **Đặt lại tồn kho (giữ mặt hàng)…**: giữ danh mục và tên đã học; xoá phiếu, hàng về, kiểm kê, khách; đọc lại mọi phiếu ngay.
 - **Xoá toàn bộ dữ liệu…**: app như vừa cài (chỉ giữ ngôn ngữ, cỡ chữ, thư mục làm việc).
 
@@ -231,7 +231,7 @@ File của bạn (phiếu giao hàng, `input/`, `output/`, sao lưu) không bao 
 | Cần xử lý báo "không đọc được số lượng" hoặc "File Excel đời cũ (.xls)" | Sửa ô Số lượng chỉ còn số (1500 hoặc 2,5), hoặc mở file bằng Excel và **Lưu thành** .xlsx, rồi bấm **⟳ Quét lại phiếu** |
 | Mở app báo "Không thấy dữ liệu của DiBeKho" | Cắm lại ổ USB / ổ mạng chứa thư mục làm việc, hoặc đổi lại tên thư mục, rồi mở lại app. Chỉ bấm **Tạo dữ liệu mới** khi muốn bắt đầu lại từ đầu |
 | Mở app báo "DiBeKho đang mở rồi" | App đã mở ở cửa sổ khác: tìm trên thanh tác vụ (Windows) hoặc Dock (Mac) |
-| Muốn quay về hẳn một ngày trước | **Cài đặt → Chuyển dữ liệu và sao lưu**, chọn bản sao lưu, **Khôi phục bản đã chọn** (thay dữ liệu cho mọi máy, chỉ tài khoản chủ) |
+| Muốn quay về hẳn một ngày trước | **Cài đặt → Chuyển dữ liệu và sao lưu**, chọn bản sao lưu, **Khôi phục bản đã chọn** (chỉ bản Windows; trên Mac dùng **Cài đặt → Cloud → Khôi phục từ Cloud…**; thay dữ liệu cho mọi máy, chỉ tài khoản chủ) |
 | Phiếu ghi giá bằng nhân dân tệ nhưng đơn nằm ở cột **Tiền hàng (VND)** | Đợi khoảng một phút sau lần đăng nhập đầu (app tải phiếu gốc từ Cloud) rồi bấm **⟳ Quét lại phiếu**. Vẫn chưa đổi: mở app trên máy của chủ (máy có file phiếu gốc); app ở đó tự sửa và gửi lên Cloud cho mọi máy |
 | Mở app báo chưa kết nối được Cloud | Lần đầu đăng nhập trên một máy cần có mạng: kiểm tra mạng (tắt/bật VPN) rồi bấm **Đăng nhập** lại. Đã đăng nhập rồi thì mất mạng vẫn làm việc được, có mạng lại app tự gửi |
 

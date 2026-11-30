@@ -437,12 +437,12 @@ The app has no Undo button any more. Fix a mistake where it is:
 
 **Automatic backups:** every day when the app opens, the newest **10** are kept in `sao-luu/`, and anything over **30 days** old is dropped to save space (the app also tidies itself up every two weeks). In **Settings → Data transfer and backups**:
 - **Back up now**.
-- **Restore selected**: go back to that day's data. ⚠ It replaces the shared data for **every computer**: owner accounts only, internet needed (section 15).
+- **Restore selected** (Windows only): go back to that day's data. ⚠ It replaces the shared data for **every computer**: owner accounts only, internet needed (section 15).
 - **Restore a deleted product…**: deleted a product by mistake? The app looks through the backups for one no longer in the catalog (it must still be in a backup from the last 30 days). If it was already re-created by hand, the app offers to **merge them into one** (every document moves onto the smaller code) or **keep them separate**.
 
 **Company information:** **Settings → Company information** (its own tab) holds **Company name** and **Address**, printed on top of stock issue notes and draft orders. Edit, then **Save company information** (owner accounts only; shared by every computer and the web page). Notes made from now on use it. To change a note already made, open it, press **Edit stock issue note…** and save it again.
 
-**Start over:** **Settings → General → Reset data** (always backed up first; owner accounts only, applies to **every computer**):
+**Start over:** **Settings → General → Reset data** (Windows only; always backed up first; owner accounts only, applies to **every computer**):
 - **Reset stock (keep products)…**: keeps the catalog and learned names; clears notes, goods in, counts, customers; reads every note again. The orders read again need their **places chosen again**.
 - **Delete all data…**: the app as just installed.
 
@@ -500,7 +500,7 @@ Your own files (delivery notes, `input/`, `output/`, backups) are **never** dele
 | An order without prices (—) | The paper note has no unit price / amount. Fix the file, then **Use new version** in To do |
 | A note file deleted by mistake | Stock unchanged. **To do → Restore file** |
 | A product deleted by mistake | **Settings → Data transfer and backups → Restore a deleted product…** (section 11) |
-| Go back to a day before | **Settings → Data transfer and backups**, choose the backup, **Restore selected** |
+| Go back to a day before | **Settings → Data transfer and backups**, choose the backup, **Restore selected** (Windows only; on a Mac use **Settings → Cloud → Restore from cloud…**) |
 | Excel export says the file is open | Close the Excel file with that name and export again |
 | To do says a quantity cannot be read ("không đọc được số lượng") | The note's quantity cell has words or thousands dots ("3 thùng", "1.500"). Open the note, write only the number (1500 or 2,5), save, then **⟳ Rescan notes** |
 | A note priced in yuan sits in the **Goods (VND)** column | Wait about a minute after the first sign-in (the app downloads the original notes from the Cloud), then click **⟳ Rescan notes**. Still in VND: open the app on the owner's computer (the one that has the original note); it corrects the order and sends it to every computer through the Cloud |

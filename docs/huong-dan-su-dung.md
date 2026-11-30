@@ -437,12 +437,12 @@ App không còn nút Hoàn tác. Làm nhầm thì sửa đúng chỗ:
 
 **Sao lưu tự động:** mỗi ngày khi mở app, giữ **10 bản gần nhất** trong `sao-luu/`, bản nào quá **30 ngày** cũng tự xoá để đỡ tốn dung lượng (app tự dọn lại mỗi 2 tuần). Trong **Cài đặt → Chuyển dữ liệu và sao lưu**:
 - **Sao lưu ngay**: tạo một bản sao lưu lúc này.
-- **Khôi phục bản đã chọn**: quay về hẳn dữ liệu của ngày đó. ⚠ Thay dữ liệu chung cho **mọi máy**: chỉ tài khoản chủ, cần có mạng (mục 15).
+- **Khôi phục bản đã chọn** (chỉ bản Windows): quay về hẳn dữ liệu của ngày đó. ⚠ Thay dữ liệu chung cho **mọi máy**: chỉ tài khoản chủ, cần có mạng (mục 15).
 - **Khôi phục mặt hàng đã xoá…**: lỡ xoá nhầm một mặt hàng? App dò trong các bản sao lưu, liệt kê mặt hàng nào không còn trong danh mục hiện tại để bạn chọn khôi phục (còn trong bản sao lưu nào đó trong 30 ngày gần nhất). Nếu mặt hàng đó đã được tạo lại bằng tay, app sẽ hỏi có muốn **gộp thành 1** (chuyển mọi phiếu về mã nhỏ hơn) hay **giữ riêng**.
 
 **Thông tin công ty:** **Cài đặt → Thông tin công ty** (tab riêng) có ô **Tên công ty** và **Địa chỉ**, in ở đầu Phiếu xuất kho và đơn nháp. Sửa rồi bấm **Lưu thông tin công ty** (chỉ tài khoản chủ; dùng chung mọi máy và trang web). Phiếu lập từ giờ in theo thông tin mới. Muốn đổi trên một phiếu đã lập (ví dụ A181): mở phiếu, bấm **Sửa phiếu xuất kho…** rồi **Lưu phiếu**.
 
-**Làm lại từ đầu:** **Cài đặt → Chung → Đặt lại dữ liệu** (app luôn sao lưu trước; chỉ tài khoản chủ, áp dụng cho **mọi máy**):
+**Làm lại từ đầu:** **Cài đặt → Chung → Đặt lại dữ liệu** (chỉ bản Windows; app luôn sao lưu trước; chỉ tài khoản chủ, áp dụng cho **mọi máy**):
 - **Đặt lại tồn kho (giữ mặt hàng)…**: giữ danh mục và tên đã học; xoá phiếu, hàng về, kiểm kê, khách; đọc lại mọi phiếu ngay. Các đơn đọc lại phải **chọn nơi lấy hàng lại**.
 - **Xoá toàn bộ dữ liệu…**: app như vừa cài.
 
@@ -500,7 +500,7 @@ File của bạn (phiếu giao hàng, `input/`, `output/`, sao lưu) **không ba
 | Đơn không có giá (—) | Phiếu giấy không ghi đơn giá / thành tiền. Sửa file phiếu rồi **Dùng bản mới** ở Cần xử lý |
 | Lỡ xoá file phiếu | Tồn không đổi. **Cần xử lý → Khôi phục file** |
 | Lỡ xoá nhầm một mặt hàng | **Cài đặt → Chuyển dữ liệu và sao lưu → Khôi phục mặt hàng đã xoá…** (mục 11) |
-| Muốn quay về hẳn một ngày trước | **Cài đặt → Chuyển dữ liệu và sao lưu**, chọn bản sao lưu, **Khôi phục bản đã chọn** |
+| Muốn quay về hẳn một ngày trước | **Cài đặt → Chuyển dữ liệu và sao lưu**, chọn bản sao lưu, **Khôi phục bản đã chọn** (chỉ bản Windows; trên Mac dùng **Cài đặt → Cloud → Khôi phục từ Cloud…**) |
 | Mở file gốc báo lỗi | File đang mở trong Excel: đóng Excel rồi thử lại |
 | Xuất Excel báo file đang mở | Đóng file Excel cùng tên rồi xuất lại |
 | Cần xử lý báo "không đọc được số lượng" | Ô Số lượng của phiếu có chữ hoặc dấu chấm nghìn (vd. "3 thùng", "1.500"). Mở file phiếu, chỉ ghi số (1500 hoặc 2,5), lưu lại rồi bấm **⟳ Quét lại phiếu** |
