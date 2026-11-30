@@ -1,3 +1,4 @@
+import DiBeKhoCore
 import SwiftUI
 
 /// «Ghim cột:» over a table (ui/common.PinBar): Mã and the two names, the first three columns. The ticks are one
