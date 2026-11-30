@@ -54,6 +54,23 @@
     // staff: no overview, may make a Phiếu xuất kho, no account tab
     setRole("editor", "NV");
     await reload();
+    // «Ghim cột» on the real page: both tables are drawn while hidden, the widths come once the page is shown
+    out.checks.pins = {};
+    const appHidden = $("app").classList.contains("hidden");
+    $("app").classList.remove("hidden");  // as after a sign-in
+    $("login").classList.add("hidden");
+    for (const [pageName, into, bar] of [["stock", "stock-table", "stock-pins"], ["count", "count-table", "count-pins"]]) {
+      showPage(pageName); await wait();
+      const box = $(bar).querySelector('input[value="name"]');
+      if (!box.checked) box.click();
+      await wait(); await wait();
+      const cell = (n) => document.querySelector(`#${into} tbody tr td:nth-child(${n})`);
+      out.checks.pins[pageName] = { code: cell(1).classList.contains("pinned"), name: cell(2).classList.contains("pinned"),
+                                    nameLeft: parseFloat(cell(2).style.left || "0"), zh: cell(3).classList.contains("pinned"),
+                                    total: pageName === "stock" ? cell(8).classList.contains("pinned") : null,
+                                    codeWidth: cell(1).offsetWidth };
+    }
+    $("app").classList.toggle("hidden", appHidden);
     showPage("dashboard");
     out.checks.staff = { dashboard: navShown("dashboard"), openedOn: page, issue: shown($("issue-new")),
                          accounts: shown(document.querySelector('[data-stab="accounts"]')),
