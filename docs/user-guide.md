@@ -74,7 +74,7 @@ Do this once, in order.
 | You have | Do this |
 |---|---|
 | Your shop's data is already on the Cloud (a second computer, a staff computer, a new computer) | Nothing: signing in at step 1 brings the shared data down. Skip steps 2 and 3 |
-| A `.dibekho` file exported from another computer running DiBeKho | Copy it into the `input/` folder → **To do** → **Import data** (owner accounts only; replaces the shared data for every computer). Done; skip step 3 |
+| A `.dibekho` file exported from another computer running DiBeKho | Copy it into the `input/` folder → **To do** → **Import data** (Windows only; owner accounts only; replaces the shared data for every computer). Done; skip step 3 |
 | The monthly stock spreadsheet (Excel) | **Stock** page → **Import catalog from Excel…** → choose the file → check the preview (double-click a cell to edit, untick rows you don't need) → keep **Use the stock in the file (column F)… as of** ticked and pick the date → **Import selected rows** |
 | Nothing yet | Skip. Products are created as delivery notes are read ([section 3](#3-every-day-reading-delivery-notes)) |
 
@@ -140,7 +140,7 @@ Then click **Apply and read notes again**, read the summary and agree.
 | **Orders read after a stock count** | An order dated on or before a stock count, read by the app only after that count | Goods had already left when you counted: **Keep the counted stock** (not subtracted twice). Goods left after the count: **Subtract this order too** |
 | **File deleted/moved** | The note file is gone. Stock is **unchanged** | **Restore file** (the app keeps a copy), **Cancel document**, or **Ignore** |
 | **Cannot read** | Not a delivery note, or information is missing | Read the reason; fix the file and rescan, or **Hide** |
-| **Input folder** | A data package, an old goods-in file or a catalog file is waiting | **Import data** / **Review & import** |
+| **Input folder** | A data package, an old goods-in file or a catalog file is waiting | **Import data** (data package, Windows only) / **Review & import** |
 
 
 ### 3.5. Stock issue note
@@ -482,7 +482,7 @@ Your own files (delivery notes, `input/`, `output/`, backups) are **never** dele
 
 **Option 1 — `.dibekho` data package (everything):** orders, customers, stock per place, notes, alert level, history… For an archive, or to load the data of a computer that never used the Cloud.
 1. **Settings → Data transfer and backups → Export data**. A `.dibekho` file appears in `output/`.
-2. To load it: copy it into the `input/` folder → **To do → Import data**. ⚠ The shared data of **every computer** is **replaced entirely** by the package: owner accounts only; the app asks first, backs up first, and needs the internet.
+2. To load it (Windows only; the Mac app can only export a package): copy it into the `input/` folder → **To do → Import data**. ⚠ The shared data of **every computer** is **replaced entirely** by the package: owner accounts only; the app asks first, backs up first, and needs the internet.
 
 **Option 2 — Master data in Excel** (catalog, customers, stock, notes; **no** orders):
 - **Export master data…** creates an Excel file with 3 sheets: Products, Customers, Stock. The **Stock** sheet has Stock, Main warehouse, Hanoi office, Bac Ninh office and Stock note columns. Files exported by older versions (one Office column) still import.
@@ -548,7 +548,7 @@ The data on the Cloud (the same as the web page) is **the reference copy**. The 
 
 **The same thing changed in two places** (for example a product note): the status line shows "⚠ … item(s) need a choice". Click it, pick each row and press **Keep this computer's version** or **Take the Cloud version**.
 
-**Settings → Cloud:** the account in use, **Sign out**, **Sync now**, **Restore from cloud…** (owner). **Restoring a backup**, **importing a data package**, **Reset / Delete all data** replace the data **for everyone**: only the owner's account can do them; the app asks and backs up first, and needs internet.
+**Settings → Cloud:** the account in use, **Sign out**, **Sync now**, **Restore from cloud…** (owner). **Restoring a backup**, **importing a data package** (Windows only), **Reset / Delete all data** replace the data **for everyone**: only the owner's account can do them; the app asks and backs up first, and needs internet.
 
 **Cloud backups:** the owner's computer sends a full backup to the cloud at each **Sync now** and each time the app closes (the newest 10 are kept, compressed), with the original delivery note files. Every day the app also copies `DiBeKho_dulieu-chung_<date>.sqlite` into `sao-luu/`.
 

@@ -197,7 +197,7 @@ Vào **Kiểm kê**, chọn ngày và nơi đang đếm ở ô **Đếm ở:**, 
 
 **Gói dữ liệu `.dibekho`** (một file chứa toàn bộ dữ liệu, dùng để lưu trữ hoặc nạp dữ liệu cũ vào):
 1. **Cài đặt → Chuyển dữ liệu và sao lưu → Xuất dữ liệu**. Một file `.dibekho` xuất hiện trong `output/`.
-2. Nạp gói: chép file vào thư mục `input/`, rồi **Cần xử lý → Nhập dữ liệu**. ⚠ Việc này **thay toàn bộ dữ liệu chung cho mọi máy**: chỉ tài khoản chủ làm được, app hỏi trước, sao lưu trước và cần có mạng.
+2. Nạp gói (chỉ bản Windows; bản Mac chỉ xuất được gói): chép file vào thư mục `input/`, rồi **Cần xử lý → Nhập dữ liệu**. ⚠ Việc này **thay toàn bộ dữ liệu chung cho mọi máy**: chỉ tài khoản chủ làm được, app hỏi trước, sao lưu trước và cần có mạng.
 
 **Dữ liệu gốc bằng Excel** (danh mục mặt hàng, khách hàng, số tồn; **không** có đơn hàng):
 - **Cài đặt → Chuyển dữ liệu và sao lưu → Xuất dữ liệu gốc…** tạo một file Excel 3 trang: Mặt hàng, Khách hàng, Tồn kho.

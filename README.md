@@ -199,7 +199,7 @@ Open **Stock count**, pick the date and the place in the **Count at:** box, type
 
 **`.dibekho` data package** (one file holding all the data, to keep an archive or to load older data):
 1. **Settings → Data transfer and backups → Export data**. A `.dibekho` file appears in `output/`.
-2. To load a package: copy it into the `input/` folder, then **To do → Import data**. ⚠ This **replaces the shared data for every computer**: only an owner account can do it; the app asks first, backs up first, and needs the internet.
+2. To load a package (Windows only; the Mac app can only export one): copy it into the `input/` folder, then **To do → Import data**. ⚠ This **replaces the shared data for every computer**: only an owner account can do it; the app asks first, backs up first, and needs the internet.
 
 **Master data in Excel** (products, customers and stock; **no** orders):
 - **Settings → Data transfer and backups → Export master data…** makes one Excel file with 3 sheets: Products, Customers, Stock.

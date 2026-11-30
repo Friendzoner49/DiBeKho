@@ -74,7 +74,7 @@ Chỉ làm một lần, theo thứ tự.
 | Bạn đang có | Làm thế này |
 |---|---|
 | Cửa hàng đã có dữ liệu trên Cloud (máy thứ hai, máy nhân viên, máy mới) | Không cần làm gì: đăng nhập ở bước 1 là app tải dữ liệu chung về. Bỏ qua bước 2 và 3 |
-| File `.dibekho` xuất từ máy khác đang dùng DiBeKho | Chép file vào thư mục `input/` → mục **Cần xử lý** → **Nhập dữ liệu** (chỉ tài khoản chủ; thay dữ liệu chung cho mọi máy). Xong, bỏ qua bước 3 |
+| File `.dibekho` xuất từ máy khác đang dùng DiBeKho | Chép file vào thư mục `input/` → mục **Cần xử lý** → **Nhập dữ liệu** (chỉ bản Windows; chỉ tài khoản chủ; thay dữ liệu chung cho mọi máy). Xong, bỏ qua bước 3 |
 | File Excel thống kê tồn kho hằng tháng | Màn hình **Tồn kho** → **Nhập danh mục từ Excel…** → chọn file → xem bảng (nháy đúp ô để sửa, bỏ tick dòng không cần) → giữ tick **Ghi số tồn kho trong file… tính đến ngày**, chọn ngày → **Nhập các dòng đã chọn** |
 | Chưa có gì | Bỏ qua. Mặt hàng sẽ được tạo dần khi đọc phiếu giao hàng ([mục 3](#3-hằng-ngày-đọc-phiếu-giao-hàng)) |
 
@@ -140,7 +140,7 @@ Rồi bấm **Áp dụng và đọc lại phiếu**, đọc bảng tóm tắt v�
 | **Đơn đọc sau lần kiểm kê** | Đơn có ngày trước (hoặc đúng) ngày kiểm kê nhưng app mới đọc sau khi kiểm kê | Lúc đếm hàng của đơn đã ra khỏi kho: **Giữ số đã kiểm kê** (không bị trừ 2 lần). Hàng lấy ra sau lúc đếm: **Trừ thêm đơn này** |
 | **File đã bị xoá/di chuyển** | File phiếu biến mất khỏi thư mục. Tồn **không đổi** | **Khôi phục file** (app còn bản sao), **Huỷ phiếu**, hoặc **Bỏ qua** |
 | **Không đọc được** | File không phải phiếu giao hàng, hoặc thiếu thông tin | Xem lý do; sửa file rồi quét lại, hoặc **Ẩn** |
-| **Thư mục input** | Có gói dữ liệu, file hàng về cũ hoặc file danh mục chờ nhập | **Nhập dữ liệu** / **Xem và nhập** |
+| **Thư mục input** | Có gói dữ liệu, file hàng về cũ hoặc file danh mục chờ nhập | **Nhập dữ liệu** (gói dữ liệu, chỉ bản Windows) / **Xem và nhập** |
 
 
 ### 3.5. Phiếu xuất kho
@@ -482,7 +482,7 @@ File của bạn (phiếu giao hàng, `input/`, `output/`, sao lưu) **không ba
 
 **Cách 1 — Gói dữ liệu `.dibekho` (đầy đủ nhất):** đơn hàng, khách, tồn từng nơi, ghi chú, mức báo động, lịch sử… Dùng để lưu trữ, hoặc nạp dữ liệu từ một máy chưa dùng Cloud.
 1. **Cài đặt → Chuyển dữ liệu và sao lưu → Xuất dữ liệu**. File `.dibekho` xuất hiện trong `output/`.
-2. Nạp gói: chép file vào thư mục `input/` → **Cần xử lý → Nhập dữ liệu**. ⚠ Dữ liệu chung của **mọi máy** bị thay **toàn bộ** bằng nội dung gói: chỉ tài khoản chủ làm được, app hỏi trước, sao lưu trước, cần có mạng.
+2. Nạp gói (chỉ bản Windows; bản Mac chỉ xuất được gói): chép file vào thư mục `input/` → **Cần xử lý → Nhập dữ liệu**. ⚠ Dữ liệu chung của **mọi máy** bị thay **toàn bộ** bằng nội dung gói: chỉ tài khoản chủ làm được, app hỏi trước, sao lưu trước, cần có mạng.
 
 **Cách 2 — Dữ liệu gốc bằng Excel** (danh mục, khách hàng, số tồn, ghi chú; **không** có đơn hàng):
 - **Xuất dữ liệu gốc…** tạo file Excel 3 trang: Mặt hàng, Khách hàng, Tồn kho. Trang **Tồn kho** có các cột Tồn, Kho tổng, Văn phòng Hà Nội, Văn phòng Bắc Ninh, Ghi chú tồn kho. File xuất từ bản cũ (một cột Văn phòng) vẫn nhập được.
@@ -549,7 +549,7 @@ Dữ liệu trên Cloud (giống trang web) là **bản chuẩn**. App là nơi 
 
 **Hai nơi sửa cùng một chỗ** (ví dụ cùng sửa ghi chú một mặt hàng): dòng trạng thái báo "⚠ … chỗ cần chọn bản giữ". Bấm vào dòng đó, chọn từng dòng rồi bấm **Giữ bản của máy này** hoặc **Lấy bản trên Cloud**.
 
-**Cài đặt → Cloud:** tài khoản đang dùng, **Đăng xuất**, **Đồng bộ ngay**, **Khôi phục từ Cloud…** (chủ). **Khôi phục bản sao lưu**, **nhập gói dữ liệu**, **Đặt lại / Xoá toàn bộ dữ liệu** thay dữ liệu **cho mọi người**: chỉ tài khoản chủ làm được, app hỏi trước, sao lưu trước, cần có mạng.
+**Cài đặt → Cloud:** tài khoản đang dùng, **Đăng xuất**, **Đồng bộ ngay**, **Khôi phục từ Cloud…** (chủ). **Khôi phục bản sao lưu**, **nhập gói dữ liệu** (chỉ bản Windows), **Đặt lại / Xoá toàn bộ dữ liệu** thay dữ liệu **cho mọi người**: chỉ tài khoản chủ làm được, app hỏi trước, sao lưu trước, cần có mạng.
 
 **Sao lưu trên Cloud:** máy của chủ, mỗi lần bấm **Đồng bộ ngay** và khi tắt app, gửi một bản sao lưu đầy đủ lên Cloud (giữ 10 bản gần nhất, có nén cho nhẹ), kèm các file phiếu giao hàng gốc. Mỗi ngày app cũng chép một bản `DiBeKho_dulieu-chung_<ngày>.sqlite` vào `sao-luu/`.
 
