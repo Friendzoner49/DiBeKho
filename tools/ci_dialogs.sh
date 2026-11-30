@@ -4,7 +4,7 @@
 # QDialog.exec), where SwiftUI's Menu never ran the item picked (user, 21–22/11/2026); this shows each control works.
 # Positions are those of the 1024×768 runner screen (see the screenshots). Never fails the build by itself.
 #   [PAGE=count] tools/ci_dialogs.sh <window or -> <name> step...
-#   steps: click X Y | move X Y | dclick X Y | down | up | return | tab | paste TEXT | wait S | shot N
+#   steps: wheel X Y DX | click X Y | move X Y | dclick X Y | down | up | return | tab | paste TEXT | wait S | shot N
 set -u
 app="build/DiBeKho Swift.app/Contents/MacOS/DiBeKhoSwift"
 window=$1; name=$2; shift 2
@@ -19,6 +19,7 @@ while [ $# -gt 0 ]; do
   case $1 in
     click) osascript -l JavaScript tools/ci_click.js "$2" "$3"; shift 3 ;;
     move) osascript -l JavaScript tools/ci_click.js "$2" "$3" 0; shift 3 ;;
+    wheel) osascript -l JavaScript tools/ci_click.js "$2" "$3" wheel "$4"; shift 4 ;;
     dclick) osascript -l JavaScript tools/ci_click.js "$2" "$3" 2; shift 3 ;;
     down) key 125; shift ;;
     up) key 126; shift ;;
