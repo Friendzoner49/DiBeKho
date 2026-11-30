@@ -191,6 +191,9 @@ public final class WorkFolder {
 /// than 30 days except the newest 3; a named copy before a big change.
 public enum Backups {
     static let keep = 10, maxAgeDays = 30.0, keepFloor = 3
+    public static let dailyPrefix = "DiBeKho_"
+    /// the day's copy taken after a sync round: it holds what the web and the other machines wrote too
+    public static let sharedPrefix = "DiBeKho_dulieu-chung_"
 
     static func snapshot(_ queue: DatabaseQueue, to dest: URL) throws {
         try FileManager.default.createDirectory(at: dest.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -204,8 +207,9 @@ public enum Backups {
     }
 
     @discardableResult
-    public static func daily(_ queue: DatabaseQueue, folder: URL, today: String = Dates.today) throws -> URL? {
-        let dest = folder.appendingPathComponent("DiBeKho_\(today).sqlite")
+    public static func daily(_ queue: DatabaseQueue, folder: URL, today: String = Dates.today,
+                             prefix: String = dailyPrefix) throws -> URL? {
+        let dest = folder.appendingPathComponent("\(prefix)\(today).sqlite")
         if FileManager.default.fileExists(atPath: dest.path) { return nil }
         try snapshot(queue, to: dest)
         prune(folder)

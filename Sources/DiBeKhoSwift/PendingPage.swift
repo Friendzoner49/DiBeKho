@@ -453,7 +453,8 @@ struct PendingPage: View {
             case .catalog:
                 Button(t("catalog.import_btn")) { UI.later { finishImport(item, CatalogImport.importFile(model, item.url)) } }
             case .package:
-                Hint(tr("Bản Mac chưa nhập được gói dữ liệu.", "The Mac app cannot import a data package yet.", "Mac 版暂时无法导入数据包。"))
+                Button(t("btn.import_data")) { UI.later { Task { await TransferScreens.importPackage(model, item) } } }
+                    .disabled(!model.writable)
             case .error:
                 EmptyView()
             }
@@ -463,7 +464,7 @@ struct PendingPage: View {
     private func finishImport(_ item: InboxItem, _ imported: Bool) {
         guard imported else { return }
         if let folders = model.folders { Inbox.done(folders, item.url) }  // a package is moved by its import already
-        model.changed()
+        model.rescan()  // notes waiting for a product or a name that has just come in
     }
 
     private var inboxBox: some View {

@@ -10,10 +10,19 @@ enum CatalogScreens {
     @discardableResult
     static func edit(_ model: AppModel, product: Product?) -> Bool {
         guard model.writable else { UI.error(Texts.notOpen); return false }
+        var product = product
+        if let old = product {  // as it is now: a sync may have changed it since the list was read, or removed it
+            guard let now = model.read({ try Catalog.product($0, id: old.id) }) ?? nil else {
+                UI.error(t("settings.pick_first"))
+                return false
+            }
+            product = now
+        }
+        let editing = product
         var typed: ProductValues?
         let categories = model.read { try Catalog.categories($0) } ?? []
         Windows.show(t(product == nil ? "settings.add_product" : "settings.edit_product"), width: 760, height: 420, modal: true) { _ in
-            ProductEditor(product: product, categories: categories) { typed = $0 }
+            ProductEditor(product: editing, categories: categories) { typed = $0 }
         }
         guard let v = typed else { return false }
         if product == nil {
@@ -25,7 +34,7 @@ enum CatalogScreens {
         }
         let action = product == nil ? "product_add" : "product_edit"
         return model.write(action) { db -> Bool in
-            if let product {
+            if let product = editing {
                 try Catalog.updateProduct(db, id: product.id, .init(nameVi: v.nameVi, nameZh: v.nameZh, spec: v.spec, unit: v.unit,
                                                                     category: v.category, variant: v.variant, active: v.active))
             } else {
@@ -150,7 +159,7 @@ struct CatalogPage: View {
     /// off in Tra cứu, whose page title already carries the hint
     var showsHint = true
     @State private var products: [Product] = []
-    @State private var selected: Int?
+    @State private var selected: Int64?
     @State private var low = ""
 
     var body: some View {
@@ -158,7 +167,7 @@ struct CatalogPage: View {
             if showsHint { Hint(t("settings.products_hint")) }
             HStack {
                 Text(t("settings.low_default") + ":")
-                TextField("", text: $low, onCommit: { CatalogScreens.setLowDefault(model, Double(low.replacingOccurrences(of: ",", with: ".")) ?? 0); load() })
+                TextField("", text: $low, onCommit: saveLow)
                     .textFieldStyle(.roundedBorder).frame(width: 90)
                 Hint(t("settings.low_default_hint"))
             }
@@ -171,7 +180,8 @@ struct CatalogPage: View {
                                       t($0.active ? "btn.yes" : "btn.no")] },
                 tones: products.map { $0.active ? .normal : .grey },
                 onOpen: { i in let p = products[i]; UI.later { if CatalogScreens.edit(model, product: p) { load() } } },
-                onSelect: { selected = $0 })
+                onSelect: { i in selected = i.flatMap { $0 < products.count ? products[$0].id : nil } },
+                ids: products.map(\.id))
             HStack {
                 Button(t("settings.add_product")) { UI.later { if CatalogScreens.edit(model, product: nil) { load() } } }
                 Button(t("settings.edit_product_btn")) {
@@ -192,17 +202,29 @@ struct CatalogPage: View {
                 Spacer()
             }
         }
-        .onAppear { load() }
+        .onAppear {
+            load()
+            loadLow()
+        }
+        .onChange(of: model.version) { _ in load() }
     }
 
-    private var current: Product? {
-        guard let i = selected, i < products.count else { return nil }
-        return products[i]
+    private var current: Product? { products.first { $0.id == selected } }
+
+    /// A whole number from 0 to 1.000.000 (NoWheelSpin of the Python page); anything else keeps the level there was.
+    private func saveLow() {
+        if let v = IssueFormView.parsePrice(low), v >= 0, v <= 1_000_000, v == v.rounded() {
+            CatalogScreens.setLowDefault(model, v)
+        }
+        loadLow()
+    }
+
+    private func loadLow() {
+        low = typedNumber(model.read { try StockQueries.lowStockDefault($0) } ?? 30)
     }
 
     private func load() {
         products = model.read { try Catalog.products($0, includeInactive: true) } ?? []
-        selected = nil
-        low = Format.quantity(model.read { try StockQueries.lowStockDefault($0) } ?? 30)
+        if current == nil { selected = nil }
     }
 }

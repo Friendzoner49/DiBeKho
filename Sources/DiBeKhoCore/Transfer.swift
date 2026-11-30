@@ -8,8 +8,9 @@ import ZIPFoundation
 public enum Transfer {
     public static let ext = "dibekho"
     public static let format = 1
-    /// the Python app version whose behaviour this port follows (the manifest says who made the package)
-    public static let appVersion = "0.6.2"
+    /// the version written in the packages made here: the app's own once it has started (AppModel), else (tests, a
+    /// build without a number) the Python version this port follows. Never below 0.4.4: see acceptCountsAsIs.
+    public static var appVersion = "0.7.1"
 
     public struct Manifest: Equatable {
         public var deviceName: String
@@ -166,6 +167,23 @@ public enum Transfer {
         try queue.write { try Sync.ensureTriggers($0) }
         saveSenderLog(archive, manifest, f)
         return manifest
+    }
+
+    /// The package as a new database inside `folder`, ready to replace the shared data (pending_page.import_package,
+    /// build): the live database is not touched; only the kept originals are added to the work folder.
+    public static func build(_ f: ShopFolders, _ url: URL, into folder: URL) throws -> URL {
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let path = folder.appendingPathComponent("kho-moi.sqlite")
+        let new = try DatabaseQueue(path: path.path, configuration: Store.configuration())
+        do {
+            let manifest = try importPackage(new, f, url)
+            try new.write { try afterImport($0, manifest) }
+            try new.close()
+        } catch {
+            try? new.close()
+            throw error
+        }
+        return path
     }
 
     /// A DiBeKho database of the version the manifest says; an empty or foreign file would otherwise be "upgraded"

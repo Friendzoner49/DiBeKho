@@ -97,12 +97,17 @@ public enum Workspace {
         return (name, id)
     }
 
-    /// data/kho.sqlite of the work folder named in config.json, when it is there.
-    public static func liveDatabase() -> URL? {
-        guard let data = try? Data(contentsOf: configFile),
+    /// The work folder named in config.json, whether its data is there or not (a USB disk not plugged in).
+    public static func configuredRoot(_ config: URL = configFile) -> URL? {
+        guard let data = try? Data(contentsOf: config),
               let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let folder = object["workspace"] as? String, !folder.isEmpty else { return nil }
-        let file = URL(fileURLWithPath: folder).appendingPathComponent("data/kho.sqlite")
+        return URL(fileURLWithPath: folder)
+    }
+
+    /// data/kho.sqlite of the work folder named in config.json, when it is there.
+    public static func liveDatabase() -> URL? {
+        guard let file = configuredRoot()?.appendingPathComponent("data/kho.sqlite") else { return nil }
         return FileManager.default.fileExists(atPath: file.path) ? file : nil
     }
 }

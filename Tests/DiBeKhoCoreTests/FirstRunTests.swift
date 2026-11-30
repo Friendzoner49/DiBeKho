@@ -20,7 +20,7 @@ final class FirstRunTests: XCTestCase {
         let folder = root.appendingPathComponent("DiBeKho")
         let config = root.appendingPathComponent("cfg/config.json")
         try FirstRun.create(folder: folder, language: "en", config: config)
-        for sub in ["phieu-giao-hang/da-xu-ly", "input/da-xu-ly", "output", "sao-luu", "data", "phieu-goc"] {
+        for sub in ["phieu-giao-hang/da-xu-ly", "input/da-xu-ly", "output", "sao-luu", "data/phieu-goc"] {
             var isDirectory: ObjCBool = false
             XCTAssertTrue(FileManager.default.fileExists(atPath: folder.appendingPathComponent(sub).path, isDirectory: &isDirectory), sub)
             XCTAssertTrue(isDirectory.boolValue, sub)
@@ -43,9 +43,27 @@ final class FirstRunTests: XCTestCase {
         XCTAssertThrowsError(try FirstRun.create(folder: root.appendingPathComponent("Other"), language: "zh", config: config))
         XCTAssertEqual(try Data(contentsOf: config), before)
         XCTAssertFalse(FileManager.default.fileExists(atPath: root.appendingPathComponent("Other").path))
+        // a folder that already holds data (moved, or left by an app removed before) opens as it is
+        let queue = try DatabaseQueue(path: folder.appendingPathComponent("data/kho.sqlite").path, configuration: Store.configuration())
+        try queue.write { try Meta.set($0, "low_stock_default", "77") }
+        try queue.close()
         let second = root.appendingPathComponent("second.json")
-        XCTAssertThrowsError(try FirstRun.create(folder: folder, language: "vi", config: second))
-        XCTAssertFalse(FileManager.default.fileExists(atPath: second.path))
+        try FirstRun.create(folder: folder, language: "vi", config: second)
+        let work = try WorkFolder(root: folder)
+        XCTAssertEqual(try work.queue.read { try Meta.get($0, "low_stock_default") }, "77")
+        work.close()
+    }
+
+    func testTheConfiguredFolderIsKnownEvenWhenItsDataIsNotThere() throws {
+        let config = root.appendingPathComponent("config.json")
+        XCTAssertNil(Workspace.configuredRoot(config))
+        try Data(#"{"workspace": "\#(root.path)/usb", "cloud_user": "chu"}"#.utf8).write(to: config)
+        XCTAssertEqual(Workspace.configuredRoot(config)?.path, root.path + "/usb")
+        // "Tạo dữ liệu mới": the same folder, every other key kept
+        try FirstRun.changeWorkspace(to: root.appendingPathComponent("usb"), config: config)
+        let object = try JSONSerialization.jsonObject(with: Data(contentsOf: config)) as? [String: Any]
+        XCTAssertEqual(object?["cloud_user"] as? String, "chu")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: root.appendingPathComponent("usb/data/kho.sqlite").path))
     }
 
     func testAStaleConfigWhoseFolderIsGoneIsSetAsideAndTheFirstStartGoesOn() throws {

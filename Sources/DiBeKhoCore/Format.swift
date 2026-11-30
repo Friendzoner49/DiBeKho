@@ -86,6 +86,25 @@ public enum Format {
         return "\(dong(vnd)) ₫ + \(yuanText)" + (hasApprox ? " (≈ \(dong(vnd + (approx ?? 0))) ₫)" : "")
     }
 
+    /// The amount an already shown money text is sorted by; nil when it is not one of yuan, dollar or "≈". A text with
+    /// "(≈ … ₫)" counts as those dong, so dong and yuan rows compare (core/fx.sort_value).
+    public static func sortAmount(_ shown: String) -> Double? {
+        var text = Substring(shown)
+        if let mark = text.range(of: "≈", options: .backwards) {
+            text = text[mark.upperBound...]
+        } else if !(text.hasPrefix("¥") || text.hasPrefix("$")) {
+            return nil
+        }
+        var body = text.trimmingCharacters(in: CharacterSet(charactersIn: " ()₫"))
+        var englishStyle = false
+        if body.hasPrefix("¥") || body.hasPrefix("$") {
+            body.removeFirst()
+            englishStyle = L10n.language != "vi"  // as Format.yuan writes it; dong always has Vietnamese dots
+        }
+        let (thousands, decimal) = englishStyle ? (",", ".") : (".", ",")
+        return Double(body.replacingOccurrences(of: thousands, with: "").replacingOccurrences(of: decimal, with: "."))
+    }
+
     /// "2026-11-05" -> "05/11/2026".
     public static func date(_ iso: String?) -> String {
         guard let iso, iso.count >= 10 else { return "" }

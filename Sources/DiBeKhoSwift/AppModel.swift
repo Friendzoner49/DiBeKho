@@ -41,7 +41,7 @@ final class AppModel: ObservableObject {
     @Published var month: Int { didSet { reloadStats() } }
     @Published var quarter: Int { didSet { reloadStats() } }
     @Published var statsDay = Dates.today { didSet { reloadStats() } }
-    @Published var rangeFrom = Dates.iso(Calendar.current.date(byAdding: .day, value: -30, to: Date()) ?? Date()) { didSet { reloadStats() } }
+    @Published var rangeFrom = String(Dates.today.prefix(8)) + "01" { didSet { reloadStats() } }
     @Published var rangeTo = Dates.today { didSet { reloadStats() } }
     /// Thống kê: Mặt hàng / Nhóm hàng / Khách hàng (nothing chosen = all) and «Chia theo» (none, day, month)
     @Published var statsFilters = Stats.Filters() { didSet { reloadStats() } }
@@ -63,7 +63,10 @@ final class AppModel: ObservableObject {
     /// the shop's own work folder (config.json of the Python app), written for real, with the shared lock
     @Published private(set) var workFolder: WorkFolder?
     var live: Bool { workFolder != nil }
-    var writable: Bool { demo || live }
+    /// the shared data is being replaced (CloudRunner.replaceShared): nothing is written or scanned meanwhile
+    @Published var replacing = false
+    var writable: Bool { (demo || live) && !replacing }
+    private var refusal: String { replacing ? t("admin.busy") : Texts.notOpen }
     var outputFolder: URL? { workFolder?.output ?? (demo ? DemoShop.output : nil) }
     var inputFolder: URL? { workFolder?.input ?? (demo ? DemoShop.input : nil) }
     /// the folders the delivery notes are scanned in (the open work folder; nil before it is open)
@@ -100,6 +103,13 @@ final class AppModel: ObservableObject {
         quarter = ((today.month ?? 1) - 1) / 3 + 1
         // Vietnamese unless Cài đặt → Chung chose another language.
         L10n.language = GeneralSettings.savedLanguage()
+        if Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") != nil, !GeneralSettings.version().hasPrefix("0.0") {
+            Transfer.appVersion = GeneralSettings.version()  // the packages made here say the app's own version
+        }
+        // app._excepthook: what went wrong is in app.log (an AppKit exception; a Swift trap cannot be caught)
+        NSSetUncaughtExceptionHandler { e in
+            ActivityLog.write("crash", "\(e.name.rawValue): \(e.reason ?? "")\n" + e.callStackSymbols.joined(separator: "\n"))
+        }
         NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil,
                                                queue: .main) { [weak self] _ in
             Store.removeCopies()
@@ -138,18 +148,43 @@ final class AppModel: ObservableObject {
 
     // ---- opening (app.main and app.sign_in_and_link)
 
-    /// No work folder yet: the first-start box. Otherwise the work folder opens (refused while another DiBeKho holds
+    /// No work folder yet: the first-start box. One that was set up but whose data is not there (a USB disk not plugged
+    /// in, a folder renamed): said first, and only "Tạo dữ liệu mới" starts on empty data. Otherwise the work folder opens (refused while another DiBeKho holds
     /// it: the app quits), then the saved session is used without asking, or the login shows.
     func openAtStart() {
-        guard WorkFolder.configured != nil else {
-            stage = .firstRun
-            return
+        if WorkFolder.configured == nil {
+            guard let root = Workspace.configuredRoot() else {
+                stage = .firstRun
+                return
+            }
+            guard Self.createAgain(root) else {
+                UI.quit()
+                return
+            }
         }
         guard openLive() else {
             UI.quit()
             return
         }
         Task { await resume() }
+    }
+
+    /// app.workspace_missing: Thoát is the default answer, so Enter by reflex never starts on an empty stock.
+    private static func createAgain(_ root: URL) -> Bool {
+        let alert = NSAlert()
+        alert.messageText = t("app.name")
+        alert.informativeText = t("app.workspace_missing", ["path": root.path])
+        alert.alertStyle = .warning
+        alert.addButton(withTitle: t("app.quit"))
+        alert.addButton(withTitle: t("app.workspace_create"))
+        guard alert.runModal() == .alertSecondButtonReturn else { return false }
+        do {
+            try FirstRun.changeWorkspace(to: root)  // the same folder: every key of config.json stays
+            return true
+        } catch {
+            UI.error(t("app.folder_error", ["path": root.path, "error": UI.message(error)]))
+            return false
+        }
     }
 
     /// A machine already signed in opens without asking, also offline once it has joined the shared data (it syncs
@@ -203,6 +238,9 @@ final class AppModel: ObservableObject {
         cloud.start()
         changed()
         rescan(quiet: true)
+        if let root = workFolder?.root, let service = FirstRun.syncService(root) {
+            UI.later { UI.info(t("app.cloud_warning", ["service": service])) }
+        }
     }
 
     /// The shop's work folder (config.json); refused while another DiBeKho has it open.
@@ -269,7 +307,7 @@ final class AppModel: ObservableObject {
     @discardableResult
     func write<T>(_ action: String, failed: ((String) -> String)? = nil, _ work: (Database) throws -> T) -> T? {
         guard let queue, writable else {
-            UI.error(Texts.notOpen)
+            UI.error(refusal)
             return nil
         }
         ActivityLog.write("action", action)  // ctx.log_action
@@ -308,7 +346,7 @@ final class AppModel: ObservableObject {
     /// waiting notes are imported with the lines that were decided. `then` gets the result (nil when it failed).
     func rescan(quiet: Bool = false, partial: Bool = false, then: ((ScanResult?) -> Void)? = nil) {
         guard let queue, let folders, writable else {
-            if !quiet { UI.error(Texts.notOpen) }
+            if !quiet { UI.error(refusal) }
             then?(nil)
             return
         }
@@ -330,6 +368,7 @@ final class AppModel: ObservableObject {
                 let result = try await Task.detached(priority: .userInitiated) {
                     try Deliveries.scan(queue, folders, allowPartial: partial)
                 }.value
+                let settled = await settleCurrencies()
                 scanning = false
                 lastScan = result
                 outcome = result
@@ -338,7 +377,7 @@ final class AppModel: ObservableObject {
                         ? "waiting \(result.pending)"
                         : "read \(result.imported.count): \(result.imported.joined(separator: ", ")) · waiting \(result.pending)")
                 }
-                if !result.imported.isEmpty || !quiet { changed() } else { updateBadge() }
+                if !result.imported.isEmpty || !quiet || settled { changed() } else { updateBadge() }
             } catch {
                 scanning = false
                 updateBadge()
@@ -348,6 +387,33 @@ final class AppModel: ObservableObject {
             if let next = queued {
                 queued = nil
                 rescan(quiet: next.quiet, partial: next.partial) { result in next.callbacks.forEach { $0(result) } }
+            }
+        }
+    }
+
+    /// main_window._currencies, after a scan and after original files came down: old notes get their currency and yuan
+    /// notes their rate; a rate that is missing is asked for in the background (rateArrived gives it to the notes). An
+    /// owner's machine only. Never in the way of the scan. True when the screens must read again.
+    func settleCurrencies() async -> Bool {
+        guard live, let queue, let folders, CloudConfig.load()?.isStaff == false else { return false }
+        do {
+            let result = try await queue.write { try Deliveries.settleCurrencies($0, folders) }
+            if result.needsRate && FX.rate == nil { CurrencyModel.shared?.refresh() }
+            return result.changed
+        } catch {
+            ActivityLog.write("error", "currency: \(error)")
+            return false
+        }
+    }
+
+    /// A rate came from the Internet: the yuan notes read without one get it, once (main_window._rate_arrived).
+    func rateArrived() {
+        guard live, writable, let queue, CloudConfig.load()?.isStaff == false else { return }
+        Task {
+            do {
+                if try await queue.write({ try Deliveries.fillRates($0) }) > 0 { changed() }
+            } catch {
+                ActivityLog.write("error", "currency: \(error)")
             }
         }
     }
@@ -381,7 +447,10 @@ final class AppModel: ObservableObject {
         status = parts.joined(separator: " · ")
     }
 
-    func report(_ error: Error) { errorText = UI.message(error) }
+    func report(_ error: Error) {
+        ActivityLog.write("error", "\(error)")
+        errorText = UI.message(error)
+    }
 
     private func reloadCustomers() {
         guard let queue else { return }

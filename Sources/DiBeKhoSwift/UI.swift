@@ -39,13 +39,32 @@ enum UI {
     static func ask(_ text: String, title: String? = nil) -> Bool {
         let alert = NSAlert()
         alert.messageText = title ?? t("app.name")
-        alert.informativeText = text
+        put(text, in: alert)
         alert.alertStyle = .informational
         alert.addButton(withTitle: t("btn.yes"))
         alert.addButton(withTitle: t("btn.no"))
         let answer = alert.runModal() == .alertFirstButtonReturn
         ActivityLog.write("ask", "\(text) → \(answer ? "yes" : "no")")
         return answer
+    }
+
+    /// The text of a message box; a long one (many lines of goods) scrolls, so the buttons stay on the screen
+    /// (ui/common.ask: more than 8 line breaks or 600 characters).
+    @MainActor
+    private static func put(_ text: String, in alert: NSAlert) {
+        let breaks = text.components(separatedBy: "\n").count - 1
+        guard breaks > 8 || text.count > 600 else {
+            alert.informativeText = text
+            return
+        }
+        let scroll = NSTextView.scrollableTextView()
+        scroll.frame = NSRect(x: 0, y: 0, width: 560, height: 340)
+        if let view = scroll.documentView as? NSTextView {
+            view.isEditable = false
+            view.font = font()
+            view.string = text
+        }
+        alert.accessoryView = scroll
     }
 
     /// Leaves the cell being typed in, so the table hands its text to onEdit (DataTable.controlTextDidEndEditing). A
@@ -88,7 +107,7 @@ enum UI {
         ActivityLog.write("info", text)
         let alert = NSAlert()
         alert.messageText = t("app.name")
-        alert.informativeText = text
+        put(text, in: alert)
         alert.addButton(withTitle: t("btn.ok"))
         alert.runModal()
     }
@@ -98,7 +117,7 @@ enum UI {
         ActivityLog.write("error", text)
         let alert = NSAlert()
         alert.messageText = t("app.name")
-        alert.informativeText = text
+        put(text, in: alert)
         alert.alertStyle = .warning
         alert.addButton(withTitle: t("btn.ok"))
         alert.runModal()

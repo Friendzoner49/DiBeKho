@@ -54,6 +54,13 @@ public enum CloudBackup {
 
     // ---- the database
 
+    /// Business data changed after the last full backup uploaded to the cloud (sync.has_unpushed).
+    public static func hasUnpushed(_ db: Database) throws -> Bool {
+        let changed = try Meta.get(db, "last_change_at")
+        let pushed = try Meta.get(db, "cloud_last_push_at")
+        return !changed.isEmpty && changed > pushed
+    }
+
     /// Upload a consistent copy of the database, then drop the oldest beyond `keep`. Returns the cloud file name.
     public static func uploadSnapshot(_ queue: DatabaseQueue, deviceName: String, _ client: CloudClient, _ token: String) async throws -> String {
         let schema = try await queue.read { try Int.fetchOne($0, sql: "PRAGMA user_version") ?? 0 }

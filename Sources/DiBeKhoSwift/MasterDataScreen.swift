@@ -70,7 +70,14 @@ enum MasterDataScreen {
         }
         ActivityLog.write("action", "master")
         // notes up to today must be in the ledger first, or they would be subtracted from the count
-        if !stock.isEmpty { _ = try? Deliveries.scan(queue, folders) }
+        if !stock.isEmpty {
+            do {
+                _ = try Deliveries.scan(queue, folders)
+            } catch {  // notes not read now would be subtracted from the count later: nothing is imported
+                UI.error(t("main.scan_failed", ["error": UI.message(error)]))
+                return false
+            }
+        }
         let today = Dates.iso(Date())
         let done = stock
         guard let r = model.write("master_import", { db in

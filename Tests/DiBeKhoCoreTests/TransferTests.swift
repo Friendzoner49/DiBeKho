@@ -67,6 +67,26 @@ final class TransferTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: file.path))
     }
 
+    /// The database that replaces the shared data is made apart: the live one keeps its rows.
+    func testBuildMakesANewDatabaseAndLeavesTheLiveOne() throws {
+        let docs = try count(q, "documents")
+        let file = try Transfer.exportPackage(q, shop, deviceName: "Máy 1", deviceId: "abc123")
+        try q.write { try $0.execute(sql: "UPDATE products SET name_vi = name_vi || ' (máy này)'") }
+        let path = try Transfer.build(shop, file, into: folder.appendingPathComponent("tam"))
+        let new = try DatabaseQueue(path: path.path, configuration: Store.configuration())
+        XCTAssertEqual(try count(new, "documents"), docs)
+        let changed = "SELECT COUNT(*) FROM products WHERE name_vi LIKE '%(máy này)'"
+        XCTAssertEqual(try new.read { try Int.fetchOne($0, sql: changed) }, 0)
+        XCTAssertEqual(try q.read { try Int.fetchOne($0, sql: changed) }, try count(q, "products"))
+        XCTAssertFalse(try new.read { try Meta.get($0, "last_import_from") }.isEmpty)
+        try new.close()
+
+        let bad = folder.appendingPathComponent("hong.dibekho")
+        try "not a zip".write(to: bad, atomically: true, encoding: .utf8)
+        XCTAssertThrowsError(try Transfer.build(shop, bad, into: folder.appendingPathComponent("tam2")))
+        XCTAssertEqual(try q.read { try Int.fetchOne($0, sql: changed) }, try count(q, "products"))
+    }
+
     func testBrokenPackagesChangeNothing() throws {
         let bad = folder.appendingPathComponent("hong.dibekho")
         try "not a zip".write(to: bad, atomically: true, encoding: .utf8)

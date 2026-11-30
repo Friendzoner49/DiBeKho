@@ -640,7 +640,7 @@ struct CountPage: View {
                           Column(title: t("count.in_app_at", ["place": name]).replacingOccurrences(of: "\n", with: " "), width: 150, numeric: true),
                           Column(title: t("count.counted_at", ["place": name]).replacingOccurrences(of: "\n", with: " "), width: 160, numeric: true, editable: true),
                           Column(title: t("col.difference"), width: 90, numeric: true),
-                          Column(title: t("col.stock_note"), width: 180, editable: true)],
+                          Column(title: t("col.stock_note"), width: 180, editable: true, tip: t("note.edit_tip"))],
                 rows: rows,
                 onEdit: { row, col, text in
                     let p = products[row]

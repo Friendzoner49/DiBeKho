@@ -129,9 +129,8 @@ struct IssueFormView: View {
         return parseNumber(trimmed)
     }
 
-    private static func plain(_ value: Double) -> String {
-        value == value.rounded() && abs(value) < 1e15 ? String(Int(value)) : String(value)
-    }
+    /// a number put back into a box: two decimals after a comma, so parsePrice never takes 12.345 for 12345
+    private static func plain(_ value: Double) -> String { typedNumber(value) }
 
     private func customerLabel(_ c: Issues.CustomerChoice) -> String { Issues.customerLabel(c) }
 
@@ -265,7 +264,7 @@ struct IssueFormView: View {
                             .formCell(W.office, .trailing, grey: true)
                         StepField(text: $row.bn).formCell(W.office, padded: false)
                         StepField(text: Binding(get: { row.price }, set: { row.price = $0; row.priceTyped = true }),
-                                  parse: { Self.parsePrice($0) })
+                                  parse: { Self.parsePrice($0) }, thousandsDots: true)
                             .formCell(W.price, padded: false)
                         Text(amountText(row)).lineLimit(1).formCell(W.amount, .trailing, grey: true)
                         TextField("", text: $row.note).textFieldStyle(.roundedBorder).formCell(W.note, padded: false)

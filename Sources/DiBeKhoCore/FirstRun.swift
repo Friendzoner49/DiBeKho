@@ -23,11 +23,11 @@ public enum FirstRun {
 
     /// Makes the work folder (the same sub-folders as the Python app), an empty database at the current schema and
     /// config.json (workspace, language, device id and name; the other keys keep the Python defaults).
-    /// Refuses when config.json exists or the folder already holds a database.
+    /// A folder that already holds a database keeps it (a folder that was moved, or data left by an app removed
+    /// before), as in the Python app. Refuses when config.json points at data.
     public static func create(folder: URL, language: String, config configFile: URL = Workspace.configFile) throws {
         let fm = FileManager.default
         let database = folder.appendingPathComponent("data/kho.sqlite")
-        guard !fm.fileExists(atPath: database.path) else { throw FirstRunError.dataExists }
         if fm.fileExists(atPath: configFile.path) {
             // a config.json whose work folder still holds its database is live: never replaced. One left behind by an
             // old install whose folder is gone points at nothing: it is set aside (config.json.cu), not deleted.
@@ -36,12 +36,14 @@ public enum FirstRun {
             try? fm.removeItem(at: aside)
             try fm.moveItem(at: configFile, to: aside)
         }
-        for sub in ["phieu-giao-hang/da-xu-ly", "input/da-xu-ly", "output", "sao-luu", "data", "phieu-goc"] {
+        for sub in ["phieu-giao-hang/da-xu-ly", "input/da-xu-ly", "output", "sao-luu", "data/phieu-goc"] {
             try fm.createDirectory(at: folder.appendingPathComponent(sub), withIntermediateDirectories: true)
         }
-        let queue = try DatabaseQueue(path: database.path, configuration: Store.configuration())
-        try Schema.migrate(queue)
-        try queue.close()
+        if !fm.fileExists(atPath: database.path) {
+            let queue = try DatabaseQueue(path: database.path, configuration: Store.configuration())
+            try Schema.migrate(queue)
+            try queue.close()
+        }
         let host = Workspace.shortHostName()
         let config: [String: Any] = [
             "workspace": folder.path,
@@ -77,7 +79,7 @@ public enum FirstRun {
             }
             config = object
         }
-        for sub in ["phieu-giao-hang/da-xu-ly", "input/da-xu-ly", "output", "sao-luu", "data", "phieu-goc"] {
+        for sub in ["phieu-giao-hang/da-xu-ly", "input/da-xu-ly", "output", "sao-luu", "data/phieu-goc"] {
             try fm.createDirectory(at: folder.appendingPathComponent(sub), withIntermediateDirectories: true)
         }
         let database = folder.appendingPathComponent("data/kho.sqlite")
@@ -94,12 +96,11 @@ public enum FirstRun {
 }
 
 public enum FirstRunError: Error, LocalizedError {
-    case configExists, dataExists
+    case configExists
 
     public var errorDescription: String? {
         switch self {
         case .configExists: return "Máy này đã có config.json của DiBeKho; không tạo thư mục mới đè lên."
-        case .dataExists: return "Thư mục này đã có dữ liệu của DiBeKho. Hãy mở nó bằng bản DiBeKho đang dùng thay vì tạo mới."
         }
     }
 }

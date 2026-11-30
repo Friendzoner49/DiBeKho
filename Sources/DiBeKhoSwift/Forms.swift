@@ -106,8 +106,6 @@ struct TrialDialog: View {
     @State private var levels: [Ledger.PlaceKey: Double] = [:]
     @State private var loaded = false
 
-    static let qtyCol = 8
-
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Hint(t("trial.hint"))
@@ -192,7 +190,8 @@ struct ProductPicker: View {
     let done: (Int64?) -> Void
     @EnvironmentObject var box: WindowBox
     @State private var search = ""
-    @State private var selected: Int?
+    /// the product itself, not its place in the list: typing in the search box moves the rows
+    @State private var selected: Int64?
     @State private var products: [Product] = []
     @State private var levels: [Int64: Double] = [:]
 
@@ -208,11 +207,13 @@ struct ProductPicker: View {
                           Column(title: t("col.name_zh"), width: 160), Column(title: t("col.stock"), width: 80, numeric: true)],
                 rows: shown.map { [$0.code, $0.nameVi, $0.spec, $0.variant, $0.nameZh, Format.quantity(levels[$0.id] ?? 0)] },
                 onOpen: { finish(shown[$0].id) },
-                onSelect: { selected = $0 })
+                onSelect: { i in selected = i.flatMap { $0 < shown.count ? shown[$0].id : nil } },
+                ids: shown.map(\.id), selectsFirst: !search.isEmpty)
             HStack {
                 Spacer()
                 Button(t("btn.ok")) {
-                    if let i = selected, i < shown.count { finish(shown[i].id) }
+                    // one that the search hides is never taken (ProductDialog.choose)
+                    if let id = selected, shown.contains(where: { $0.id == id }) { finish(id) }
                 }
                 .keyboardShortcut(.defaultAction)
                 Button(t("btn.cancel")) { box.close() }

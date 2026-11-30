@@ -143,6 +143,16 @@ final class ScanTests: XCTestCase {
         checks.append("levels_\(label)=" + text)
     }
 
+    private func money(_ label: String) throws {
+        let (rows, needs) = try q.read { db -> ([Row], Bool) in
+            let rows = try Row.fetchAll(db, sql: "SELECT id, currency, fx_rate FROM documents ORDER BY id")
+            let needs = try Deliveries.needsRate(db)
+            return (rows, needs)
+        }
+        let text = rows.map { "\($0["id"] as Int64):\($0["currency"] as String):\(c.canon($0["fx_rate"] as Double?))" }
+        checks.append("money_\(label)=" + text.joined(separator: ",") + "|needs=\(py(needs))")
+    }
+
     private func write<T>(_ body: (Database) throws -> T) throws -> T { try q.write(body) }
 
     // ---- the scenario
@@ -274,6 +284,25 @@ final class ScanTests: XCTestCase {
         try scan("name_forgotten")
         try learned("after_name")
         try levels("end")
+
+        // 10. notes whose currency was never read, a yuan note read without a rate, and the rate that arrives later
+        try write { db in
+            try db.execute(sql: "UPDATE documents SET currency = '', fx_rate = NULL WHERE kind = 'delivery' AND source_hash <> ''")
+            try db.execute(sql: "UPDATE documents SET currency = '', fx_rate = NULL WHERE kind = 'receipt' AND receipt_source = 'return'")
+        }
+        run("backfill_currency") { String(try write { try Deliveries.backfillCurrency($0, folders) }) }
+        try money("no_rate")
+        run("fill_without_rate") { String(try write { try Deliveries.fillRates($0) }) }
+        Deliveries.knownRate = { 3555 }
+        run("fill_rate") { String(try write { try Deliveries.fillRates($0) }) }
+        try money("filled")
+        Deliveries.knownRate = { 9999 }
+        run("fill_again") { String(try write { try Deliveries.fillRates($0) }) }
+        run("backfill_again") { String(try write { try Deliveries.backfillCurrency($0, folders) }) }
+        try money("kept")
+        let settled = try write { try Deliveries.settleCurrencies($0, folders) }
+        XCTAssertFalse(settled.changed, "nothing left to write: no screen is drawn again")
+        XCTAssertFalse(settled.needsRate)
 
         XCTAssertEqual(checks.count, GoldenScan.checks.count)
         for (got, expected) in zip(checks, GoldenScan.checks) where got != expected {

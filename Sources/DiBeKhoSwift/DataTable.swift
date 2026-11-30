@@ -14,10 +14,29 @@ struct Column {
     var fixed = false
     /// the cells in bold (Tồn kho: the stock column stands out, the owner's request 21/11/2026)
     var bold = false
+    /// what hovering a cell says, before its text (the note cells)
+    var tip: String? = nil
 }
 
 /// header: a row in bold (an order over its lines in the customer window)
 enum RowTone { case normal, low, negative, grey, header }
+
+/// ⌘C copies the cell last clicked, as a Qt table does.
+final class CopyTable: NSTableView {
+    private var lastColumn = 0
+
+    override func mouseDown(with event: NSEvent) {
+        lastColumn = max(0, column(at: convert(event.locationInWindow, from: nil)))
+        super.mouseDown(with: event)
+    }
+
+    @objc func copy(_ sender: Any?) {
+        guard selectedRow >= 0, lastColumn < numberOfColumns,
+              let cell = view(atColumn: lastColumn, row: selectedRow, makeIfNecessary: true) as? NSTextField else { return }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(cell.stringValue, forType: .string)
+    }
+}
 
 /// An AppKit NSTableView (fast with thousands of rows, columns the user can drag wider) inside SwiftUI.
 /// Editable cells: typed text is handed to onEdit(row, column, text) when the cell is left; Enter goes on to the
@@ -45,11 +64,16 @@ struct DataTable: NSViewRepresentable {
     var rowMenu: ((Int) -> [(String, () -> Void)])? = nil
     /// columns kept in view when the table is scrolled sideways (PinnedColumns.swift); only with fitWidth false
     var pinned: [Int] = []
+    /// what each row is (a product's id): after the rows changed, the same one stays selected wherever it went, and
+    /// one that is gone is not replaced by its neighbour (one row selected at most)
+    var ids: [Int64] = []
+    /// with ids: when the selected row is gone, the first one is selected (ProductDialog._filter)
+    var selectsFirst = false
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
     func makeNSView(context: Context) -> NSScrollView {
-        let table = NSTableView()
+        let table = CopyTable()
         // rows from edge to edge under their titles, as QTableWidget (the macOS 11+ default 'inset' style pads the
         // rows but not the header, so the columns looked shifted under their titles)
         table.style = .fullWidth
@@ -117,7 +141,10 @@ struct DataTable: NSViewRepresentable {
         (view.documentView as? NSTableView)?.allowsMultipleSelection = onSelectMany != nil
         coordinator.onEdit = onEdit
         coordinator.rowMenu = rowMenu
-        if coordinator.rows != rows || coordinator.tones != tones || coordinator.redCells != redCells {
+        coordinator.selectsFirst = selectsFirst
+        if coordinator.rows != rows || coordinator.ids != ids || coordinator.tones != tones || coordinator.redCells != redCells {
+            let selectedId = coordinator.selectedId
+            coordinator.ids = ids
             let sameShape = coordinator.rows.count == rows.count
             // widths follow the contents when data first arrives, not at each letter typed in a filter box (the
             // Python pages hide rows there, so their columns keep their widths)
@@ -133,7 +160,11 @@ struct DataTable: NSViewRepresentable {
                 coordinator.table?.reloadData(forRowIndexes: IndexSet(shown), columnIndexes: IndexSet(columns.indices))
                 coordinator.panes.reload()
             } else {
-                coordinator.reloadKeepingSelection()
+                if ids.isEmpty {
+                    coordinator.reloadKeepingSelection()
+                } else {
+                    coordinator.reload(selecting: selectedId)
+                }
                 if measure && !rows.isEmpty { coordinator.fitContents() }
             }
         }
@@ -206,6 +237,7 @@ struct DataTable: NSViewRepresentable {
             }
             guard numeric else { return .text(t) }
             if t.isEmpty || t == "—" { return .number(-Double.greatestFiniteMagnitude) }
+            if let amount = Format.sortAmount(t) { return .number(amount) }
             if let m = t.range(of: #"^-?[\d.]+(,\d+)?"#, options: .regularExpression) {
                 let plain = t[m].replacingOccurrences(of: ".", with: "").replacingOccurrences(of: ",", with: ".")
                 if let v = Double(plain) { return .number(v) }
@@ -243,6 +275,40 @@ struct DataTable: NSViewRepresentable {
                 UI.later { [weak table] in
                     table?.selectRowIndexes(IndexSet(integer: shown), byExtendingSelection: false)
                 }
+            }
+        }
+
+        var ids: [Int64] = []
+        var selectsFirst = false
+
+        var selectedId: Int64? {
+            guard let table, table.selectedRow >= 0 else { return nil }
+            let row = dataRow(table.selectedRow)
+            return row < ids.count ? ids[row] : nil
+        }
+
+        /// The rows changed: the row with this id is selected again; gone: the first one (selectsFirst) or none. The
+        /// parent is always told, as the same place in the table may now be another row.
+        func reload(selecting id: Int64?) {
+            guard let table else { return }
+            resort()
+            table.reloadData()
+            panes.reload()
+            UI.later { [weak self] in  // not while SwiftUI is updating its views
+                guard let self, let table = self.table else { return }
+                var wanted = id.flatMap { self.ids.firstIndex(of: $0) }
+                if wanted == nil && self.selectsFirst && !self.rows.isEmpty { wanted = self.dataRow(0) }
+                if let wanted {
+                    let shown = self.order.isEmpty ? wanted : (self.order.firstIndex(of: wanted) ?? wanted)
+                    if table.selectedRow != shown {
+                        table.selectRowIndexes(IndexSet(integer: shown), byExtendingSelection: false)
+                        table.scrollRowToVisible(shown)
+                    }
+                } else {
+                    table.deselectAll(nil)
+                }
+                self.panes.select()
+                self.onSelect?(wanted)
             }
         }
 
@@ -359,7 +425,11 @@ struct DataTable: NSViewRepresentable {
             let shown = dataRow(row)
             let text = index < rows[shown].count ? rows[shown][index] : ""
             field.stringValue = text
-            field.toolTip = !text.isEmpty && (text.count > 18 || column.cap != nil) ? text : nil
+            if let tip = column.tip {
+                field.toolTip = text.isEmpty ? tip : tip + "\n" + text
+            } else {
+                field.toolTip = !text.isEmpty && (text.count > 18 || column.cap != nil) ? text : nil
+            }
             field.alignment = column.numeric ? .right : .left
             if column.editable {
                 // a note cell in a low / negative row takes the row's colour (Python: the whole row), else yellow

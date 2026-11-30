@@ -26,6 +26,7 @@ struct ContentView: View {
             NSApplication.shared.setActivationPolicy(.regular)
             NSApplication.shared.activate(ignoringOtherApps: true)
             currency.changed = { [model] in model.changed() }
+            currency.arrived = { [model] in model.rateArrived() }
             Updater.checkOnStart()
         }
     }
@@ -56,7 +57,7 @@ struct ContentView: View {
 
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 8) {
-                    Button(t("main.rescan")) { model.rescan(); currency.refreshIfShown() }
+                    Button(t("main.rescan")) { model.rescan(); currency.refreshIfShown(); model.cloud.schedule(after: 0.5) }
                         .help("F5")
                         .keyboardShortcut(KeyEquivalent(Character(UnicodeScalar(NSF5FunctionKey)!)), modifiers: [])
                         .disabled(model.scanning)
@@ -78,6 +79,8 @@ struct ContentView: View {
                 page
             }
         }
+        .disabled(model.replacing)
+        .overlay { if model.replacing { ProgressView().controlSize(.large) } }
         .padding(10)
         .groupBoxStyle(SoftGroupBoxStyle())
     }
@@ -120,6 +123,9 @@ struct StockPage: View {
     /// the columns the user pinned ("code,name,zh"), kept on this Mac (stock_page.PINNABLE)
     @AppStorage("stockPins") private var pins = ""
 
+    /// no product at all, the inactive ones counted too
+    private var noProducts: Bool { (model.read { try Catalog.products($0, includeInactive: true) } ?? []).isEmpty }
+
     var body: some View {
         let level = model.lowLevel
         let needle = model.filter.trimmingCharacters(in: .whitespaces)
@@ -145,7 +151,8 @@ struct StockPage: View {
             columns.append(Column(title: t("col.cost"), width: 130, numeric: true))
             columns.append(Column(title: t("col.stock_value"), width: 150, numeric: true))
         }
-        columns.append(Column(title: t("col.stock_note"), width: 160, editable: true, fixed: true))
+        columns.append(Column(title: t("col.stock_note"), width: 160, editable: true, fixed: true,
+                              tip: t("note.edit_tip")))
         columns.append(Column(title: t("loc.main"), width: 80, numeric: true))
         columns.append(Column(title: t("loc.office"), width: 80, numeric: true))
         columns.append(Column(title: t("loc.office_bn"), width: 80, numeric: true))
@@ -165,7 +172,7 @@ struct StockPage: View {
         return VStack(alignment: .leading, spacing: 6) {
             PageHeader(title: t("nav.stock"), hint: t("stock.hint"))
             HStack {
-                TextField(t("stock.filter"), text: $model.filter).textFieldStyle(.roundedBorder)
+                ClearableField(placeholder: t("stock.filter"), text: $model.filter)
                 Text(t("col.category") + ":")
                 Picker("", selection: $category) {
                     Text(t("filter.all")).tag("")
@@ -176,9 +183,13 @@ struct StockPage: View {
                 Toggle(t("stock.only_low"), isOn: $onlyLow)
             }
             PinTicks(pins: $pins)
-            if model.queue != nil && model.stock.isEmpty {
-                Text(t("stock.empty_hint")).padding(8).frame(maxWidth: .infinity, alignment: .leading)
-                    .background(RoundedRectangle(cornerRadius: 6).fill(UI.banner))
+            if model.queue != nil && model.stock.isEmpty && noProducts {
+                HStack {
+                    Text(t("stock.empty_hint")).frame(maxWidth: .infinity, alignment: .leading)
+                    Button(t("catalog.import_btn")) { UI.later { CatalogImport.start(model) } }.disabled(!model.writable)
+                }
+                .padding(8)
+                .background(RoundedRectangle(cornerRadius: 6).fill(UI.banner))
             }
             if low > 0 {
                 Text(t("stock.alarm_banner", ["count": String(low), "level": Format.quantity(level)]))
@@ -373,7 +384,10 @@ struct ReceiptPage: View {
             HStack {
                 Button(t("receipts.pick_file")) { UI.later { ReceiptImport.pickFile(model) } }.help(t("receipts.pick_file_tip"))
                 Button(t("receipts.open_input")) { if let f = model.inputFolder { UI.open(f) } }
-                Button(t("receipts.check_input")) { model.page = .pending }
+                Button(t("receipts.check_input")) {
+                    model.rescan(quiet: true)
+                    model.page = .pending
+                }
                 Spacer()
             }
             HStack {
@@ -504,6 +518,8 @@ struct DetailView: View {
             }
         }
         .onAppear { place = data.docLocation ?? Ledger.main }
+        // a customer's totals and orders follow an order edited or cancelled from here (details.CustomerDialog)
+        .onChange(of: model.version) { _ in reload() }
     }
 
     private var titleRow: some View {

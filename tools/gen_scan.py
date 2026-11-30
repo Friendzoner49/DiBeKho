@@ -19,7 +19,7 @@ import subprocess
 import sys
 import tempfile
 import unicodedata
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 
 SRC = Path(sys.argv[1]).resolve()
@@ -330,6 +330,27 @@ run("forget_name_nothing", lambda: deliveries.forget_name(conn, ws, "khong-co-te
 scan("name_forgotten")
 learned("after_name")
 levels("end")
+
+
+# 10. notes whose currency was never read, a yuan note read without a rate, and the rate that arrives later
+def money(label: str):
+    checks.append(f"money_{label}=" + ",".join(
+        f"{r[0]}:{r[1]}:{canon(r[2])}" for r in conn.execute("SELECT id, currency, fx_rate FROM documents ORDER BY id"))
+        + f"|needs={deliveries.needs_rate(conn)}")
+
+
+conn.execute("UPDATE documents SET currency = '', fx_rate = NULL WHERE kind = 'delivery' AND source_hash <> ''")
+conn.execute("UPDATE documents SET currency = '', fx_rate = NULL WHERE kind = 'receipt' AND receipt_source = 'return'")
+run("backfill_currency", lambda: deliveries.backfill_currency(conn, ws))
+money("no_rate")
+run("fill_without_rate", lambda: deliveries.fill_rates(conn))
+fx.known = lambda: fx.Rate(3555, datetime(2026, 11, 1), datetime(2026, 11, 1))
+run("fill_rate", lambda: deliveries.fill_rates(conn))
+money("filled")
+fx.known = lambda: fx.Rate(9999, datetime(2026, 11, 2), datetime(2026, 11, 2))
+run("fill_again", lambda: deliveries.fill_rates(conn))
+run("backfill_again", lambda: deliveries.backfill_currency(conn, ws))
+money("kept")
 
 # ---------------------------------------------------------------- every table
 SKIP = {"created_at", "closed_at", "at", "first_seen", "last_seen"}

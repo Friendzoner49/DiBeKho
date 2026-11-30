@@ -3,8 +3,8 @@ import DiBeKhoCore
 import GRDB
 import SwiftUI
 
-/// Settings → Sao lưu (ui/settings_page.py): back up now. Restoring and resetting the shop's data (shared on the
-/// Cloud) are not in this app yet.
+/// Settings → Sao lưu (ui/settings_page.py): back up now. Resetting the data and restoring a backup of this computer are
+/// left out of the Mac app on purpose (the owner, 30/11/2026): Cài đặt → Cloud → Khôi phục từ Cloud… does that.
 @MainActor
 enum ResetScreens {
     private static func backupsFolder(_ model: AppModel) -> URL? {
@@ -21,7 +21,7 @@ enum ResetScreens {
 
 }
 
-/// Settings → Gói dữ liệu .dibekho: hand all data to another machine (taking a package in is not in this app yet).
+/// The .dibekho package: hand all data to another machine (Cài đặt), take one in (Cần xử lý).
 @MainActor
 enum TransferScreens {
     static func export(_ model: AppModel) {
@@ -30,9 +30,50 @@ enum TransferScreens {
         do {
             let url = try Transfer.exportPackage(queue, folders, deviceName: device.name, deviceId: device.id)
             model.changed()
-            UI.info(tr("Đã tạo gói dữ liệu:\n\(url.lastPathComponent)\n\nNó nằm trong thư mục output. Chép sang máy kia rồi bấm «Nhập gói dữ liệu».", "The data package was made:\n\(url.lastPathComponent)\n\nIt is in the output folder. Copy it to the other computer and click “Import a data package”.", "数据包已创建：\n\(url.lastPathComponent)\n\n它在 output 文件夹中。复制到另一台电脑后点击“导入数据包”。"))
-            UI.open(url.deletingLastPathComponent())
+            if UI.ask(t("transfer.exported", ["path": url.path])) { UI.open(url.deletingLastPathComponent()) }
         } catch { UI.error(tr("Không tạo được gói dữ liệu: \(UI.message(error))", "Could not make the data package: \(UI.message(error))", "无法创建数据包：\(UI.message(error))")) }
     }
 
+    /// Cần xử lý → Nhập dữ liệu (pending_page.import_package). On shared data the cloud takes the package first; on
+    /// data of this computer only, the file is replaced after a backup. The package leaves input/ only once it is in.
+    static func importPackage(_ model: AppModel, _ item: InboxItem) async {
+        ActivityLog.write("click", "import_package")
+        guard let m = item.manifest, let queue = model.queue, let folders = model.folders, model.writable else {
+            return UI.error(Texts.notOpen)
+        }
+        var text = t("transfer.confirm_import", ["device": m.deviceName, "at": m.exportedAt.replacingOccurrences(of: "T", with: " "),
+                                                 "deliveries": String(m.deliveries), "products": String(m.products)])
+        if Transfer.isOlder(m) {
+            text += "\n\n" + t("transfer.older_version", ["version": m.appVersion.isEmpty ? "?" : m.appVersion,
+                                                           "current": GeneralSettings.version()])
+        }
+        guard UI.ask(text) else { return }
+        do {
+            // a failed read stops here: shared data must never be replaced on this computer alone
+            let shared = try await queue.read { try Replica.enabled($0) }
+            if shared {
+                guard await model.cloud.replaceWithPackage(item.url, folders) else { return }
+            } else {
+                let unsent = try await queue.read { try Transfer.hasUnsentChanges($0) }
+                if unsent && !UI.ask(t("transfer.unsent_warning")) { return }
+                if model.scanning { return UI.error(t("admin.busy")) }
+                _ = try Backups.named(queue, folder: folders.root.appendingPathComponent("sao-luu", isDirectory: true),
+                                      label: "truoc-nhap-du-lieu")
+                ActivityLog.write("action", "package")
+                let manifest = try Transfer.importPackage(queue, folders, item.url)
+                try await queue.write { try Transfer.afterImport($0, manifest) }
+                model.receiptDraft = nil
+            }
+        } catch {
+            return UI.error(t("transfer.import_failed", ["error": UI.message(error)]))
+        }
+        do {
+            try Transfer.moveToProcessed(folders, item.url)
+        } catch {  // the data is in; the file left in input/ must not look like something still to import
+            ActivityLog.write("error", "package not moved: \(error)")
+        }
+        model.changed()
+        model.rescan()
+        UI.info(t("transfer.imported", ["device": m.deviceName]))
+    }
 }

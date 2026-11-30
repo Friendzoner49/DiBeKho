@@ -84,7 +84,7 @@ dòng: cam = sắp hết, đỏ = tồn âm; cột vàng = ô để gõ. Cỡ ch
 - **Hàng về** giờ tạo cả file Excel trong `output/hang-ve/` (hỏi có mở file không); chi tiết phiếu có **Mở file**. **Chọn file để nhập…** đọc file hàng về (kiểu cũ điền tay, hoặc file của chính app) ở bất kỳ đâu, cho xem các dòng rồi **Xác nhận nhập hàng về**. Trang **Cần xử lý** liệt kê các file trong `input/`: file hàng về dùng được có **Xem và nhập** / **Bỏ**; file không dùng được chỉ **Mở file** / **Ẩn** (không bao giờ bị di chuyển).
 - Bấm vào **tên cột** để sắp xếp (bấm lần nữa: đảo chiều), như bản Python; riêng bảng gõ số (Kiểm kê, Chuyển hàng, Dùng thử) giữ thứ tự. Cột **Tồn** của Tồn kho không bị ghim: các cột co lại theo bề rộng cửa sổ nên luôn thấy hết.
 
-**Chưa có (so với README và hướng dẫn công khai của bản Python):** **Khôi phục từ Cloud** (cố ý); quản lý tài khoản (tạo, đổi vai trò, thu hồi); gửi nhật ký lên Cloud. Không làm: cột Tồn ghim (bảng Tồn kho luôn vừa cửa sổ nên cột Tồn luôn hiện). ⚠ Mới viết 20/11, **CI xanh 98 test (đã biên dịch), chưa ai bấm thử trên Mac**: phím ⌘F; bộ lọc Loại tiền ở Danh sách đơn hàng; hộp chọn ngôn ngữ + thư mục lần đầu mở (chỉ hiện khi máy chưa có thư mục làm việc); gõ giá bằng tệ trong Phiếu xuất kho (khi nút đang ở ¥, bảng tính theo tỷ giá lúc mở cửa sổ, file phiếu vẫn ghi ₫); tự kiểm tra bản mới (Cài đặt → Chung → Bản mới; **chỉ chạy được khi kho GitHub của bản Swift công khai**, hiện kho còn private nên báo «chưa kiểm tra được»); tiếng Anh / tiếng Trung đã thêm cho cửa sổ chi tiết, Cài đặt, hộp yêu cầu nhân viên (còn sót vài chữ ở các hộp nhỏ). Cloud đã có nhưng chưa thử với Cloud thật. Cửa sổ khách có bộ lọc ngày (Mọi thời gian hoặc Từ–Đến); file Excel theo khách theo đúng khoảng đang chọn (⚠ chưa ai bấm thử). Bản Swift **không tự đổi loại tiền và điền tỷ giá**: phiếu bằng tệ được ghi loại tiền ngay lúc đọc; tỷ giá kèm theo do bản Python điền ở lần mở sau. ⚠ Nút ₫ | ¥, đổi ngôn ngữ (Cài đặt → Chung), xuất Excel Thống kê, «Tên trên phiếu đã học» và khôi phục mặt hàng đã xoá đã có trong code nhưng **chưa ai bấm thử** trên Mac.
+**Chưa có (so với README và hướng dẫn công khai của bản Python):** **Khôi phục từ Cloud** (cố ý); quản lý tài khoản (tạo, đổi vai trò, thu hồi); gửi nhật ký lên Cloud. Không làm: cột Tồn ghim (bảng Tồn kho luôn vừa cửa sổ nên cột Tồn luôn hiện). ⚠ Mới viết 20/11, **CI xanh 98 test (đã biên dịch), chưa ai bấm thử trên Mac**: phím ⌘F; bộ lọc Loại tiền ở Danh sách đơn hàng; hộp chọn ngôn ngữ + thư mục lần đầu mở (chỉ hiện khi máy chưa có thư mục làm việc); gõ giá bằng tệ trong Phiếu xuất kho (khi nút đang ở ¥, bảng tính theo tỷ giá lúc mở cửa sổ, file phiếu vẫn ghi ₫); tự kiểm tra bản mới (Cài đặt → Chung → Bản mới; **chỉ chạy được khi kho GitHub của bản Swift công khai**, hiện kho còn private nên báo «chưa kiểm tra được»); tiếng Anh / tiếng Trung đã thêm cho cửa sổ chi tiết, Cài đặt, hộp yêu cầu nhân viên (còn sót vài chữ ở các hộp nhỏ). Cloud đã có nhưng chưa thử với Cloud thật. Cửa sổ khách có bộ lọc ngày (Mọi thời gian hoặc Từ–Đến); file Excel theo khách theo đúng khoảng đang chọn (⚠ chưa ai bấm thử). Từ 30/11/2026 bản Swift tự điền tỷ giá cho phiếu tệ còn thiếu (mục 31). ⚠ Nút ₫ | ¥, đổi ngôn ngữ (Cài đặt → Chung), xuất Excel Thống kê, «Tên trên phiếu đã học» và khôi phục mặt hàng đã xoá đã có trong code nhưng **chưa ai bấm thử** trên Mac.
 
 ## Cần anh/chị thử và ghi lại
 
@@ -312,7 +312,7 @@ Khách báo: Chuyển hàng đã gõ số mà vẫn báo «Chưa nhập số lư
 6. Đăng nhập tài khoản nhân viên: không thấy giá nhập ở đâu; sửa một phiếu rồi chủ duyệt: giá không mất.
 7. Cloud: gõ giá trên Windows hoặc web, máy Mac nhận được (cần SQL 025).
 
-## 30. Chuyển hàng theo dòng, ghim cột ở Tồn kho (30/11/2026; ⚠ chưa biên dịch)
+## 30. Chuyển hàng theo dòng, ghim cột ở Tồn kho và Kiểm kê (30/11/2026; CI xanh run 46396387514)
 
 1. Kiểm kê → **Chuyển hàng…**: bấm ô **Mặt hàng** của dòng 1 → cửa sổ tìm → gõ vài chữ → chọn. Có thêm dòng trống mới, «Đang có» đúng nơi chuyển đi.
 2. Đổi **Chuyển từ**: «Đang có» đổi theo; gõ nhiều hơn số có thì «Đang có» đỏ.
@@ -322,3 +322,15 @@ Khách báo: Chuyển hàng đã gõ số mà vẫn báo «Chưa nhập số lư
 6. Tồn kho → tick **Mã**, **Tên Việt**, **Tên Trung** → kéo bảng sang phải: các cột tick đứng yên bên trái, đúng hàng khi cuộn lên xuống, màu cam/đỏ đúng, bấm/nháy đúp trên cột ghim chọn/mở đúng mặt hàng, bấm tiêu đề cột ghim thì sắp xếp. Bỏ tick: hết ghim. Tắt mở app: còn nhớ.
 7. Tồn kho: không tick gì, kéo sang phải: cột **Tồn** vẫn đứng yên bên trái.
 8. Kiểm kê → tick tên → kéo sang phải; gõ số đếm, bấm vào tên đang ghim: số vừa gõ vẫn còn, bảng không tự cuộn về đầu.
+
+## 31. Rà toàn bộ so với bản Windows (30/11/2026)
+
+⚠ Mục 1 thay TOÀN BỘ dữ liệu chung. **Chỉ thử với Cloud thử, không thử trên Cloud của khách.**
+1. Cloud thử: để một gói `.dibekho` vào `input` → **Cần xử lý** → **Nhập dữ liệu**: hỏi 2 lần, cửa sổ chính mờ đi trong lúc thay, xong thì số phiếu đúng như gói, gói chuyển sang `input/da-xu-ly`, trang web và máy Windows thấy cùng dữ liệu, giá nhập còn đủ. Tắt mạng rồi thử lại: báo lỗi, dữ liệu không đổi. Tài khoản nhân viên: bị từ chối.
+2. Phiếu tệ đọc lúc không có mạng và chưa có tỷ giá: có mạng lại, bấm **Quét lại phiếu**, số «≈ … ₫» hiện ra và được giữ nguyên về sau.
+3. Đổi tên thư mục DiBeKho (hoặc rút ổ USB) rồi mở app: hiện cảnh báo không thấy dữ liệu, chọn **Thoát**, đổi tên lại như cũ thì app mở bình thường, không phải đăng nhập lại.
+4. Sửa một dữ liệu rồi tắt app khi mạng tốt: mở Cài đặt → Cloud, thấy giờ sao lưu mới.
+5. Hàng về, Chuyển hàng: gõ `390.000` thì ô không nhận số 0 thứ ba. Phiếu xuất kho: giá `390.000` vẫn hiểu là 390000. Thử cả Telex.
+6. Cửa sổ chọn mặt hàng: chọn một dòng, gõ chữ tìm khác rồi bấm Đồng ý: phải ra đúng mặt hàng đang tô xanh. Vừa mở, chưa chọn gì, bấm Enter: không có gì được chọn.
+7. Tra cứu → Danh mục: mức báo động gõ 1000, Enter: vẫn là 1000. Chọn một mặt hàng, đợi đồng bộ: dòng đang chọn không nhảy sang mặt hàng khác.
+8. Bấm một ô rồi ⌘C, dán vào Ghi chú. Phiếu có hơn 10 dòng: hộp hỏi cuộn được, vẫn thấy nút Có / Không.

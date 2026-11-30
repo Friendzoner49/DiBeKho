@@ -72,16 +72,25 @@ struct FormRowNumber: View {
     }
 }
 
-/// A number box with ▲▼ (QDoubleSpinBox): type freely; the arrows add or take away `step`, never below 0.
+/// A number box with ▲▼ (QDoubleSpinBox): a third decimal is not taken ("390.000" would be read as 390) unless the box
+/// reads thousands dots itself; the arrows add or take away `step`, never below 0.
 struct StepField: View {
     @Binding var text: String
     var step: Double = 1
     var parse: (String) -> Double? = { parseNumber($0) }
+    /// the box reads 390.000 as 390000 (the price of Phiếu xuất kho)
+    var thousandsDots = false
+    /// the last text taken
+    @State private var taken = ""
 
     var body: some View {
         HStack(spacing: 1) {
             TextField("", text: $text).textFieldStyle(.roundedBorder).multilineTextAlignment(.trailing)
             Stepper("", onIncrement: { bump(step) }, onDecrement: { bump(-step) }).labelsHidden()
+        }
+        .onAppear { taken = text }
+        .onChange(of: text) { typed in
+            if !thousandsDots && numberBoxRefuses(typed) { text = taken } else { taken = typed }
         }
     }
 

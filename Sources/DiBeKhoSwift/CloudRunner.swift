@@ -47,6 +47,9 @@ final class CloudRunner: ObservableObject {
     private var closing = false
     /// s per request while quitting (Python CLOSE_TIMEOUT), and for the original files then
     private static let closeTimeout: TimeInterval = 8
+    /// s: signing in already took this long while quitting: the full backup waits for next time. Python's CLOSE_SLOW is
+    /// 12; here the whole quit is capped at 15 s (AppDelegate)
+    private static let closeSlow: TimeInterval = 4
 
     /// true once the app is signed in and joined (start, firstRound); nothing here touches the network before
     private var active = false
@@ -91,14 +94,34 @@ final class CloudRunner: ObservableObject {
         ActivityLog.write("cloud", "quit: sending what is left")
         while busy { try? await Task.sleep(nanoseconds: 200_000_000) }  // a round already on its way
         await run(tries: 2)
-        guard CloudConfig.load()?.isStaff == false, let originals = model?.folders?.originals else { return }
+        guard let cfg = CloudConfig.load(), !cfg.isStaff, let queue = model?.queue, let originals = model?.folders?.originals else { return }
         while sendingOriginals { try? await Task.sleep(nanoseconds: 200_000_000) }
         do {
+            let started = Date()
             guard let (client, token) = try await CloudAccount.session(timeout: Self.closeTimeout) else { return }
+            // the full backup of the shop, when the data changed since the last one (main_window._cloud_backup_on_close)
+            if Date().timeIntervalSince(started) > Self.closeSlow {
+                ActivityLog.write("cloud", "slow line on quit: full backup skipped, the next quit makes it")
+            } else if try await queue.read({ try CloudBackup.hasUnpushed($0) }) {
+                do {
+                    try await backUp(queue, cfg, client, token)
+                } catch {
+                    ActivityLog.write("error", "quit: full backup: \(error)")
+                }
+            }
             let (sent, left) = try await CloudBackup.uploadOriginals(originals, client, token, maxSeconds: Self.closeTimeout)
             ActivityLog.write("cloud", "quit: originals \(sent) uploaded, \(left) left for next time")
         } catch {
             ActivityLog.write("error", "quit: originals: \(error)")
+        }
+    }
+
+    /// A full backup of the database on the cloud, and when it was made.
+    private func backUp(_ queue: DatabaseQueue, _ cfg: CloudConfig, _ client: CloudClient, _ token: String) async throws {
+        let name = try await CloudBackup.uploadSnapshot(queue, deviceName: cfg.deviceName, client, token)
+        try await queue.write { db in
+            try Meta.set(db, "cloud_last_push_at", Self.iso(Date()))
+            try Meta.log(db, "cloud_backup", name)
         }
     }
 
@@ -237,6 +260,7 @@ final class CloudRunner: ObservableObject {
         let (got, failed) = await CloudBackup.fetchNamed(folders.originals, client, token, names, maxSeconds: Self.originalsSeconds)
         ActivityLog.write("cloud", "originals fetched: \(got) downloaded, \(failed) not found, \(names.count - got - failed) next round")
         if got + failed == names.count { originalsDone = true }  // the ones the cloud lacks are not asked again this run
+        if got > 0, let model, await model.settleCurrencies() { model.changed() }  // the files that came say the currency
     }
 
     /// 'Mở file gốc' / 'Tải file gốc từ Cloud': the chosen files (<hash>.xlsx), with progress. nil: the cloud could not
@@ -292,7 +316,9 @@ final class CloudRunner: ObservableObject {
         if !closing { sendOriginals(client, token) }  // quitting: flushBeforeQuit sends them and waits
         if let queue = model?.queue {
             do {
-                try await WebInbox.finishApplied(queue, client, token)
+                // a request is shown as recorded only once its document is on the cloud (nothing left to send)
+                let waiting = try await queue.read { try TwoWay.queuedCount($0) }
+                if waiting == 0 { try await WebInbox.finishApplied(queue, client, token) }
                 try await WebInbox.reconcileApplied(queue, client, token)
             } catch {
                 ActivityLog.write("error", "web requests confirm: \(error)")
@@ -322,6 +348,14 @@ final class CloudRunner: ObservableObject {
         lastOk = Date()
         lastError = ""
         signedOut = false
+        if !closing, let queue = model?.queue, let folder = model?.workFolder?.backups {
+            // once a day, a full copy of the shared data as it now is (also for an app left open for days)
+            do {
+                try Backups.daily(queue, folder: folder, prefix: Backups.sharedPrefix)
+            } catch {
+                ActivityLog.write("error", "daily copy of the shared data: \(error)")
+            }
+        }
         await refreshState()
     }
 
@@ -332,7 +366,8 @@ final class CloudRunner: ObservableObject {
         if !merged.conflicts.isEmpty { lines.append(t("sync.new_conflicts", ["n": String(merged.conflicts.count)])) }
         if !lines.isEmpty {
             ActivityLog.write("cloud", lines.joined(separator: "; "))
-            model?.errorText = lines.joined(separator: "\n")
+            let text = lines.joined(separator: "\n")
+            if !closing { UI.later { UI.info(text) } }
         }
     }
 
@@ -349,11 +384,7 @@ final class CloudRunner: ObservableObject {
         if cfg.isStaff { UI.info(t("cloud.sync_started")); return }
         do {
             guard let (client, token) = try await CloudAccount.session(timeout: 30) else { return }
-            let name = try await CloudBackup.uploadSnapshot(queue, deviceName: cfg.deviceName, client, token)
-            try await queue.write { db in
-                try Meta.set(db, "cloud_last_push_at", Self.iso(Date()))
-                try Meta.log(db, "cloud_backup", name)
-            }
+            try await backUp(queue, cfg, client, token)
             // sendOriginals may be sending already (a second sender would only get "duplicate" for its files)
             if !sendingOriginals, let originals = model.folders?.originals {
                 sendingOriginals = true
@@ -542,16 +573,26 @@ final class CloudRunner: ObservableObject {
         if !UI.ask(t("cloud.restore_confirm", ["device": chosen.device, "at": Self.shown(chosen.at)])) { return }
         let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("dibekho-cloud-restore-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: tmp) }
-        let shared = (try? await queue.read { try Replica.enabled($0) }) ?? false
+        let shared: Bool
+        do {
+            shared = try await queue.read { try Replica.enabled($0) }
+        } catch {  // never taken for data of this machine only
+            UI.error(Self.text(error))
+            return
+        }
         if shared {
-            guard await replaceShared(model, queue, cfg, backups, chosen, into: tmp) else { return }
+            let deviceName = cfg.deviceName
+            let replaced = await replaceShared(model, queue, cfg, backups, what: t("admin.what_restore")) { client, token in
+                let path = try await CloudBackup.fetch(client, token, name: chosen.name, into: tmp)
+                let new = try DatabaseQueue(path: path.path, configuration: Store.configuration())
+                try await new.write { try CloudBackup.afterRestore($0, deviceName: deviceName, chosen) }
+                try new.close()
+                return path
+            }
+            guard replaced else { return }
         } else {
             do {
-                let unpushed: Bool = try await queue.read { db in
-                    let changed = try Meta.get(db, "last_change_at")
-                    let pushed = try Meta.get(db, "cloud_last_push_at")
-                    return !changed.isEmpty && changed > pushed
-                }
+                let unpushed = try await queue.read { try CloudBackup.hasUnpushed($0) }
                 if unpushed && !UI.ask(t("cloud.restore_unpushed")) { return }
                 let path = try await CloudBackup.fetch(client, token, name: chosen.name, into: tmp)
                 _ = try Backups.named(queue, folder: backups, label: "truoc-khoi-phuc-cloud")
@@ -575,14 +616,34 @@ final class CloudRunner: ObservableObject {
         UI.info(t("cloud.restored") + (failed > 0 ? "\n\n" + t("cloud.originals_failed", ["n": String(failed)]) : ""))
     }
 
-    /// shared_admin.replace_shared_data with the cloud backup as the new data. True when the shared data was replaced
-    /// (also when only the file on this computer could not be replaced: the next sync brings the cloud's data here).
-    private func replaceShared(_ model: AppModel, _ queue: DatabaseQueue, _ cfg: CloudConfig, _ backups: URL,
-                               _ chosen: CloudBackupItem, into tmp: URL) async -> Bool {
-        if !UI.ask(t("admin.confirm", ["what": t("admin.what_restore")])) { return false }
-        if busy { UI.error(t("admin.busy")); return false }
+    /// Cần xử lý → Nhập dữ liệu on shared data: the cloud takes the package first (pending_page.import_package).
+    func replaceWithPackage(_ package: URL, _ folders: ShopFolders) async -> Bool {
+        guard let model, model.live, let queue = model.queue, let backups = model.workFolder?.backups,
+              let cfg = CloudConfig.load() else { UI.error(Texts.noLive); return false }
+        let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("dibekho-package-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: tmp) }
+        let replaced = await replaceShared(model, queue, cfg, backups, what: t("admin.what_package")) { _, _ in
+            try Transfer.build(folders, package, into: tmp)
+        }
+        if replaced { await refreshState() }
+        return replaced
+    }
+
+    /// shared_admin.replace_shared_data: build makes the new database as a separate file. True when the shared data was
+    /// replaced (also when only the file on this computer could not be replaced: the next sync brings the cloud's data
+    /// here). Meanwhile nothing is written or scanned (AppModel.replacing): the Python app is blocked there, here the
+    /// window would stay usable and what was typed would be lost.
+    private func replaceShared(_ model: AppModel, _ queue: DatabaseQueue, _ cfg: CloudConfig, _ backups: URL, what: String,
+                               build: (CloudClient, String) async throws -> URL) async -> Bool {
+        if cfg.isStaff { UI.error(t("staff.not_for_staff")); return false }
+        if !UI.ask(t("admin.confirm", ["what": what])) { return false }
+        if busy || model.scanning || model.replacing { UI.error(t("admin.busy")); return false }
         busy = true  // no background round meanwhile
-        defer { busy = false }
+        model.replacing = true
+        defer {
+            busy = false
+            model.replacing = false
+        }
         var onCloud = false
         do {
             try await queue.read { try CloudAdmin.checkReady($0) }
@@ -591,14 +652,13 @@ final class CloudRunner: ObservableObject {
                 return false
             }
             _ = try Backups.named(queue, folder: backups, label: "truoc-thay-du-lieu-chung")
-            let path = try await CloudBackup.fetch(client, token, name: chosen.name, into: tmp)
-            let new = try DatabaseQueue(path: path.path, configuration: Store.configuration())
-            try await new.write { try CloudBackup.afterRestore($0, deviceName: cfg.deviceName, chosen) }
-            try new.close()
+            let path = try await build(client, token)
             try await CloudAdmin.replaceShared(queue, newPath: path, client, token, device: cfg.deviceId)
             onCloud = true
-            ActivityLog.write("data", "shared data replaced: \(t("admin.what_restore"))")
+            ActivityLog.write("data", "shared data replaced: \(what)")
             try Reset.restore(queue, from: path)
+            model.receiptDraft = nil  // its products and customer were those of the old data
+            try? await queue.write { try Meta.touch($0) }  // ctx.reopen: the next quit puts a full backup on the cloud
         } catch let error as CloudAdmin.NotReady {
             UI.error(error.message)
             return false

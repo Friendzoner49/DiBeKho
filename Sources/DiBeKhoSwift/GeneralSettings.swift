@@ -141,7 +141,8 @@ extension GeneralBox {
         do {
             try FirstRun.changeWorkspace(to: url)
             ActivityLog.write("setting", "workspace " + url.path)
-            UI.info(t("settings.restart_needed"))
+            let warning = FirstRun.syncService(url).map { t("app.cloud_warning", ["service": $0]) + "\n\n" } ?? ""
+            UI.info(warning + t("settings.restart_needed"))
         } catch {
             UI.error(UI.message(error))
         }

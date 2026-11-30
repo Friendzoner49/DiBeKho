@@ -94,6 +94,29 @@ final class FXTests: XCTestCase {
         XCTAssertEqual(Format.both(3_600_000, 100, approx: 350_000), "¥1.100")
     }
 
+    func testShownAmountsSortByTheirValue() {
+        L10n.language = "vi"
+        XCTAssertEqual(Format.sortAmount("¥1.234,5"), 1234.5)
+        XCTAssertEqual(Format.sortAmount("¥308,88"), 308.88)
+        XCTAssertEqual(Format.sortAmount("$12,5"), 12.5)
+        XCTAssertEqual(Format.sortAmount("≈ 12.000.000 ₫"), 12_000_000)
+        XCTAssertEqual(Format.sortAmount("¥100 (≈ 350.000 ₫)"), 350_000)
+        XCTAssertEqual(Format.sortAmount("1.000.000 ₫ + ¥100 (≈ 1.350.000 ₫)"), 1_350_000)
+        XCTAssertEqual(Format.sortAmount("¥-5"), -5)
+        XCTAssertNil(Format.sortAmount("1.000.000"))
+        XCTAssertNil(Format.sortAmount("—"))
+        L10n.language = "en"
+        XCTAssertEqual(Format.sortAmount("¥1,234.5"), 1234.5)
+        XCTAssertEqual(Format.sortAmount("¥1,234.5 (≈ 4.320.750 ₫)"), 4_320_750)
+    }
+
+    func testNumberBoxesRefuseWhatWouldBeReadWrong() {
+        for bad in ["390.000", "1.000", "12,345", "1.234,5", "1..2", "１．０００"] { XCTAssertTrue(numberBoxRefuses(bad), bad) }
+        for good in ["", "390000", "12,5", "12.", "0,25", "１２，５"] { XCTAssertFalse(numberBoxRefuses(good), good) }
+        XCTAssertEqual(parseNumber(typedNumber(1000)), 1000)
+        XCTAssertEqual(typedNumber(0.125 + 12), "12,12")  // two decimals, never three digits after a separator
+    }
+
     func testNotesInYuanShowDongApproxInDongMode() {
         L10n.language = "vi"
         XCTAssertEqual(Format.money(100, currency: "CNY", rate: 3500), "¥100 (≈ 350.000 ₫)")

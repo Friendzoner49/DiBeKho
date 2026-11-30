@@ -78,7 +78,6 @@ extension Catalog {
     }
 }
 
-/// Python core/text.parse_number: '12', '12,5', '１２' or '１２，５' typed with a Chinese input method. nil = not a number.
 /// A number put back into a box the user types in: no thousands dots (Format.quantity writes 1000 as "1.000", which
 /// parseNumber reads as 1), a comma before at most two decimals, as the Python app's boxes show it.
 public func typedNumber(_ value: Double) -> String {
@@ -88,6 +87,14 @@ public func typedNumber(_ value: Double) -> String {
     return text.replacingOccurrences(of: ".", with: ",")
 }
 
+/// What a number box does not take (NoWheelSpin.validate): a third decimal or a second separator. "390.000" typed with
+/// a thousands dot would be read as 390.
+public func numberBoxRefuses(_ text: String) -> Bool {
+    let plain = text.precomposedStringWithCompatibilityMapping
+    return plain.range(of: #"[.,。].*[.,。]|[.,。]\s*\d{3,}"#, options: .regularExpression) != nil
+}
+
+/// Python core/text.parse_number: '12', '12,5', '１２' or '１２，５' typed with a Chinese input method. nil = not a number.
 public func parseNumber(_ text: String) -> Double? {
     var s = text.precomposedStringWithCompatibilityMapping.trimmingCharacters(in: .whitespacesAndNewlines)
     s = s.replacingOccurrences(of: " ", with: "").replacingOccurrences(of: ",", with: ".").replacingOccurrences(of: "。", with: ".")

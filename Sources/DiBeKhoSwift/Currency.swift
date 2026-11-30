@@ -14,6 +14,8 @@ final class CurrencyModel: ObservableObject {
     @Published private(set) var info = ""
     /// the screens must draw their amounts again
     var changed: () -> Void = {}
+    /// a new rate came: the yuan notes read without one get it (AppModel.rateArrived)
+    var arrived: () -> Void = {}
     private var switchAfter = false
     private var timer: Timer?
 
@@ -87,7 +89,10 @@ final class CurrencyModel: ObservableObject {
             do { got = try await FX.fetch() } catch { failed = true }  // offline, VPN, provider down: the cached rate stays
             busy = false
             problem = failed
-            if let got { FX.rate = got }
+            if let got {
+                FX.rate = got
+                arrived()
+            }
             showInfo()
             if switchAfter {
                 switchAfter = false

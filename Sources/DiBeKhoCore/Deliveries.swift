@@ -587,6 +587,55 @@ public enum Deliveries {
         }
     }
 
+    /// Notes recorded before the currency was read: look at their stored copies once (backfill_currency). A note whose
+    /// copy is not on this computer stays undecided (counted as dong). Then the customers' returns take the currency of
+    /// the order they came back from, and the yuan notes read without a rate get one when it is known. Returns the
+    /// number of notes found to be in yuan. Only on an owner's machine: on a staff machine every document it touches
+    /// would go to the owner for approval.
+    @discardableResult
+    public static func backfillCurrency(_ db: Database, _ f: ShopFolders) throws -> Int {
+        var found = 0
+        for d in try Row.fetchAll(db, sql: "SELECT id, source_hash FROM documents WHERE kind = 'delivery' AND currency = '' "
+                                  + "AND source_hash <> ''") {
+            guard let copy = originalCopy(f, d["source_hash"]) else { continue }
+            let currency = readNote(copy)?.currency ?? "VND"
+            try setCurrency(db, d["id"], currency)
+            if currency == "CNY" { found += 1 }
+        }
+        for d in try Row.fetchAll(db, sql: "SELECT id, customer_id, ref_code, doc_date FROM documents WHERE kind = 'receipt' "
+                                  + "AND receipt_source = 'return' AND currency = ''") {
+            let (currency, rate) = try Receipts.returnCurrency(db, customerId: d["customer_id"], refCode: d["ref_code"] ?? "",
+                                                               on: d["doc_date"])
+            if currency.isEmpty { continue }
+            try db.execute(sql: "UPDATE documents SET currency = ?, fx_rate = ? WHERE id = ?",
+                           arguments: [currency, rate, d["id"] as Int64])
+        }
+        try fillRates(db)
+        return found
+    }
+
+    /// A note in yuan was read while no rate was known on this computer.
+    public static func needsRate(_ db: Database) throws -> Bool {
+        try Bool.fetchOne(db, sql: "SELECT EXISTS(SELECT 1 FROM documents WHERE currency = 'CNY' AND fx_rate IS NULL)") ?? false
+    }
+
+    /// Give the rate known now to the notes in yuan read without one (once: a kept rate never changes).
+    @discardableResult
+    public static func fillRates(_ db: Database) throws -> Int {
+        guard try needsRate(db), let rate = knownRate() else { return 0 }
+        try db.execute(sql: "UPDATE documents SET fx_rate = ? WHERE currency = 'CNY' AND fx_rate IS NULL", arguments: [rate])
+        return db.changesCount
+    }
+
+    /// What the main window does after a scan: (a document changed, a rate is still missing).
+    public static func settleCurrencies(_ db: Database, _ f: ShopFolders) throws -> (changed: Bool, needsRate: Bool) {
+        let before = db.totalChangesCount
+        try backfillCurrency(db, f)
+        let changed = db.totalChangesCount != before
+        let missing = try needsRate(db)
+        return (changed, missing)
+    }
+
     // MARK: backfills (notes recorded by older versions)
 
     /// Notes recorded before prices were read: read their stored copies once. One without a copy is marked so it is

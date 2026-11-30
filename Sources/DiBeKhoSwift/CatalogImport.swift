@@ -185,7 +185,11 @@ struct CatalogImportView: View {
         let note = t("catalog.stock_note", ["file": file])
         // notes up to that date must be in the ledger first, or they would be subtracted from the count later
         if stockDate != nil, let queue = model.queue, let folders = model.folders {
-            _ = try? Deliveries.scan(queue, folders)
+            do {
+                _ = try Deliveries.scan(queue, folders)
+            } catch {  // notes not read now would be subtracted from the count later: nothing is imported
+                return UI.error(t("main.scan_failed", ["error": UI.message(error)]))
+            }
         }
         guard let r = model.write("catalog", { try Catalog.importCatalog($0, list, stockDate: stockDate, note: note) }) else { return }
         var text = t("catalog.done", ["created": String(r.created), "skipped": String(r.skipped)])

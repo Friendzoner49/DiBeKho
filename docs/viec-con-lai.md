@@ -125,7 +125,7 @@ rà ảnh chụp cửa sổ thật. (Bộ lọc ngày trong cửa sổ khách: �
 - ✅ viết 20/11 (CI xanh, ⚠ chưa thử trên Mac): phím **⌘F** cho Tra cứu; bộ lọc **Loại tiền** ở Danh sách đơn hàng; dòng trạng thái Cloud góc phải; **thay đổi nhân viên chờ duyệt và yêu cầu từ web ở Cần xử lý**; hộp chọn ngôn ngữ và thư mục làm việc ở lần mở đầu tiên (`FirstRun`, có test).
 - Màn hình còn thiếu: (cột «Tiền hàng (CNY)» riêng và chuột phải một đơn → Đọc lại cả phiếu: đã có từ đợt 2, 21/11); cột Tồn ghim: không làm (Tồn luôn hiện vì bảng vừa cửa sổ); «Nhập dữ liệu» ở Cần xử lý đã có từ trước; đăng nhập bắt buộc khi mở app.
 - ✅ viết 20/11 (CI xanh, ⚠ chưa thử trên Mac): Phiếu xuất kho gõ giá bằng tệ (giống Python: tỷ giá lúc mở cửa sổ, lưu bằng ₫); en/zh thêm cho cửa sổ chi tiết, Cài đặt, hộp yêu cầu nhân viên/web, đặt lại/sao lưu (dùng `tr(vi, en, zh)` khi Python không có khoá). Còn sót vài chữ tiếng Việt ở hộp nhỏ (vd. thông báo trong `CloudRunner`, `Forms`).
-- Nhập gói `.dibekho`: chưa có trên Mac (đã bỏ bản thử 21/11/2026; Python: thay dữ liệu chung, chỉ Chủ, cần mạng).
+- Nhập gói `.dibekho`: làm 30/11/2026 (như Python: thay dữ liệu chung, chỉ Chủ, cần mạng).
 
 Hướng dẫn công khai viết cho khách dùng bản Python; chưa viết bản cho Swift (giai đoạn 6).
 
@@ -166,9 +166,9 @@ Hướng dẫn công khai viết cho khách dùng bản Python; chưa viết b�
 
 So mọi khoá chữ bản Python dùng ở `ui/*.py` và `app.py` với code Swift (702 khoá; 32 chưa dùng). Phần còn khác, có lý do:
 - **Đăng nhập bắt buộc lúc mở app** (`app.sign_in_and_link`, `login.offline`, `login.other_queue`): bản Swift để Cloud tự chọn trong thời gian thử (đăng nhập ở Cài đặt → Cloud). Làm khi bản Swift thay bản Python.
-- **Cảnh báo thư mục làm việc nằm trong iCloud/OneDrive** (`app.cloud_warning`), lỗi tạo thư mục, lỗi ngoài dự kiến: chưa làm.
-- **Đặt lại / khôi phục sao lưu / nhập gói `.dibekho`** (`reset.*`, `backup.*`, `transfer.*`): chưa có trên Mac từ khi bỏ bản thử (21/11/2026). Muốn có thì chép `settings_page.reset_*` và `shared_admin.replace_shared_data` (thay dữ liệu chung trên Cloud), có test, thử với Cloud thử trước.
-- `license.hint` (bản Python nói về Qt): bản Swift có câu riêng. `note.edit_tip` (gợi ý khi rê chuột ô ghi chú): chưa có. `settings.uninstall_done_win`: chỉ Windows.
+- **Cảnh báo thư mục làm việc nằm trong iCloud/OneDrive** (`app.cloud_warning`), lỗi tạo thư mục, ghi lỗi ngoài dự kiến vào nhật ký: làm 30/11/2026.
+- **Nhập gói `.dibekho`**: làm 30/11/2026. **Đặt lại dữ liệu** và **khôi phục bản sao lưu trên máy** (`reset.*`, `backup.restore*`): bỏ hẳn trên Mac (chủ dự án quyết 30/11/2026, đã có Khôi phục từ Cloud); bản Windows vẫn có.
+- `license.hint` (bản Python nói về Qt): bản Swift có câu riêng. `note.edit_tip` (gợi ý khi rê chuột ô ghi chú): có từ 30/11/2026. `settings.uninstall_done_win`: chỉ Windows.
 - Khoá ghép tên (`receipt_form.source_*`, `web.kind_*`) có dùng, chỉ là công cụ rà không thấy.
 
 ## 21/11/2026: Danh mục mặt hàng ở Tra cứu, phát hành chung với bản Python
@@ -217,3 +217,17 @@ So mọi khoá chữ bản Python dùng ở `ui/*.py` và `app.py` với code Sw
 - 29/11/2026 (0.7.0, theo Python `3671840`..`9075b5b`): **giá nhập** — `Costs.swift`, bảng `receipt_costs` (migration 014, SQL 025), tỷ giá USD, `CostViews.swift`; bỏ phần «Giá trị ước tính». Sửa luôn lỗi có sẵn: số nạp lại vào ô gõ có dấu chấm hàng nghìn (`typedNumber`). ⚠ chưa biên dịch, chưa chạy CI; `swift_lint.py`, `check_golden_notes.py` sạch. ⚠ `anh-ban-goc/` chưa chụp lại.
 - 30/11/2026 (theo Python): **Chuyển hàng** mỗi mặt hàng một dòng, chọn bằng cửa sổ tìm như Phiếu xuất kho (`TransferForm.swift`; `MoveDialog` còn lại là `TrialDialog`); chuỗi mới `transfer.need_product`, `transfer.need_qty`, `transfer.hint` đổi. **Tồn kho** có dòng «Ghim cột:» (Mã, Tên Việt, Tên Trung; nhớ trong UserDefaults `stockPins`; `PinnedColumns.swift`). Đã sinh lại golden. ⚠ chưa biên dịch, chưa chạy CI; `swift_lint.py`, `check_golden_notes.py` sạch. ⚠ Bấm thật `transfer-qty-then-save` trong CI thay bằng ảnh `transfer-rows`: sau lần CI đầu đọc toạ độ trên ảnh rồi viết lại kịch bản gõ số → Lưu.
 - 30/11/2026 (chủ dự án chọn): Tồn kho ghim luôn cột **Tồn**; **Kiểm kê** cũng có «Ghim cột:» (`PinTicks.swift`, UserDefaults `countPins`; web và Python làm cùng). CI chụp `01b-stock-pins`, `05b-count-pins`.
+- 30/11/2026: CI xanh 132 test (run 46396387514) = đã biên dịch; bấm thật Chuyển hàng (chọn mặt hàng, gõ số, Lưu) và lăn chuột thật ở bảng ghim đúng. Việc còn nhỏ: bấm vào ô ghim thì chỉ ô đó tô xanh đậm, các cột khác tô xám (kiểu chọn của macOS).
+
+## 30/11/2026: rà toàn bộ so với bản Python (đọc code hai bên, không chỉ so chữ giao diện)
+
+Đã làm:
+- **Nhập gói `.dibekho`** ở Cần xử lý (`TransferScreens.importPackage`, `Transfer.build`, `CloudRunner.replaceWithPackage`): Cloud nhận trước, rồi mới thay file trên máy; trong lúc thay thì khoá ghi và quét (`AppModel.replacing`). «Khôi phục từ Cloud…» dùng chung đường này. ⚠ chưa chạy với Cloud thật: thử trên Cloud thử trước.
+- **Tiền tệ:** `backfillCurrency`, `needsRate`, `fillRates` (golden mục 10 của `gen_scan.py`); chạy sau khi quét, sau khi tải file gốc, và khi có tỷ giá mới; chỉ máy của chủ.
+- **Lúc tắt app:** sao lưu đầy đủ lên Cloud khi dữ liệu đã đổi. **Mỗi ngày:** một bản sao dữ liệu chung sau khi đồng bộ.
+- **Không thấy thư mục dữ liệu:** báo trước, mặc định là Thoát (trước đây hiện như máy mới). Lần mở đầu chọn thư mục đã có dữ liệu thì mở dữ liệu đó.
+- **Sai số:** giá `12.345` ở Phiếu xuất kho bị đọc thành 12345; mức báo động 1000 bị lưu thành 1; ô số không nhận chữ số thập phân thứ ba (`390.000` từng thành 390). Quét phiếu lỗi thì không nhập tồn nữa.
+- **Cửa sổ chọn mặt hàng và Danh mục** nhớ theo mặt hàng, không theo số dòng; Danh mục tự làm mới và đọc lại mặt hàng trước khi sửa.
+- Nhỏ: sắp xếp cột tiền ¥/$/≈, ⌘C chép ô, hộp hỏi dài có thanh cuộn, yêu cầu web chỉ xác nhận khi hàng đợi trống, thông báo đồng bộ là hộp thoại, cửa sổ khách tự làm mới, nút Nhập danh mục khi chưa có mặt hàng, ngày đầu của khoảng Thống kê là mùng 1.
+
+Còn khác, chưa làm (ảnh hưởng nhỏ): cửa sổ Đơn hàng / Thống kê mở thêm cửa sổ mới mỗi lần bấm; lọc khách và mặt hàng ở Đơn hàng chỉ chọn, không gõ được; Enter chưa nhảy ô ở các phiếu; dọn máy hai tuần một lần (VACUUM); Gỡ app không hỏi xoá dữ liệu; nhật ký không ghi mọi nút bấm; tải bản mới không có nút Huỷ; ô tick ở cửa sổ nhập danh mục là chữ ☑/☐; Huỷ khi đang sửa phiếu thì mất cửa sổ chi tiết.

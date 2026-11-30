@@ -56,8 +56,10 @@ struct FirstRunSheet: View {
             UserDefaults.standard.set(language, forKey: GeneralSettings.languageKey)
             L10n.language = language
             model.openAtStart()
-        } catch {
+        } catch let error as FirstRunError {
             UI.error(UI.message(error))
+        } catch {
+            UI.error(t("app.folder_error", ["path": folder.path, "error": UI.message(error)]))
         }
     }
 }
