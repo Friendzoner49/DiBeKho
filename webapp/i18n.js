@@ -265,7 +265,6 @@ const WEB_TEXT = {
     "receipts.order_tips": "Nên nhập sớm để đủ bán 90 ngày (tính theo số bán 90 ngày qua):",
     "receipts.order_tip": "• {product}: còn {stock} {unit}, đủ bán khoảng {days} ngày → nên nhập {qty}",
     "receipts.order_tip_out": "• {product}: đã hết hàng → nên nhập {qty} {unit}",
-    "receipts.order_tips_more": "… và {count} mặt hàng khác",
 
     "changes.title": "PHẦN THAY ĐỔI (cũ → mới):",
     "changes.none": "Chưa có gì thay đổi so với phiếu đã lưu.",
@@ -765,7 +764,6 @@ const WEB_TEXT = {
     "receipts.order_tips": "建议尽快进货，以满足 90 天的销售（按最近 90 天的销量计算）：",
     "receipts.order_tip": "• {product}：剩余 {stock} {unit}，约够卖 {days} 天 → 建议进货 {qty}",
     "receipts.order_tip_out": "• {product}：已无库存 → 建议进货 {qty} {unit}",
-    "receipts.order_tips_more": "……还有 {count} 种商品",
 
     "changes.title": "更改内容（旧 → 新）：",
     "changes.none": "与已保存的单据相比没有任何更改。",

@@ -254,7 +254,7 @@ Had to close the window while typing (e.g. to fix a product's name in Search →
 
 Result: the stock goes up at the chosen place, the receipt gets a code **HV001, HV002…**, and an Excel file of it is saved in `output/hang-ve/` (to print or send).
 
-- **Order soon:** a few small lines on the **Goods in** page name up to 3 products to order first and say how many more there are. They are worked out from the sales of the last 90 days (less customer returns; trial use is not counted) and suggest enough for 90 days. It is only a suggestion: the app orders nothing. The web page has it too.
+- **Order soon:** a few small lines on the **Goods in** page name up to 2 products to order first. They are worked out from the sales of the last 90 days (less customer returns; trial use is not counted) and suggest enough for 90 days. It is only a suggestion: the app orders nothing. The web page has it too.
 - A mistake: select the receipt in the list → **Edit selected…**. The question before saving starts with **WHAT CHANGES (old → new)** (the old one stays in the history as "replaced").
 - Old goods-in files (the filled-in template) still import with **Choose a file to import…**.
 

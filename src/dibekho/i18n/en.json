@@ -896,7 +896,6 @@
   "receipts.order_tips": "Order soon, to have enough for 90 days (from the sales of the last 90 days):",
   "receipts.order_tip": "• {product}: {stock} {unit} left, enough for about {days} days → order {qty}",
   "receipts.order_tip_out": "• {product}: out of stock → order {qty} {unit}",
-  "receipts.order_tips_more": "… and {count} more products",
   "changes.title": "WHAT CHANGES (old → new):",
   "changes.none": "Nothing changes from the saved note.",
   "changes.added": "＋ Added: {name}",

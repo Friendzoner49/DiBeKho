@@ -896,7 +896,6 @@
   "receipts.order_tips": "建议尽快进货，以满足 90 天的销售（按最近 90 天的销量计算）：",
   "receipts.order_tip": "• {product}：剩余 {stock} {unit}，约够卖 {days} 天 → 建议进货 {qty}",
   "receipts.order_tip_out": "• {product}：已无库存 → 建议进货 {qty} {unit}",
-  "receipts.order_tips_more": "……还有 {count} 种商品",
   "changes.title": "更改内容（旧 → 新）：",
   "changes.none": "与已保存的单据相比没有任何更改。",
   "changes.added": "＋ 新增：{name}",

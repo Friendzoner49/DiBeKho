@@ -254,7 +254,7 @@ Bảng rộng, kéo sang phải để xem số ở từng nơi thì tên mặt h
 
 Kết quả: tồn tăng ở nơi đã chọn, phiếu có mã **HV001, HV002…**, và một file Excel của phiếu được lưu trong `output/hang-ve/` (để in hoặc gửi).
 
-- **Nên nhập sớm:** vài dòng chữ nhỏ ở trang **Hàng về** nêu tối đa 3 mặt hàng cần nhập gấp nhất và số mặt hàng còn lại. App tính theo số bán 90 ngày qua (trừ hàng khách trả, không tính xuất dùng thử) và đề nghị số lượng đủ bán 90 ngày. Đây chỉ là gợi ý, app không tự đặt hàng. Trang web cũng có.
+- **Nên nhập sớm:** vài dòng chữ nhỏ ở trang **Hàng về** nêu tối đa 2 mặt hàng cần nhập gấp nhất. App tính theo số bán 90 ngày qua (trừ hàng khách trả, không tính xuất dùng thử) và đề nghị số lượng đủ bán 90 ngày. Đây chỉ là gợi ý, app không tự đặt hàng. Trang web cũng có.
 - Nhập nhầm: chọn phiếu trong danh sách → **Sửa phiếu đã chọn…**. Trước khi lưu, hộp hỏi ghi **PHẦN THAY ĐỔI (cũ → mới)** ở trên cùng (phiếu cũ vẫn giữ trong lịch sử với trạng thái "đã thay").
 - File hàng về dạng cũ (file mẫu đã điền) vẫn nhập được bằng **Chọn file để nhập…**.
 

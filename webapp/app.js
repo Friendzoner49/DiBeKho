@@ -844,16 +844,14 @@ function receiptSource(d) {
   return tr({ return: "source.return", other: "source.other" }[d.receipt_source] || "source.supplier");
 }
 
-const ORDER_TIPS = 3;  // goods to order soon, named one by one; the others are only counted
+const ORDER_TIPS = 2;  // goods to order soon: only the most urgent, as in the app (user, 30/11/2026)
 
 function renderOrderTips() {
-  const tips = DibeAdvice.toOrder(adviceModel(), todayLocal());
-  const lines = tips.slice(0, ORDER_TIPS).map((x) => {
+  const lines = DibeAdvice.toOrder(adviceModel(), todayLocal()).slice(0, ORDER_TIPS).map((x) => {
     const p = productById[x.product_id];
     return tr(x.stock > 0 ? "receipts.order_tip" : "receipts.order_tip_out",
       { product: productLabel(p), stock: fmtQty(x.stock), unit: p.unit || "", days: x.days_left, qty: fmtQty(x.quantity) }).trimEnd();
   });
-  if (tips.length > ORDER_TIPS) lines.push(tr("receipts.order_tips_more", { count: tips.length - ORDER_TIPS }));
   $("receipts-tips").classList.toggle("hidden", !lines.length);
   $("receipts-tips").textContent = lines.length ? [tr("receipts.order_tips"), ...lines].join("\n") : "";
 }

@@ -229,6 +229,7 @@ def test_the_page_only_looks_and_makes_a_stock_issue_note_the_app_takes(cloud_sh
     assert checks["offered"] == ["SP001", "SP002"] and checks["offeredToCustomer"] == "Cong ty A"
     assert checks["orderTips"] == ("Nên nhập sớm để đủ bán 90 ngày (tính theo số bán 90 ngày qua):\n"
                                    "• SP002 · Mang B · 3mm: còn 20 cuon, đủ bán khoảng 7 ngày → nên nhập 220")
+    assert checks["orderTipsMany"] == [3, 3]  # 3 to order: the title and only the 2 most urgent
     assert checks["editSame"].startswith("Chưa có gì thay đổi so với phiếu đã lưu.\n\nPHIẾU SAU KHI SỬA:\nThay phiếu A7")
     edited = checks["editChanges"].split("\n\nPHIẾU SAU KHI SỬA:\n")[0].split("\n")
     assert edited[:2] == ["PHẦN THAY ĐỔI (cũ → mới):", "• Người liên hệ: (trống) → Chi Lan"], edited

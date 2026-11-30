@@ -206,6 +206,11 @@
     setData(changedRows); renderAll();
     out.checks.offered = [before, offered()];
     out.checks.orderTips = $("receipts-tips").classList.contains("hidden") ? "" : $("receipts-tips").textContent;
+    const tipLines = JSON.parse(JSON.stringify(changedRows)), line = tipLines.lines.find((l) => sales.has(l.document_id));
+    for (const code of ["SP001", "SP003"]) tipLines.lines.push({ ...line, id: `tip-${code}`, product_id: prod(code).id, qty: 900 });
+    setData(tipLines); renderAll();
+    out.checks.orderTipsMany = [DibeAdvice.toOrder(adviceModel(), todayLocal()).length, $("receipts-tips").textContent.split("\n").length];
+    setData(changedRows); renderAll();
     openIssueForm(data.documents.find((d) => d.code === "A7")); await wait();
     out.checks.offeredToCustomer = productsOfferedTo;
     const asks = [];

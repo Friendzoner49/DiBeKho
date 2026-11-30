@@ -97,7 +97,7 @@ def import_excel_file(ctx, parent, path: Path) -> bool:
 
 
 VALUE = 6  # the import value column
-TIPS = 3  # goods to order soon, named one by one; the others are only counted
+TIPS = 2  # goods to order soon: only the most urgent, nothing to click, so little room (user, 30/11/2026)
 
 
 class ReceiptPage(Page):
@@ -148,15 +148,12 @@ class ReceiptPage(Page):
         self.layout_.addWidget(self.table)
 
     def _tips_text(self) -> str:
-        tips = advice.to_order(self.ctx.conn)
         lines = []
-        for tip in tips[:TIPS]:
+        for tip in advice.to_order(self.ctx.conn)[:TIPS]:
             p = self.ctx.conn.execute("SELECT * FROM products WHERE id = ?", (tip.product_id,)).fetchone()
             key = "receipts.order_tip" if tip.stock > 0 else "receipts.order_tip_out"
             lines.append(t(key, product=catalog.long_label(p), stock=fmt_qty(tip.stock), unit=p["unit"],
                            days=tip.days_left, qty=fmt_qty(tip.quantity)).rstrip())
-        if len(tips) > TIPS:
-            lines.append(t("receipts.order_tips_more", count=len(tips) - TIPS))
         return "\n".join([t("receipts.order_tips"), *lines]) if lines else ""
 
     def refresh(self):

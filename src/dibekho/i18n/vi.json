@@ -896,7 +896,6 @@
   "receipts.order_tips": "Nên nhập sớm để đủ bán 90 ngày (tính theo số bán 90 ngày qua):",
   "receipts.order_tip": "• {product}: còn {stock} {unit}, đủ bán khoảng {days} ngày → nên nhập {qty}",
   "receipts.order_tip_out": "• {product}: đã hết hàng → nên nhập {qty} {unit}",
-  "receipts.order_tips_more": "… và {count} mặt hàng khác",
   "changes.title": "PHẦN THAY ĐỔI (cũ → mới):",
   "changes.none": "Chưa có gì thay đổi so với phiếu đã lưu.",
   "changes.added": "＋ Thêm {name}",
