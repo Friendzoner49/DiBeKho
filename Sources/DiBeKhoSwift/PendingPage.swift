@@ -453,8 +453,12 @@ struct PendingPage: View {
             case .catalog:
                 Button(t("catalog.import_btn")) { UI.later { finishImport(item, CatalogImport.importFile(model, item.url)) } }
             case .package:
-                Button(t("btn.import_data")) { UI.later { Task { await TransferScreens.importPackage(model, item) } } }
-                    .disabled(!model.writable)
+                if TransferScreens.importEnabled {
+                    Button(t("btn.import_data")) { UI.later { Task { await TransferScreens.importPackage(model, item) } } }
+                        .disabled(!model.writable)
+                } else {
+                    Hint(TransferScreens.importOff)
+                }
             case .error:
                 EmptyView()
             }

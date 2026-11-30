@@ -125,7 +125,7 @@ rà ảnh chụp cửa sổ thật. (Bộ lọc ngày trong cửa sổ khách: �
 - ✅ viết 20/11 (CI xanh, ⚠ chưa thử trên Mac): phím **⌘F** cho Tra cứu; bộ lọc **Loại tiền** ở Danh sách đơn hàng; dòng trạng thái Cloud góc phải; **thay đổi nhân viên chờ duyệt và yêu cầu từ web ở Cần xử lý**; hộp chọn ngôn ngữ và thư mục làm việc ở lần mở đầu tiên (`FirstRun`, có test).
 - Màn hình còn thiếu: (cột «Tiền hàng (CNY)» riêng và chuột phải một đơn → Đọc lại cả phiếu: đã có từ đợt 2, 21/11); cột Tồn ghim: không làm (Tồn luôn hiện vì bảng vừa cửa sổ); «Nhập dữ liệu» ở Cần xử lý đã có từ trước; đăng nhập bắt buộc khi mở app.
 - ✅ viết 20/11 (CI xanh, ⚠ chưa thử trên Mac): Phiếu xuất kho gõ giá bằng tệ (giống Python: tỷ giá lúc mở cửa sổ, lưu bằng ₫); en/zh thêm cho cửa sổ chi tiết, Cài đặt, hộp yêu cầu nhân viên/web, đặt lại/sao lưu (dùng `tr(vi, en, zh)` khi Python không có khoá). Còn sót vài chữ tiếng Việt ở hộp nhỏ (vd. thông báo trong `CloudRunner`, `Forms`).
-- Nhập gói `.dibekho`: làm 30/11/2026 (như Python: thay dữ liệu chung, chỉ Chủ, cần mạng).
+- Nhập gói `.dibekho`: làm 30/11/2026, đang tắt từ 0.7.2 (như Python: thay dữ liệu chung, chỉ Chủ, cần mạng).
 
 Hướng dẫn công khai viết cho khách dùng bản Python; chưa viết bản cho Swift (giai đoạn 6).
 
@@ -167,7 +167,7 @@ Hướng dẫn công khai viết cho khách dùng bản Python; chưa viết b�
 So mọi khoá chữ bản Python dùng ở `ui/*.py` và `app.py` với code Swift (702 khoá; 32 chưa dùng). Phần còn khác, có lý do:
 - **Đăng nhập bắt buộc lúc mở app** (`app.sign_in_and_link`, `login.offline`, `login.other_queue`): bản Swift để Cloud tự chọn trong thời gian thử (đăng nhập ở Cài đặt → Cloud). Làm khi bản Swift thay bản Python.
 - **Cảnh báo thư mục làm việc nằm trong iCloud/OneDrive** (`app.cloud_warning`), lỗi tạo thư mục, ghi lỗi ngoài dự kiến vào nhật ký: làm 30/11/2026.
-- **Nhập gói `.dibekho`**: làm 30/11/2026. **Đặt lại dữ liệu** và **khôi phục bản sao lưu trên máy** (`reset.*`, `backup.restore*`): bỏ hẳn trên Mac (chủ dự án quyết 30/11/2026, đã có Khôi phục từ Cloud); bản Windows vẫn có.
+- **Nhập gói `.dibekho`**: làm 30/11/2026, đang tắt từ 0.7.2. **Đặt lại dữ liệu** và **khôi phục bản sao lưu trên máy** (`reset.*`, `backup.restore*`): bỏ hẳn trên Mac (chủ dự án quyết 30/11/2026, đã có Khôi phục từ Cloud); bản Windows vẫn có.
 - `license.hint` (bản Python nói về Qt): bản Swift có câu riêng. `note.edit_tip` (gợi ý khi rê chuột ô ghi chú): có từ 30/11/2026. `settings.uninstall_done_win`: chỉ Windows.
 - Khoá ghép tên (`receipt_form.source_*`, `web.kind_*`) có dùng, chỉ là công cụ rà không thấy.
 
@@ -222,7 +222,7 @@ So mọi khoá chữ bản Python dùng ở `ui/*.py` và `app.py` với code Sw
 ## 30/11/2026: rà toàn bộ so với bản Python (đọc code hai bên, không chỉ so chữ giao diện)
 
 Đã làm:
-- **Nhập gói `.dibekho`** ở Cần xử lý (`TransferScreens.importPackage`, `Transfer.build`, `CloudRunner.replaceWithPackage`): Cloud nhận trước, rồi mới thay file trên máy; trong lúc thay thì khoá ghi và quét (`AppModel.replacing`). «Khôi phục từ Cloud…» dùng chung đường này. ⚠ chưa chạy với Cloud thật: thử trên Cloud thử trước.
+- **Nhập gói `.dibekho`** ở Cần xử lý (`TransferScreens.importPackage`, `Transfer.build`, `CloudRunner.replaceWithPackage`): Cloud nhận trước, rồi mới thay file trên máy; trong lúc thay thì khoá ghi và quét (`AppModel.replacing`). «Khôi phục từ Cloud…» dùng chung đường này. ⚠ chưa chạy với Cloud thật: thử trên Cloud thử trước. **Đang tắt từ 0.7.2** (`TransferScreens.importEnabled = false`, chủ dự án quyết 30/11/2026): thử xong thì đổi thành `true` và sửa lại hướng dẫn + README bên Python (các chỗ ghi «chỉ bản Windows»). «Khôi phục từ Cloud…» vẫn bật như 0.7.1.
 - **Tiền tệ:** `backfillCurrency`, `needsRate`, `fillRates` (golden mục 10 của `gen_scan.py`); chạy sau khi quét, sau khi tải file gốc, và khi có tỷ giá mới; chỉ máy của chủ.
 - **Lúc tắt app:** sao lưu đầy đủ lên Cloud khi dữ liệu đã đổi. **Mỗi ngày:** một bản sao dữ liệu chung sau khi đồng bộ.
 - **Không thấy thư mục dữ liệu:** báo trước, mặc định là Thoát (trước đây hiện như máy mới). Lần mở đầu chọn thư mục đã có dữ liệu thì mở dữ liệu đó.
@@ -230,6 +230,6 @@ So mọi khoá chữ bản Python dùng ở `ui/*.py` và `app.py` với code Sw
 - **Cửa sổ chọn mặt hàng và Danh mục** nhớ theo mặt hàng, không theo số dòng; Danh mục tự làm mới và đọc lại mặt hàng trước khi sửa.
 - Nhỏ: sắp xếp cột tiền ¥/$/≈, ⌘C chép ô, hộp hỏi dài có thanh cuộn, yêu cầu web chỉ xác nhận khi hàng đợi trống, thông báo đồng bộ là hộp thoại, cửa sổ khách tự làm mới, nút Nhập danh mục khi chưa có mặt hàng, ngày đầu của khoảng Thống kê là mùng 1.
 
-**Đã viết sau đó (30/11/2026, Swift `067df41`, `f5acf37`; ⚠ chưa biên dịch, chưa thử trên Mac):** toàn bộ danh sách ngay dưới. Gỡ app: mặc định giữ dữ liệu, chỉ chuyển thư mục của DiBeKho vào Thùng rác (`Uninstall.swift`). Nhật ký chỉ ghi tên nút có chữ, không ghi ô tick và tên cửa sổ chứa nút. **Đã chép Python `957f0da` (Swift `2410469`, ⚠ chưa biên dịch):** `NoteWatch.swift` (`core/watch.py`; `AppModel.watchTick`, dùng `CloudRunner.safe` và `UI.typingInTable`), `Advice.swift`, `Changes.swift`, cột Tồn kho (`Column.narrow`, `DataTable.cellTips`), chuỗi mới (đã chạy `gen_phase3.py` rồi `gen_logs.py`). Test: golden `frequent_*`, `to_order_*` (`to_order_*` rỗng trên cửa hàng giả nên các ca có số nằm ở `AdviceTests`), `ChangesTests`, `NoteWatchTests`. Khác Python: tiêu đề cột một dòng nên Nhóm hàng và Giá trị tồn rộng hơn bản Windows. Thử: mục 32 của `thu-tren-mac.md`.
+**Đã viết sau đó (30/11/2026, Swift `067df41`, `f5acf37`; CI xanh 154 test run 46507087448; ⚠ chưa thử trên Mac):** toàn bộ danh sách ngay dưới. Gỡ app: mặc định giữ dữ liệu, chỉ chuyển thư mục của DiBeKho vào Thùng rác (`Uninstall.swift`). Nhật ký chỉ ghi tên nút có chữ, không ghi ô tick và tên cửa sổ chứa nút. **Đã chép Python `957f0da` (Swift `2410469`, đã biên dịch ở cùng lần CI):** `NoteWatch.swift` (`core/watch.py`; `AppModel.watchTick`, dùng `CloudRunner.safe` và `UI.typingInTable`), `Advice.swift`, `Changes.swift`, cột Tồn kho (`Column.narrow`, `DataTable.cellTips`), chuỗi mới (đã chạy `gen_phase3.py` rồi `gen_logs.py`). Test: golden `frequent_*`, `to_order_*` (`to_order_*` rỗng trên cửa hàng giả nên các ca có số nằm ở `AdviceTests`), `ChangesTests`, `NoteWatchTests`. Khác Python: tiêu đề cột một dòng nên Nhóm hàng và Giá trị tồn rộng hơn bản Windows. Thử: mục 32 của `thu-tren-mac.md`.
 
 Danh sách cũ: cửa sổ Đơn hàng / Thống kê mở thêm cửa sổ mới mỗi lần bấm; lọc khách và mặt hàng ở Đơn hàng chỉ chọn, không gõ được; Enter chưa nhảy ô ở các phiếu; dọn máy hai tuần một lần (VACUUM); Gỡ app không hỏi xoá dữ liệu; nhật ký không ghi mọi nút bấm; tải bản mới không có nút Huỷ; ô tick ở cửa sổ nhập danh mục là chữ ☑/☐; Huỷ khi đang sửa phiếu thì mất cửa sổ chi tiết.

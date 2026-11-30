@@ -16,12 +16,15 @@ struct TransferTab: View {
             GroupBox(t("transfer.export_title")) {
                 VStack(alignment: .leading, spacing: 8) {
                     Hint(t("transfer.steps"))
+                    if !TransferScreens.importEnabled { Hint(TransferScreens.importOff) }
                     Text(status).fixedSize(horizontal: false, vertical: true)
                     HStack {
                         Button(t("transfer.export")) { TransferScreens.export(model) }.disabled(!model.writable)
-                        Button(t("transfer.receive")) {
-                            model.page = .pending
-                            model.rescan()
+                        if TransferScreens.importEnabled {
+                            Button(t("transfer.receive")) {
+                                model.page = .pending
+                                model.rescan()
+                            }
                         }
                         Spacer()
                     }

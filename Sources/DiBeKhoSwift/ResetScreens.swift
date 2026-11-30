@@ -24,6 +24,15 @@ enum ResetScreens {
 /// The .dibekho package: hand all data to another machine (Cài đặt), take one in (Cần xử lý).
 @MainActor
 enum TransferScreens {
+    /// Off until the import has been tried with a test Cloud (the owner, 30/11/2026; docs/thu-tren-mac.md, section 31):
+    /// it replaces the data of every computer. Set it to true to show the buttons again.
+    static let importEnabled = false
+    static var importOff: String {
+        tr("Bản Mac chưa nhập được gói dữ liệu. Hãy nhập trên máy Windows.",
+           "The Mac app cannot import a data package yet. Import it on a Windows computer.",
+           "Mac 版暂时无法导入数据包，请在 Windows 电脑上导入。")
+    }
+
     static func export(_ model: AppModel) {
         guard let queue = model.queue, let folders = model.folders, model.writable else { return UI.error(Texts.notOpen) }
         let device = Workspace.device()
@@ -37,6 +46,7 @@ enum TransferScreens {
     /// Cần xử lý → Nhập dữ liệu (pending_page.import_package). On shared data the cloud takes the package first; on
     /// data of this computer only, the file is replaced after a backup. The package leaves input/ only once it is in.
     static func importPackage(_ model: AppModel, _ item: InboxItem) async {
+        guard importEnabled else { return UI.error(importOff) }
         ActivityLog.write("click", "import_package")
         guard let m = item.manifest, let queue = model.queue, let folders = model.folders, model.writable else {
             return UI.error(Texts.notOpen)

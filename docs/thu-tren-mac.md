@@ -325,7 +325,9 @@ Khách báo: Chuyển hàng đã gõ số mà vẫn báo «Chưa nhập số lư
 
 ## 31. Rà toàn bộ so với bản Windows (30/11/2026)
 
-⛔ Mục 1 thay TOÀN BỘ dữ liệu chung. **Bản `.dmg` từ CI hoặc Release luôn nối vào Cloud THẬT: KHÔNG bấm «Nhập dữ liệu» bằng bản đó.** Muốn thử mục 1: dùng một tài khoản macOS riêng (`config.json` và thư mục dữ liệu riêng), dựng bằng `env -u DIBEKHO_CLOUD_URL -u DIBEKHO_CLOUD_KEY bash scripts/make_app.sh`; cửa sổ đăng nhập phải hiện ô địa chỉ Cloud (không hiện thì dừng), rồi nhập địa chỉ của một dự án Supabase thử. Chưa có Cloud thử thì bỏ qua mục 1.
+**Từ 0.7.2, nút «Nhập dữ liệu» và «Nhận dữ liệu (kiểm tra input)» được ẩn trên Mac** (chủ dự án quyết 30/11/2026, vì chưa thử trên Cloud thử). **Cần xử lý** và **Cài đặt → Chuyển dữ liệu và sao lưu** phải hiện câu «Bản Mac chưa nhập được gói dữ liệu. Hãy nhập trên máy Windows.»; **Xuất dữ liệu** vẫn dùng được. Thử xong mục 1 thì mới bật lại.
+
+⛔ Mục 1 thay TOÀN BỘ dữ liệu chung. **Bản `.dmg` từ CI hoặc Release luôn nối vào Cloud THẬT: KHÔNG bấm «Nhập dữ liệu» bằng bản đó.** Muốn thử mục 1: dùng một tài khoản macOS riêng (`config.json` và thư mục dữ liệu riêng), đổi `TransferScreens.importEnabled` (`ResetScreens.swift`) thành `true` (chỉ ở bản thử, không đẩy lên), dựng bằng `env -u DIBEKHO_CLOUD_URL -u DIBEKHO_CLOUD_KEY bash scripts/make_app.sh`; cửa sổ đăng nhập phải hiện ô địa chỉ Cloud (không hiện thì dừng), rồi nhập địa chỉ của một dự án Supabase thử. Chưa có Cloud thử thì bỏ qua mục 1.
 1. Chỉ với bản dựng riêng ở trên: để một gói `.dibekho` vào `input` → **Cần xử lý** → **Nhập dữ liệu**: hỏi 2 lần, cửa sổ chính mờ đi trong lúc thay, xong thì số phiếu đúng như gói, gói chuyển sang `input/da-xu-ly`, trang web và máy Windows thấy cùng dữ liệu, giá nhập còn đủ. Tắt mạng rồi thử lại: báo lỗi, dữ liệu không đổi. Tài khoản nhân viên: bị từ chối.
 2. Phiếu tệ đọc lúc không có mạng và chưa có tỷ giá: có mạng lại, bấm **Quét lại phiếu**, số «≈ … ₫» hiện ra và được giữ nguyên về sau.
 3. Đổi tên thư mục DiBeKho (hoặc rút ổ USB) rồi mở app: hiện cảnh báo không thấy dữ liệu, chọn **Thoát**, đổi tên lại như cũ thì app mở bình thường, không phải đăng nhập lại.
@@ -335,7 +337,7 @@ Khách báo: Chuyển hàng đã gõ số mà vẫn báo «Chưa nhập số lư
 7. Tra cứu → Danh mục: mức báo động gõ 1000, Enter: vẫn là 1000. Chọn một mặt hàng, đợi đồng bộ: dòng đang chọn không nhảy sang mặt hàng khác.
 8. Bấm một ô rồi ⌘C, dán vào Ghi chú. Phiếu có hơn 10 dòng: hộp hỏi cuộn được, vẫn thấy nút Có / Không.
 
-## 32. Tự đọc phiếu, hàng hay dùng, hàng nên nhập, xem thay đổi (viết 30/11/2026; ⚠ chưa biên dịch)
+## 32. Tự đọc phiếu, hàng hay dùng, hàng nên nhập, xem thay đổi (viết 30/11/2026; đã biên dịch, CI xanh 154 test run 46507087448; ⚠ chưa chạy trên Mac thật)
 
 1. **Tự đọc phiếu:** mở app ở trang Tồn kho, chép một phiếu mới vào thư mục phiếu giao hàng, đợi khoảng 45 giây: phiếu tự vào, không cần bấm **Quét lại phiếu**.
 2. Mở phiếu mới trong Excel rồi để đó: app không đọc. Đóng Excel, đợi khoảng một phút: app đọc.
