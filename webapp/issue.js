@@ -95,7 +95,7 @@ function issueLinesOf(d) {
   });
 }
 
-let issueEdit = null;  // {doc, lines} while the window corrects a recorded note, else null
+let issueEdit = null;  // {doc, customer, lines} while the window corrects a recorded note, else null
 /** The goods the note being corrected holds are free again for its new version. */
 const issueGiven = (productId, place) => (issueEdit ? issueEdit.lines.reduce(
   (a, l) => a + (l.product_id === productId ? ({ 1: l.main, 2: l.office, 3: l.bn }[place] || 0) : 0), 0) : 0);
@@ -117,7 +117,7 @@ function issueMoney(amount) {
 let issueDraft = null;  // the draft read back (DBK_XLSX.readDraft) the window was opened from, else null
 
 function openIssueForm(editDoc = null, draft = null) {
-  issueEdit = editDoc ? { doc: editDoc, lines: issueLinesOf(editDoc) } : null;
+  issueEdit = editDoc ? { doc: editDoc, customer: customerById[editDoc.customer_id] || {}, lines: issueLinesOf(editDoc) } : null;
   issueDraft = editDoc ? null : draft;
   issueCny = issueEdit ? isCny(editDoc) : issueDraft ? issueDraft.currency === "CNY" : moneyInCny();
   issueRate = (issueEdit && isCny(editDoc) && editDoc.fx_rate) || rateNow() || null;
@@ -141,6 +141,7 @@ function openIssueForm(editDoc = null, draft = null) {
        <label>${esc(tr("col.tax_code"))}</label><input id="ix-tax" autocomplete="off">
        <label>${esc(tr("col.email"))}</label><input id="ix-email" type="email" autocomplete="off">
      </div>
+     <p class="hint">${esc(tr("issue.frequent"))}</p>
      <div class="scroll tall"><table class="edit"><thead><tr>${heads.map((h, i) =>
        `<th class="${i === 4 || i === 6 ? "yellow" : i === 3 || i === 5 || i === 8 ? "num" : ""}">${esc(h)}</th>`).join("")}</tr></thead>
        <tbody id="ix-lines">${issueRowHtml()}${issueRowHtml()}${issueRowHtml()}</tbody></table></div>
@@ -160,6 +161,7 @@ function openIssueForm(editDoc = null, draft = null) {
     price.value = v === null ? "" : fmtQty(v);
   };
   const refresh = () => {
+    offerProducts($("ix-customer").value);  // the goods this customer buys most come first
     let total = 0, priced = false;
     const taken = {};  // the rows of one product take from its stock together
     for (const tr_ of $("ix-lines").querySelectorAll("tr")) {
@@ -256,7 +258,7 @@ function openIssueForm(editDoc = null, draft = null) {
   body.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.tagName === "INPUT") e.preventDefault(); });  // Enter never saves
   $("ix-add").addEventListener("click", () => { $("ix-lines").insertAdjacentHTML("beforeend", issueRowHtml()); });
   if (issueEdit) {  // the note's own date, customer and lines, prices as recorded
-    const c = customerById[editDoc.customer_id] || {};
+    const c = issueEdit.customer;
     $("ix-date").value = editDoc.doc_date;
     for (const [id, v] of [["ix-customer", c.name], ["ix-phone", c.phone], ["ix-contact", c.contact], ["ix-address", c.address], ["ix-tax", c.tax_code], ["ix-email", c.email]]) $(id).value = v || "";
     $("ix-lines").innerHTML = "";
@@ -303,8 +305,8 @@ function openIssueForm(editDoc = null, draft = null) {
       row.querySelector(".ix-note").value = l.note;
     }
     $("ix-lines").insertAdjacentHTML("beforeend", issueRowHtml());
-    refresh();
   }
+  refresh();
 }
 
 /** Lưu nháp: the note's file with NHÁP in the title, downloaded; nothing is recorded (no stock, no revenue). */
@@ -383,6 +385,24 @@ function readIssueForm() {
            tax_code: $("ix-tax").value.replace(/\s+/g, " ").trim(), email: $("ix-email").value.replace(/\s+/g, " ").trim(), lines };
 }
 
+/** What the edit changes on the recorded note, in words (the app's IssueForm._changes). */
+function issueChanges(f) {
+  const clean = (s) => String(s || "").replace(/\s+/g, " ").trim();
+  const was = issueEdit, c = was.customer;
+  const head = (date, name, x) => [[tr("issue.date"), date], [tr("col.customer"), clean(name)], [tr("col.phone"), clean(x.phone)],
+    [tr("col.contact"), clean(x.contact)], [tr("col.address"), clean(x.address)], [tr("col.tax_code"), clean(x.tax_code)],
+    [tr("col.email"), clean(x.email)]];
+  const item = (key, name, takes, price, note) => ({ key, name, fields: [
+    ...ISSUE_PLACES.map((n, i) => [tr(`place.${n}`), takes[i] ? fmtQty(takes[i]) : ""]),
+    [tr(issueCny ? "issue.price_cny" : "issue.price"), price ? issueMoney(price) : ""], [tr("col.note"), clean(note)]] });
+  const nameOf = (id) => (productById[id] ? productLabel(productById[id]) : "?");
+  return DibeChanges.text(DibeChanges.compare(
+    head(was.doc.doc_date, c.name, c), head(f.date, f.customer, f),
+    was.lines.map((l) => item(l.product_id, nameOf(l.product_id), [l.main, l.office, l.bn], l.price, l.note)),
+    f.lines.map((l) => item(l.new ? `new ${JSON.stringify(l.new)}` : l.product_id, l.new ? l.label : nameOf(l.product_id),
+                            [l.qty_main, l.qty_office, l.qty_bn], l.unit_price, l.note))), tr);
+}
+
 async function saveIssue() {
   const f = readIssueForm();
   // a new product that is in the catalog already: use that one (the app's issues.same_as_existing)
@@ -431,7 +451,8 @@ async function saveIssue() {
     r.places.map(([place, qty]) => `${tr(`place.${place}`)} ${fmtQty(qty)}`).join(" + ") +
     (r.amount !== null ? ` · ${both(r.amount)}` : "")).join("\n");
   const fresh = f.lines.some((ln) => ln.new) ? `\n\n${tr(isOwner() ? "issue.confirm_new" : "issue.confirm_new_staff")}` : "";
-  if (!confirm(`${issueEdit ? tr("issue.confirm_edit", { code: issueEdit.doc.code, customer: f.customer }) : tr("issue.confirm", { customer: f.customer })}\n\n${summary}\n\n${tr("issue.total", { money: both(total) })}${fresh}`)) return false;
+  const changed = issueEdit ? `${issueChanges(f)}\n\n${tr("changes.after")}\n` : "";  // first what the edit changes, then the whole note
+  if (!confirm(`${changed}${issueEdit ? tr("issue.confirm_edit", { code: issueEdit.doc.code, customer: f.customer }) : tr("issue.confirm", { customer: f.customer })}\n\n${summary}\n\n${tr("issue.total", { money: both(total) })}${fresh}`)) return false;
   let code;
   if (issueEdit) {
     // a note corrected (cloud 021): the old one is deleted and this one recorded with the same code, in one go

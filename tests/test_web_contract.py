@@ -220,7 +220,20 @@ def test_the_page_only_looks_and_makes_a_stock_issue_note_the_app_takes(cloud_sh
 
     # import prices (29/11/2026): the owner only; columns, total, "Sửa giá nhập" sends prices and nothing else
     assert checks["costStaff"] == {"heads": False, "bar": False, "total": False, "receipts": False, "button": False}
-    assert checks["costHeads"] == "Đơn giá nhập,Giá trị tồn"
+    assert checks["costHeads"] == "Giá trị tồn,Ghi chú tồn kho" and checks["costGone"]
+    assert checks["costTips"] == ["Đơn giá nhập: 1.000 ₫", "", ""]
+    assert checks["costChanges"].startswith("PHẦN THAY ĐỔI (cũ → mới):\n• SP001 · Keo A")
+    assert "Đơn giá nhập: 1.000 ₫ → $2,5\n\nPHIẾU SAU KHI SỬA:\n" in checks["costChanges"] and "SP002" not in checks["costChanges"]
+
+    # 30/11/2026: the goods used most are offered first; goods to order soon; what an edit changes, before saving
+    assert checks["offered"] == ["SP001", "SP002"] and checks["offeredToCustomer"] == "Cong ty A"
+    assert checks["orderTips"] == ("Nên nhập sớm để đủ bán 90 ngày (tính theo số bán 90 ngày qua):\n"
+                                   "• SP002 · Mang B · 3mm: còn 20 cuon, đủ bán khoảng 7 ngày → nên nhập 220")
+    assert checks["editSame"].startswith("Chưa có gì thay đổi so với phiếu đã lưu.\n\nPHIẾU SAU KHI SỬA:\nThay phiếu A7")
+    edited = checks["editChanges"].split("\n\nPHIẾU SAU KHI SỬA:\n")[0].split("\n")
+    assert edited[:2] == ["PHẦN THAY ĐỔI (cũ → mới):", "• Người liên hệ: (trống) → Chi Lan"], edited
+    assert edited[2].startswith("• SP002 · Mang B · 3mm: Đơn giá") and edited[2].endswith("100 → 120; Ghi chú: (trống) → gap"), edited
+    assert edited[3].startswith("＋ Thêm SP001 · Keo A") and "Văn phòng Hà Nội: 1" in edited[3] and len(edited) == 4, edited
     assert checks["costTotal"].startswith("Tổng giá trị kho theo giá nhập: 42.000 ₫")  # 42 of SP001 × 1000
     assert "1 mặt hàng còn tồn chưa có giá nhập" in checks["costTotal"]
     assert checks["costReceipt"] == "50.000 ₫ · 1 dòng chưa có giá nhập"

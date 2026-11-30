@@ -218,7 +218,16 @@ async function saveCosts(d, body) {
     return { line_id: box.dataset.line, unit_cost: value || null };  // 0 = left blank, as in the app
   });
   const typed = lines.filter((l) => l.unit_cost !== null).map((l) => DibeCosts.ownText(l.unit_cost, currency, numLocale()));
-  if (!confirm(tr("cost.confirm", { code: d.code, n: typed.length, prices: typed.slice(0, 8).join("; ") || "—" }))) return false;
+  // first what changes, then what is saved
+  const { ix } = costData();
+  const before = DibeCosts.ofReceipt(ix, d);
+  const item = (l, cost, cur) => ({ key: l.id, name: productLabel(productById[l.product_id] || {}),
+                                    fields: [[tr("col.cost"), cost ? DibeCosts.ownText(cost, cur, numLocale()) : ""]] });
+  const goods = ix.lines.get(d.id) || [], now = new Map(lines.map((l) => [l.line_id, l.unit_cost]));
+  const changed = DibeChanges.text(DibeChanges.compare([], [],
+    goods.map((l) => { const p = before.get(l.id) || {}; return item(l, p.cost, p.currency); }),
+    goods.map((l) => item(l, now.get(l.id), currency))), tr);
+  if (!confirm(`${changed}\n\n${tr("changes.after")}\n` + tr("cost.confirm", { code: d.code, n: typed.length, prices: typed.slice(0, 8).join("; ") || "—" }))) return false;
   const { data: version, error: vErr } = await sb.rpc("web_api_version");
   if (vErr || !(Number(version) >= 25)) fail(tr("cost.need_sql"));
   const { error } = await sb.rpc("web_receipt_costs", { p: { document_id: d.id, currency, lines } });

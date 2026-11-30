@@ -164,17 +164,20 @@
     out.checks.stockFirst = [...$("stock-table").querySelectorAll("tbody tr:first-child td")].slice(0, 3).map((td) => td.textContent);
     // import prices: nothing for staff; the owner sees them, edits them from the receipt, picks the currency
     const receipt = data.documents.find((d) => d.kind === "receipt");
+    let question = "";
     const heads = () => [...$("stock-table").querySelectorAll("thead th")].map((th) => th.textContent.trim());
     const editButton = () => [...document.querySelectorAll("#dlg-buttons button")].some((b) => b.textContent === tr("cost.edit_btn"));
     setRole("editor", "NV");
     renderAll();
     showOrder(receipt.id);
-    out.checks.costStaff = { heads: heads().includes(tr("col.cost")), bar: shown($("stock-costs")), total: shown($("stock-total")),
+    out.checks.costStaff = { heads: heads().includes(tr("col.cost")) || heads().includes(tr("col.stock_value")) || $("stock-table").innerHTML.includes("1.000"), bar: shown($("stock-costs")), total: shown($("stock-total")),
                              receipts: $("receipts-table").textContent.includes(tr("col.cost_value")), button: editButton() };
     dlg.close();
     setRole("desktop", "Chủ", true);
     renderAll();
     out.checks.costHeads = heads().slice(8, 10).join();
+    out.checks.costGone = !heads().includes(tr("col.cost"));  // no column of its own: on the value, on hover (30/11/2026)
+    out.checks.costTips = [...$("stock-table").querySelectorAll("tbody tr")].map((r) => r.children[8].title);
     out.checks.costTotal = $("stock-total").textContent;
     const column = [...$("receipts-table").querySelectorAll("thead th")].findIndex((th) => th.textContent.trim() === tr("col.cost_value"));
     out.checks.costReceipt = $("receipts-table").querySelector("tbody tr").children[column].textContent;
@@ -185,10 +188,41 @@
     typeIn(boxes()[0], "25.000");
     try { await press(tr("cost.save")); out.checks.costBad = ""; } catch (e) { out.checks.costBad = String(e.message).replace(/^[^:]*: /, "").replaceAll("“", '"').replaceAll("”", '"'); }
     typeIn(boxes()[0], "2,5");
+    window.confirm = (text) => { question = text; return true; };
     await press(tr("cost.save"));
+    out.checks.costChanges = question;
     document.querySelector('#stock-costs [data-cost="USD"]').click(); await wait(); await wait();
     out.checks.costDollar = $("stock-total").textContent;
     document.querySelector('#stock-costs [data-cost="VND"]').click(); await wait();
+    // 30/11/2026, on one day and with both orders moved to SP002, 10 times as many: goods to order soon, goods offered
+    // first (SP002 is the last one otherwise), and what an edit changes, asked before saving
+    const realToday = todayLocal, changedRows = JSON.parse(JSON.stringify(F));
+    todayLocal = () => "2026-11-30";
+    const sales = new Set(changedRows.documents.filter((d) => d.kind === "delivery").map((d) => d.id));
+    for (const l of changedRows.lines) if (sales.has(l.document_id)) Object.assign(l, { product_id: prod("SP002").id, qty: l.qty * 10 });
+    for (const d of changedRows.documents) if (d.code === "7") d.code = "A7";
+    const offered = () => $("products-dl").querySelector("option").value.split(" ")[0];
+    const before = offered();
+    setData(changedRows); renderAll();
+    out.checks.offered = [before, offered()];
+    out.checks.orderTips = $("receipts-tips").classList.contains("hidden") ? "" : $("receipts-tips").textContent;
+    openIssueForm(data.documents.find((d) => d.code === "A7")); await wait();
+    out.checks.offeredToCustomer = productsOfferedTo;
+    const asks = [];
+    window.confirm = (text) => { asks.push(text); return asks.length < 2 && !text.includes(tr("changes.after")); };
+    await press(tr("issue.save_edit"));
+    out.checks.editSame = asks.pop(); asks.length = 0;
+    typeIn(rows()[0].querySelector(".ix-price"), "120");
+    rows()[0].querySelector(".ix-note").value = "gap";
+    typeIn($("ix-contact"), "Chi Lan");
+    typeIn(rows()[1].querySelector(".ix-product"), productLabel(prod("SP001")));
+    typeIn(rows()[1].querySelector('.ix-qty[data-place="2"]'), "1");
+    await press(tr("issue.save_edit"));
+    out.checks.editChanges = asks.pop();
+    window.confirm = () => true;
+    dlg.close();
+    todayLocal = realToday;
+    await reload();
     out.checks.zoom = document.documentElement.style.zoom;
     out.checks.scaleOwner = shown($("ui-scale").parentElement);
     setRole("desktop", "Quan ly", false);

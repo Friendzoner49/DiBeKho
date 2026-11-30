@@ -180,6 +180,10 @@ tbody tr:hover td { background: var(--surface-hover); }
 .pinbar { flex-wrap: wrap; align-items: center; gap: 16px; }
 .num { text-align: right; font-variant-numeric: tabular-nums; }
 th.num { text-align: right; }
+/* Tồn kho: the columns looked at least take as little room as they can (30/11/2026); a long group is read on hover */
+th.narrow { min-width: 0; width: 1px; }
+td.clip { max-width: 84px; overflow: hidden; text-overflow: ellipsis; }
+#receipts-tips { font-size: 13px; white-space: pre-line; }
 td.strong { font-weight: 700; }
 tr.low td { background: var(--row-orange) !important; }
 tr.neg td { background: var(--row-red) !important; }

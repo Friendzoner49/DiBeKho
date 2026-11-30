@@ -158,7 +158,7 @@ const activeProducts = () => data.products.filter((p) => p.active)
                   (a.spec || "").localeCompare(b.spec || "", "vi"));
 
 /* Sortable table, like the app's: click a header to sort; click a row to select it (select: "one"),
-   double-click to open it. cols = [{label, get, num?, cls?, html?}]. */
+   double-click to open it. cols = [{label, get, num?, cls?, html?, narrow?, tip?}]: tip(item) = shown on hover. */
 const tableState = { "stock-table": { i: 0, dir: 1, sel: new Set() } };  // Tồn kho opens sorted by code (SP001…)
 
 function buildTable(into, cols, items, opts = {}) {
@@ -177,11 +177,11 @@ function buildTable(into, cols, items, opts = {}) {
   const alive = new Set(items.map(keyOf));
   for (const k of [...st.sel]) if (!alive.has(k)) st.sel.delete(k);
   const head = cols.map((c, i) =>
-    `<th data-i="${i}" class="sortable ${c.num ? "num" : ""} ${st.i === i ? (st.dir > 0 ? "asc" : "desc") : ""}">${esc(c.label)}</th>`).join("");
+    `<th data-i="${i}" class="sortable ${c.num ? "num" : ""} ${c.narrow ? "narrow" : ""} ${st.i === i ? (st.dir > 0 ? "asc" : "desc") : ""}">${esc(c.label)}</th>`).join("");
   const body = rows.map((item) => {
     const k = keyOf(item);
     return `<tr data-k="${esc(k)}" class="${opts.rowClass ? opts.rowClass(item) : ""} ${st.sel.has(k) ? "sel" : ""}">` +
-      cols.map((c) => `<td class="${c.cls || ""}">${c.html ? c.html(item) : esc(c.get(item))}</td>`).join("") + "</tr>";
+      cols.map((c) => `<td class="${c.cls || ""}"${c.tip && c.tip(item) ? ` title="${esc(c.tip(item))}"` : ""}>${c.html ? c.html(item) : esc(c.get(item))}</td>`).join("") + "</tr>";
   }).join("");
   const el = $(into);
   el.innerHTML = `<div class="scroll"><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>` +
@@ -422,9 +422,28 @@ function setData(d) {
   }
   $("freshness").textContent = newest ? tr("top.freshness", { when: fmtTime(newest) }) : "";
   // suggestion lists of the Phiếu xuất kho window
-  $("products-dl").innerHTML = activeProducts().map((p) => `<option value="${esc(productLabel(p))}">`).join("");
+  const offered = productsOfferedTo || "";
+  productsOfferedTo = null;
+  offerProducts(offered);
   $("customers-dl").innerHTML = data.customers.slice().sort((a, b) => a.name.localeCompare(b.name, "vi"))
     .map((c) => `<option value="${esc(c.name)}">`).join("");
+}
+
+let productsOfferedTo = null;  // the customer name the product list is ordered for ("" = the whole shop, null = not yet)
+
+const adviceModel = () => ({ products: data.products, customers: data.customers, documents: data.documents, lines: data.lines, movements: data.movements });
+
+/** The list the product boxes offer: the goods used most first (this customer's, then the shop's), then the others.
+    The browser draws the list itself, so nothing can be bold in it as it is in the app. */
+function offerProducts(customerName) {
+  const typed = String(customerName || "").replace(/\s+/g, " ").trim();
+  const name = data.customers.some((c) => c.name === typed) ? typed : "";
+  if (productsOfferedTo === name) return;
+  productsOfferedTo = name;
+  const often = DibeAdvice.frequent(adviceModel(), name, todayLocal());
+  const rank = (p) => { const i = often.indexOf(p.id); return i < 0 ? often.length : i; };
+  $("products-dl").innerHTML = activeProducts().map((p) => [rank(p), p]).sort((a, b) => a[0] - b[0])
+    .map(([, p]) => `<option value="${esc(productLabel(p))}">`).join("");
 }
 
 function productFromLabel(text) {
@@ -642,13 +661,12 @@ function renderStock() {
     { label: tr("col.other_name"), get: pnOther, cls: "wrap" },
     { label: tr("col.spec"), get: (p) => p.spec },
     { label: tr("col.variant"), get: (p) => p.variant },
-    { label: tr("col.category"), get: (p) => p.category },
+    { label: tr("col.category"), get: (p) => p.category, cls: "clip", narrow: true, tip: (p) => p.category },
     { label: tr("col.unit"), get: (p) => p.unit },
     { label: tr("col.stock"), get: (p) => stockOf(p.id).total, num: true, cls: "num strong", html: (p) => fmtQty(stockOf(p.id).total) },
-    ...(priced ? [
-      { label: tr("col.cost"), num: true, cls: "num", html: (p) => esc(priceText(p)),
-        get: (p) => (price(p).cost === null ? null : costSort({ [price(p).currency]: price(p).cost })) },
-      { label: tr("col.stock_value"), num: true, cls: "num", html: (p) => esc(valueText(p)),
+    ...(priced ? [  // the import price has no column of its own: it is shown on the value, on hover (30/11/2026)
+      { label: tr("col.stock_value"), num: true, narrow: true,
+        tip: (p) => (price(p).cost === null ? "" : tr("stock.cost_tip", { price: priceText(p) })), cls: "num", html: (p) => esc(valueText(p)),
         get: (p) => (value(p) === null ? null : costSort({ [price(p).currency]: value(p) })) },
     ] : []),
     { label: tr("col.stock_note"), get: (p) => p.stock_note },
@@ -826,7 +844,22 @@ function receiptSource(d) {
   return tr({ return: "source.return", other: "source.other" }[d.receipt_source] || "source.supplier");
 }
 
+const ORDER_TIPS = 3;  // goods to order soon, named one by one; the others are only counted
+
+function renderOrderTips() {
+  const tips = DibeAdvice.toOrder(adviceModel(), todayLocal());
+  const lines = tips.slice(0, ORDER_TIPS).map((x) => {
+    const p = productById[x.product_id];
+    return tr(x.stock > 0 ? "receipts.order_tip" : "receipts.order_tip_out",
+      { product: productLabel(p), stock: fmtQty(x.stock), unit: p.unit || "", days: x.days_left, qty: fmtQty(x.quantity) }).trimEnd();
+  });
+  if (tips.length > ORDER_TIPS) lines.push(tr("receipts.order_tips_more", { count: tips.length - ORDER_TIPS }));
+  $("receipts-tips").classList.toggle("hidden", !lines.length);
+  $("receipts-tips").textContent = lines.length ? [tr("receipts.order_tips"), ...lines].join("\n") : "";
+}
+
 function renderReceipts() {
+  renderOrderTips();
   // only active receipts are listed, like the app: replaced (edited) and cancelled ones are left out (user, 13/11/2026)
   const items = data.documents.filter((d) => d.kind === "receipt" && d.status === "active")
     .sort((a, b) => b.doc_date.localeCompare(a.doc_date) || String(b.code).localeCompare(String(a.code), "vi", { numeric: true }));
