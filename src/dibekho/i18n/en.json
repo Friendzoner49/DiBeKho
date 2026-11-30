@@ -890,5 +890,18 @@
   "company.name": "Company name",
   "company.address": "Address",
   "company.save": "Save company information",
-  "company.saved": "Company information saved."
+  "company.saved": "Company information saved.",
+  "pending.frequent": "Bold, at the top: the products sent out most often in the last 90 days.",
+  "pending.frequent_customer": "Bold, at the top: what this customer buys most often, then what is sent out most often (last 90 days).",
+  "receipts.order_tips": "Order soon, to have enough for 90 days (from the sales of the last 90 days):",
+  "receipts.order_tip": "• {product}: {stock} {unit} left, enough for about {days} days → order {qty}",
+  "receipts.order_tip_out": "• {product}: out of stock → order {qty} {unit}",
+  "receipts.order_tips_more": "… and {count} more products",
+  "changes.title": "WHAT CHANGES (old → new):",
+  "changes.none": "Nothing changes from the saved note.",
+  "changes.added": "＋ Added: {name}",
+  "changes.removed": "－ Removed: {name}",
+  "changes.empty": "(empty)",
+  "changes.after": "THE NOTE AFTER THE EDIT:",
+  "stock.cost_tip": "Import price per unit: {price}"
 }

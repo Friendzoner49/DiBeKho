@@ -890,5 +890,18 @@
   "company.name": "Tên công ty",
   "company.address": "Địa chỉ",
   "company.save": "Lưu thông tin công ty",
-  "company.saved": "Đã lưu thông tin công ty."
+  "company.saved": "Đã lưu thông tin công ty.",
+  "pending.frequent": "Chữ đậm ở đầu danh sách: mặt hàng hay xuất trong 90 ngày qua.",
+  "pending.frequent_customer": "Chữ đậm ở đầu danh sách: mặt hàng khách này hay mua, rồi đến mặt hàng hay xuất (90 ngày qua).",
+  "receipts.order_tips": "Nên nhập sớm để đủ bán 90 ngày (tính theo số bán 90 ngày qua):",
+  "receipts.order_tip": "• {product}: còn {stock} {unit}, đủ bán khoảng {days} ngày → nên nhập {qty}",
+  "receipts.order_tip_out": "• {product}: đã hết hàng → nên nhập {qty} {unit}",
+  "receipts.order_tips_more": "… và {count} mặt hàng khác",
+  "changes.title": "PHẦN THAY ĐỔI (cũ → mới):",
+  "changes.none": "Chưa có gì thay đổi so với phiếu đã lưu.",
+  "changes.added": "＋ Thêm {name}",
+  "changes.removed": "－ Bỏ {name}",
+  "changes.empty": "(trống)",
+  "changes.after": "PHIẾU SAU KHI SỬA:",
+  "stock.cost_tip": "Đơn giá nhập: {price}"
 }

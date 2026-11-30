@@ -28,9 +28,9 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from dibekho.core import activity, catalog, costs, fx, receipts
+from dibekho.core import activity, catalog, changes, costs, fx, receipts
 from dibekho.core.receipts import NAMED, OTHER, RETURN, SUPPLIER, NewProduct, ReceiptInput, ReceiptLineInput
-from dibekho.core.text import fmt_money, fmt_qty, unaccent
+from dibekho.core.text import clean, fmt_money, fmt_qty, unaccent
 from dibekho.i18n import language, t
 from dibekho.ui import cost_switch
 from dibekho.ui.common import (
@@ -38,6 +38,7 @@ from dibekho.ui.common import (
     NoWheelDate,
     NoWheelSpin,
     ask,
+    changes_text,
     error,
     fit_window,
     from_qdate,
@@ -250,8 +251,9 @@ class ReceiptForm(QDialog):
         buttons.addWidget(self.save_btn)
         lay.addLayout(buttons)
 
-        if doc_id:
-            self._load(receipts.load(ctx.conn, doc_id))
+        self.old = receipts.load(ctx.conn, doc_id) if doc_id else None  # what the edit is compared with
+        if self.old:
+            self._load(self.old)
         elif draft is not None:
             self._load(draft)
         else:
@@ -542,7 +544,10 @@ class ReceiptForm(QDialog):
         data = self.data()
         if data.doc_date > date.today() and not ask(self, t("receipt_form.future_date")):
             return
-        if not ask(self, self._confirm_text(data), t("receipt_form.confirm_title")):
+        text = self._confirm_text(data)
+        if self.old:  # first what the edit changes, then the whole receipt
+            text = changes_text(self._changes(data)) + "\n\n" + t("changes.after") + "\n" + text
+        if not ask(self, text, t("receipt_form.confirm_title")):
             return
         # the log goes to the developer's machine: without the import prices
         activity.log("receipt", self._confirm_text(data, costs_too=False).split("\n\n" + t("receipt_form.confirm_new"))[0])
@@ -602,6 +607,28 @@ class ReceiptForm(QDialog):
         if self.doc_id:
             text += "\n\n" + t("receipt_form.confirm_edit")
         return text
+
+    def _changes(self, data: ReceiptInput) -> list:
+        def head(d: ReceiptInput):
+            ret = d.source == RETURN
+            return [(t("receipt_form.date"), d.doc_date.strftime("%d/%m/%Y")), (t("loc.put_in"), location_name(d.location_id)),
+                    (t("receipt_form.source"), t(f"receipt_form.source_{d.source}")),
+                    (t("receipt_form.supplier"), "" if ret else clean(d.supplier_name)),
+                    (t("receipt_form.customer"), clean(d.customer_name) if ret else ""),
+                    (t("receipt_form.order"), clean(d.ref_code) if ret else ""), (t("col.note"), clean(d.note))]
+
+        def item(d: ReceiptInput, ln):
+            price = ln.unit_price if d.source == RETURN else None
+            cost = ln.unit_cost if cost_switch.shown(self.ctx) and d.cost_currency else None  # never shown to staff
+            return changes.Item(
+                ln.new or ln.product_id,
+                "★ " + ln.new.label() if ln.new else catalog.long_label(self.products[ln.product_id]),
+                [(t("col.qty"), fmt_qty(ln.qty)), (t("receipt_form.return_price"), fmt_money(price) if price else ""),
+                 (t("col.cost"), fx.own_text(cost, d.cost_currency, language()) if cost else ""),
+                 (t("col.note"), clean(ln.note))])
+
+        return changes.compare(head(self.old), head(data), [item(self.old, ln) for ln in self.old.filled()],
+                               [item(data, ln) for ln in data.filled()])
 
     def _enter_in_quantity(self, focus) -> None:
         """Enter in a quantity or import price box: take the typed number and go to the same box of the next row."""

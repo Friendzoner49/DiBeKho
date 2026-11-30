@@ -785,7 +785,7 @@ def fill_table(table: QTableWidget, rows: list[list], ids: list | None = None, c
                 item.setData(Qt.UserRole, ids[r])
             if colors and colors[r] is not None:
                 item.setBackground(QBrush(colors[r]))
-            if len(item.text()) > 20:
+            if len(item.text()) > 20 and not item.toolTip():
                 item.setToolTip(item.text())  # hover shows the whole name even in a narrow column
             table.setItem(r, c, item)
     table.setSortingEnabled(True)
@@ -869,6 +869,21 @@ def row_id(table: QTableWidget, row: int):
 
 def open_path(path) -> None:
     QDesktopServices.openUrl(QUrl.fromLocalFile(str(path)))
+
+
+def changes_text(found: list) -> str:
+    """What an edit changes (core/changes.compare), for the question before saving it."""
+    if not found:
+        return t("changes.none")
+    lines = [t("changes.title")]
+    for c in found:
+        if c.kind in ("added", "removed"):
+            parts = [f"{what}: {new or old}" for what, old, new in c.fields]
+            lines.append(t(f"changes.{c.kind}", name=c.name) + (" — " + ", ".join(parts) if parts else ""))
+            continue
+        parts = [f"{what}: {old or t('changes.empty')} → {new or t('changes.empty')}" for what, old, new in c.fields]
+        lines += [f"• {c.name}: " + "; ".join(parts)] if c.name else [f"• {part}" for part in parts]
+    return "\n".join(lines)
 
 
 def title_label(text: str) -> QLabel:

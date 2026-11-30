@@ -890,5 +890,18 @@
   "company.name": "公司名称",
   "company.address": "地址",
   "company.save": "保存公司信息",
-  "company.saved": "公司信息已保存。"
+  "company.saved": "公司信息已保存。",
+  "pending.frequent": "列表最前面的粗体：最近 90 天最常出库的商品。",
+  "pending.frequent_customer": "列表最前面的粗体：该客户最常购买的商品，然后是最常出库的商品（最近 90 天）。",
+  "receipts.order_tips": "建议尽快进货，以满足 90 天的销售（按最近 90 天的销量计算）：",
+  "receipts.order_tip": "• {product}：剩余 {stock} {unit}，约够卖 {days} 天 → 建议进货 {qty}",
+  "receipts.order_tip_out": "• {product}：已无库存 → 建议进货 {qty} {unit}",
+  "receipts.order_tips_more": "……还有 {count} 种商品",
+  "changes.title": "更改内容（旧 → 新）：",
+  "changes.none": "与已保存的单据相比没有任何更改。",
+  "changes.added": "＋ 新增：{name}",
+  "changes.removed": "－ 删除：{name}",
+  "changes.empty": "（空）",
+  "changes.after": "修改后的单据：",
+  "stock.cost_tip": "进货单价：{price}"
 }

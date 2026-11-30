@@ -3,7 +3,8 @@ from pathlib import Path
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QDialog, QDialogButtonBox, QFileDialog, QHBoxLayout, QLabel, QPushButton, QVBoxLayout
 
-from dibekho.core import costs, fx, inbox, queries
+from dibekho.core import advice, catalog, costs, fx, inbox, queries
+from dibekho.core.text import fmt_qty
 from dibekho.i18n import t
 from dibekho.ui import cost_switch
 from dibekho.ui.catalog_import import import_catalog_file
@@ -96,6 +97,7 @@ def import_excel_file(ctx, parent, path: Path) -> bool:
 
 
 VALUE = 6  # the import value column
+TIPS = 3  # goods to order soon, named one by one; the others are only counted
 
 
 class ReceiptPage(Page):
@@ -125,6 +127,11 @@ class ReceiptPage(Page):
             row.addWidget(b)
         row.addStretch()
         self.layout_.addLayout(row)
+        self.tips = hint_label("")  # a few small lines only (user, 30/11/2026)
+        font = self.tips.font()
+        font.setPointSizeF(font.pointSizeF() * 0.9)
+        self.tips.setFont(font)
+        self.layout_.addWidget(self.tips)
         head = QHBoxLayout()
         head.addWidget(QLabel(t("receipts.history")))
         head.addStretch()
@@ -140,7 +147,22 @@ class ReceiptPage(Page):
             lambda idx: DocumentDialog(self.ctx, row_id(self.table, idx.row()), self).exec())
         self.layout_.addWidget(self.table)
 
+    def _tips_text(self) -> str:
+        tips = advice.to_order(self.ctx.conn)
+        lines = []
+        for tip in tips[:TIPS]:
+            p = self.ctx.conn.execute("SELECT * FROM products WHERE id = ?", (tip.product_id,)).fetchone()
+            key = "receipts.order_tip" if tip.stock > 0 else "receipts.order_tip_out"
+            lines.append(t(key, product=catalog.long_label(p), stock=fmt_qty(tip.stock), unit=p["unit"],
+                           days=tip.days_left, qty=fmt_qty(tip.quantity)).rstrip())
+        if len(tips) > TIPS:
+            lines.append(t("receipts.order_tips_more", count=len(tips) - TIPS))
+        return "\n".join([t("receipts.order_tips"), *lines]) if lines else ""
+
     def refresh(self):
+        tips = self._tips_text()
+        self.tips.setText(tips)
+        self.tips.setVisible(bool(tips))
         # only active receipts are listed: replaced (edited) and cancelled ones are left out (user, 13/11/2026; the edit keeps
         # the code, and the old version stays in the database and in Chi tiết mặt hàng's history)
         docs = queries.documents(self.ctx.conn, "receipt")

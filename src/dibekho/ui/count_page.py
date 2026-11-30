@@ -21,9 +21,9 @@ from PySide6.QtWidgets import (
 )
 
 from dibekho import db
-from dibekho.core import catalog, queries
+from dibekho.core import catalog, changes, queries
 from dibekho.core.stock import LOCATIONS, MAIN, OFFICE, Line, record_trial_use, stock_count, stock_levels, transfer
-from dibekho.core.text import fmt_qty, parse_number
+from dibekho.core.text import clean, fmt_qty, parse_number
 from dibekho.i18n import t
 from dibekho.ui.common import (
     enter_moves_down,
@@ -34,6 +34,7 @@ from dibekho.ui.common import (
     RED,
     YELLOW,
     ask,
+    changes_text,
     error,
     fill_table,
     fit_window,
@@ -296,6 +297,7 @@ class TransferDialog(QDialog):
         self.doc_id = doc_id
         self.setWindowTitle(t("transfer.title_edit") if doc_id else t("transfer.title"))
         fit_window(self, 1100, 650)
+        self.old = None  # (head, lines) of the transfer being edited, as they were: what the edit is compared with
         lay = QVBoxLayout(self)
         lay.addWidget(hint_label(t("transfer.hint")))
 
@@ -303,7 +305,7 @@ class TransferDialog(QDialog):
         self.products = {p["id"]: p for p in catalog.products(ctx.conn)}
         head, old_lines = None, []
         if doc_id:
-            head, old_lines = queries.document(ctx.conn, doc_id)
+            self.old = head, old_lines = queries.document(ctx.conn, doc_id)
             # as if this transfer had not happened yet, so editing its own quantities never looks short
             for ln in old_lines:
                 pid = ln["product_id"]
@@ -471,6 +473,21 @@ class TransferDialog(QDialog):
 
     # ---- save ------------------------------------------------------------------------------------------------
 
+    def _changes(self, typed: dict[int, float], src: int, dst: int) -> list:
+        head, lines = self.old
+
+        def heading(day, a, b, note):
+            return [(t("transfer.date"), day.strftime("%d/%m/%Y")), (t("transfer.from"), location_name(a)),
+                    (t("transfer.to"), location_name(b)), (t("col.note"), clean(note))]
+
+        def item(pid, qty):
+            return changes.Item(pid, catalog.long_label(self.products[pid]), [(t("col.qty"), fmt_qty(qty))])
+
+        return changes.compare(
+            heading(date.fromisoformat(head["doc_date"]), head["location_id"], head["to_location_id"], head["note"]),
+            heading(from_qdate(self.date.date()), src, dst, self.note.text()),
+            [item(ln["product_id"], ln["qty"]) for ln in lines], [item(pid, q) for pid, q in typed.items()])
+
     def _typed(self) -> dict[int, float]:
         for row in self.rows:
             row.qty.interpretText()
@@ -497,6 +514,8 @@ class TransferDialog(QDialog):
         text = t("transfer.confirm", src=location_name(src), dst=location_name(dst), lines=lines)
         if short:
             text += "\n\n" + t("transfer.confirm_short", place=location_name(src), names=", ".join(short))
+        if self.old:  # first what the edit changes, then the whole transfer
+            text = changes_text(self._changes(typed, src, dst)) + "\n\n" + t("changes.after") + "\n" + text
         if not ask(self, text):
             return
         self.ctx.log_action("transfer_edit" if self.doc_id else "transfer")

@@ -572,7 +572,7 @@ def test_goods_in_window(app, ws, monkeypatch):
     from dibekho.ui import cost_switch
     from dibekho.ui.details import DocumentDialog
     from dibekho.ui.receipt_page import VALUE as RECEIPT_VALUE, ReceiptPage
-    from dibekho.ui.stock_page import COST, VALUE, StockPage
+    from dibekho.ui.stock_page import CATEGORY, VALUE, StockPage
 
     priced = form_mod.ReceiptForm(ctx, doc_id=edit.saved_doc)
     assert not priced.table.isColumnHidden(form_mod.COST) and priced.currency.currentData() == "VND"
@@ -580,6 +580,7 @@ def test_goods_in_window(app, ws, monkeypatch):
     priced.rows[0].cost.setValue(2.5)  # the new product on the second line is left blank
     asked.clear()
     priced.save()
+    assert asked[0].startswith("PHẦN THAY ĐỔI") and "Đơn giá nhập: (trống) → $2,5" in asked[0]
     assert "$2,5" in asked[0] and "$5" in asked[0]  # 2 × $2.5, with the sign, before it is saved
     assert ctx.cfg.cost_currency == "USD" and stock_levels(ctx.conn)[first] == 1 + 2
     assert costs.latest(ctx.conn)[first] == (2.5, "USD")
@@ -600,7 +601,10 @@ def test_goods_in_window(app, ws, monkeypatch):
     stock_page.refresh()
     row = next(r for r in range(stock_page.table.rowCount())
                if stock_page.table.item(r, 0).data(Qt.UserRole) == first)
-    assert stock_page.table.item(row, COST).text() == "≈ 62.500 ₫"
+    assert stock_page.table.item(row, VALUE).toolTip() == "Đơn giá nhập: ≈ 62.500 ₫"  # no column of its own
+    headers = [stock_page.table.horizontalHeaderItem(c).text() for c in range(stock_page.table.columnCount())]
+    assert "Đơn giá nhập" not in headers and headers[CATEGORY] == "Nhóm\nhàng"
+    assert stock_page.table.columnWidth(CATEGORY) <= stock_page.table.horizontalHeader().sectionSizeHint(CATEGORY)
     assert stock_page.table.item(row, VALUE).text() == "≈ 187.500 ₫"  # 3 in stock
     assert "≈ 187.500 ₫" in stock_page.total.text() and "chưa có giá nhập" in stock_page.total.text()
     stock_page.costs.buttons["USD"].click()
@@ -617,13 +621,15 @@ def test_goods_in_window(app, ws, monkeypatch):
     ctx.cfg.cloud_role = "editor"
     assert not cost_switch.shown(ctx)
     stock_page.refresh()
-    assert stock_page.table.isColumnHidden(COST) and stock_page.total.isHidden() and stock_page.costs.isHidden()
+    assert stock_page.table.isColumnHidden(VALUE) and stock_page.total.isHidden() and stock_page.costs.isHidden()
     page.refresh()
     assert page.table.isColumnHidden(RECEIPT_VALUE)
     assert DocumentDialog(ctx, priced.saved_doc).table.columnCount() == 8
     staff = form_mod.ReceiptForm(ctx, doc_id=priced.saved_doc)
     assert staff.table.isColumnHidden(form_mod.COST) and staff.data().cost_currency is None
+    asked.clear()
     staff.save()
+    assert not any("$" in text or "Đơn giá nhập" in text for text in asked)  # what changes shows staff no prices
     ctx.cfg.cloud_role = ""
     assert costs.latest(ctx.conn)[first] == (2.5, "USD")
 

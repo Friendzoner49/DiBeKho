@@ -26,9 +26,14 @@ from dibekho.ui.page import Page
 # Tồn kho (the total) sticks to the left edge once scrolled past, so the detail-by-place columns near the end can
 # be reached without losing sight of the running total -- see FrozenColumns(sticky=True). The user may pin Mã, the
 # Vietnamese name and the Chinese name as well, to read a name across to its numbers (customer, 30/11/2026).
-CODE, NAME, ZH, SPEC, VARIANT, CATEGORY, UNIT, STOCK, COST, VALUE, NOTE, MAIN, OFFICE, BAC_NINH, LAST_OUT = range(15)
+CODE, NAME, ZH, SPEC, VARIANT, CATEGORY, UNIT, STOCK, VALUE, NOTE, MAIN, OFFICE, BAC_NINH, LAST_OUT = range(14)
 # the columns the user may pin: (key in config.json, column, label of its tick box, no extra width cap: refresh() caps)
 PINNABLE = [("code", CODE, "col.code", None), ("name", NAME, "stock.pin_name", None), ("zh", ZH, "col.name_zh", None)]
+
+
+def _narrow(key: str) -> str:
+    """A title on two lines: the columns the user looks at least take as little room as they can (30/11/2026)."""
+    return t(key).replace(" ", "\n", 1)
 
 
 class StockPage(Page):
@@ -83,8 +88,8 @@ class StockPage(Page):
         self.costs = cost_switch.CostSwitch(ctx)
         self.layout_.addWidget(self.costs)
         self.table = make_table([t("col.code"), t("col.product"), t("col.name_zh"), t("col.spec"),
-                                 t("col.variant"), t("col.category"), t("col.unit"), t("col.stock"),
-                                 t("col.cost"), t("col.stock_value"),
+                                 t("col.variant"), _narrow("col.category"), t("col.unit"), t("col.stock"),
+                                 _narrow("col.stock_value"),
                                  t("col.stock_note"), t("loc.main"), t("loc.office"), t("loc.office_bn"),
                                  t("col.last_out")], stretch=None)
         self.table.setEditTriggers(self.table.EditTrigger.DoubleClicked | self.table.EditTrigger.EditKeyPressed
@@ -132,8 +137,7 @@ class StockPage(Page):
             cost, currency = newest.get(p["id"], (None, ""))
             worth.append((p["stock"], cost, currency))
             rows.append([p["code"], p["name_vi"], p["name_zh"], p["spec"], p["variant"], p["category"], p["unit"],
-                         num_item(p["stock"]), cost_switch.item(self.ctx, cost, currency),
-                         cost_switch.item(self.ctx, costs.amount(p["stock"], cost), currency), p["stock_note"],
+                         num_item(p["stock"]), self._value(p["stock"], cost, currency), p["stock_note"],
                          num_item(p["stock_main"]), num_item(p["stock_office"]), num_item(p["stock_bn"]),
                          date_item(p["last_out"])])
             ids.append(p["id"])
@@ -141,12 +145,14 @@ class StockPage(Page):
         self.table.blockSignals(True)
         fill_table(self.table, rows, ids=ids, colors=colors)
         only_editable(self.table, {NOTE})
+        header = self.table.horizontalHeader()
         for r in range(self.table.rowCount()):  # real names can be long; always show the rest on hover
             for col in (NAME, ZH, SPEC, VARIANT, CATEGORY):
                 item = self.table.item(r, col)
                 item.setToolTip(item.text())
         # capped so real (long) product names don't balloon the table width on their own
-        for col, width in ((NAME, 180), (ZH, 150), (SPEC, 100), (VARIANT, 90), (CATEGORY, 110), (UNIT, 60)):
+        for col, width in ((NAME, 180), (ZH, 150), (SPEC, 100), (VARIANT, 90), (UNIT, 60),
+                           (CATEGORY, header.sectionSizeHint(CATEGORY))):  # its title; hover to read a group in full
             self.table.setColumnWidth(col, min(self.table.columnWidth(col), width))
         self.table.setColumnWidth(NOTE, 160)  # long notes: elided, hover to read in full
         self.table.blockSignals(False)
@@ -154,12 +160,18 @@ class StockPage(Page):
         self.alarm.setText(t("stock.alarm_banner", count=low, level=fmt_qty(default)))
         self.alarm.setVisible(bool(low))
         self.summary.setText(t("stock.summary", count=len(rows), low=low, negative=negative))
-        for col in (COST, VALUE):
-            self.table.setColumnHidden(col, not priced)
+        self.table.setColumnHidden(VALUE, not priced)
         total = costs.stock_total(worth)
         self.costs.sync({currency for _q, cost, currency in worth if cost is not None} if priced else set())
         self.total.setVisible(priced)
         self.total.setText(cost_switch.total_text(self.ctx, "cost.stock_total", total, "cost.unpriced_products"))
+
+    def _value(self, stock, cost, currency):
+        """What the stock of a product is worth; hover to see its import price (no column of its own, 30/11/2026)."""
+        cell = cost_switch.item(self.ctx, costs.amount(stock, cost), currency)
+        if cost is not None:
+            cell.setToolTip(t("stock.cost_tip", price=cost_switch.item(self.ctx, cost, currency).text()))
+        return cell
 
     def _open(self, idx):
         if idx.column() != NOTE:  # the note cell is typed into instead

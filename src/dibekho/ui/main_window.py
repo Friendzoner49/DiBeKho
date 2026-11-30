@@ -4,6 +4,7 @@ import time
 from PySide6.QtCore import QByteArray, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QAction, QGuiApplication, QKeySequence
 from PySide6.QtWidgets import (
+    QAbstractItemView,
     QApplication,
     QFrame,
     QHBoxLayout,
@@ -19,7 +20,7 @@ from PySide6.QtWidgets import (
 )
 
 from dibekho import APP_NAME, __version__
-from dibekho.core import activity, deliveries, fx, inbox
+from dibekho.core import activity, deliveries, fx, inbox, watch
 from dibekho.core.cloud import approval
 from dibekho.core.cloud import backup as cloud_backup
 from dibekho.core.cloud import inbox as inbox_mod
@@ -55,6 +56,7 @@ class MainWindow(QMainWindow):
         super().__init__()
         self.ctx = ctx
         self._pulling = False
+        self._watch = watch.NoteWatch()  # new notes are read by themselves (core/watch.py)
         self._copies_asked = False  # the stored copies this computer lacks were asked from the cloud this run
         self._bg_done.connect(self._bg_finished)
         self.setWindowTitle(f"{APP_NAME} {__version__}")
@@ -158,6 +160,9 @@ class MainWindow(QMainWindow):
         self._inbox_timer = QTimer(self)
         self._inbox_timer.timeout.connect(self._inbox_tick)
         self._inbox_timer.start(INBOX_POLL)
+        self._watch_timer = QTimer(self)
+        self._watch_timer.timeout.connect(self._watch_tick)
+        self._watch_timer.start(watch.PERIOD * 1000)
         # cloud as the source of truth (docs/cloud/06): two-way sync in the background
         self.sync = SyncRunner(ctx, self._safe, lambda text: info(self, text), self)
         ctx.sync_runner = self.sync
@@ -229,14 +234,20 @@ class MainWindow(QMainWindow):
             except Exception as exc:
                 activity.log("error", f"currency: {type(exc).__name__}: {exc}")
 
-    def rescan(self, quiet: bool = False, allow_partial: bool = False):
+    def rescan(self, quiet: bool = False, allow_partial: bool = False, auto: bool = False):
         """Scan phieu-giao-hang/ and refresh everything. quiet=True: only notify if something changed.
-        allow_partial=True after 'Apply': waiting notes are imported with their approved lines."""
+        allow_partial=True after 'Apply': waiting notes are imported with their approved lines.
+        auto=True: the app's own scan of a new note, quiet, without a message box when it fails."""
+        quiet = quiet or auto
+        self._watch.scanning(self.ctx.ws)
         try:
             with activity.slow_watch("scan"):
                 result = deliveries.scan(self.ctx.conn, self.ctx.ws, allow_partial)
         except Exception as exc:
-            error(self, t("main.scan_failed", error=str(exc)))
+            if auto:
+                activity.log_exception("error", "automatic scan")
+            else:
+                error(self, t("main.scan_failed", error=str(exc)))
             return None
         self._last = result
         self._currencies()
@@ -438,6 +449,25 @@ class MainWindow(QMainWindow):
     def _safe(self) -> bool:
         """No dialog open and the user is not in the middle of typing on Cần xử lý or Kiểm kê."""
         return QApplication.activeModalWidget() is None and self.nav.currentRow() not in UNSAFE_PAGES
+
+    def _typing_in_table(self) -> bool:
+        """A cell is being typed in (a stock note): refreshing the table would throw the text away."""
+        editor = QApplication.focusWidget()
+        viewport = editor.parentWidget() if editor is not None else None
+        return viewport is not None and isinstance(viewport.parentWidget(), QAbstractItemView)
+
+    def _watch_tick(self) -> None:
+        """A new delivery note is ready in phieu-giao-hang/: read it, when nobody is in the middle of something
+        (otherwise at a later tick)."""
+        if self.ctx.conn is None:
+            return
+        try:
+            due = self._watch.due(self.ctx.conn, self.ctx.ws)
+        except Exception as exc:  # the folder is gone for a moment: never in the way
+            activity.log("error", f"watching the notes: {type(exc).__name__}: {exc}")
+            return
+        if due and self._safe() and not self._typing_in_table():
+            self.rescan(auto=True)
 
     def _inbox_tick(self) -> None:
         if not self.ctx.cfg.cloud_refresh_token:  # the cloud is not set up here (the customers): nothing to ask

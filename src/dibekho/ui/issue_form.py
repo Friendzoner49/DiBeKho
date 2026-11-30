@@ -34,10 +34,10 @@ from PySide6.QtWidgets import (
 )
 
 from dibekho import i18n
-from dibekho.core import activity, catalog, fx, issues
+from dibekho.core import activity, catalog, changes, fx, issues
 from dibekho.core.issues import IssueInput, IssueLineInput
 from dibekho.core.stock import BAC_NINH, MAIN, OFFICE, stock_levels
-from dibekho.core.text import fmt_money, fmt_qty
+from dibekho.core.text import clean, fmt_money, fmt_qty
 from dibekho.i18n import t
 from dibekho.ui.common import (
     RED,
@@ -45,6 +45,7 @@ from dibekho.ui.common import (
     NoWheelDate,
     NoWheelSpin,
     ask,
+    changes_text,
     error,
     fit_window,
     from_qdate,
@@ -492,7 +493,7 @@ class IssueForm(QDialog):
     def _pick_existing(self, row: _Row):
         from dibekho.ui.pending_page import ProductPicker
 
-        product_id = ProductPicker(self.ctx, self).choose()
+        product_id = ProductPicker(self.ctx, self, self.data().customer_name).choose()
         if not product_id:
             return
         if product_id not in self.products:  # a product no longer in use: still allowed, shown like the others
@@ -537,6 +538,23 @@ class IssueForm(QDialog):
         if any(ln.new for ln in data.filled()):
             text += "\n\n" + t("issue.confirm_new")
         return text
+
+    def _changes(self, data: IssueInput) -> list:
+        def head(d: IssueInput):
+            return [(t("issue.date"), d.doc_date.strftime("%d/%m/%Y")), (t("issue.customer"), clean(d.customer_name)),
+                    (t("issue.phone"), clean(d.phone)), (t("issue.contact"), clean(d.contact)),
+                    (t("issue.address"), clean(d.address)), (t("col.tax_code"), clean(d.tax_code)),
+                    (t("col.email"), clean(d.email))]
+
+        def items(d: IssueInput):
+            return [changes.Item(
+                issues.new_key(ln.new) if ln.new else ln.product_id,
+                "★ " + ln.new.label() if ln.new else catalog.long_label(self.products[ln.product_id]),
+                [*((location_name(loc), fmt_qty(q) if q else "") for loc, q in ln.by_place()),
+                 (t("col.unit_price"), self._money(ln.unit_price) if ln.unit_price else ""),
+                 (t("col.note"), clean(ln.note))]) for ln in d.filled()]
+
+        return changes.compare(head(self.old), head(data), items(self.old), items(data))
 
     def _both(self, amount: float) -> str:
         """Before saving the user sees what is written: dong, or the yuan of the note and about how many dong."""
@@ -610,7 +628,10 @@ class IssueForm(QDialog):
         if data.doc_date > date.today() and not ask(self, t("receipt_form.future_date")):
             return
         title = t("issue.confirm_edit_title" if self.edit_doc else "issue.confirm_title")
-        if not ask(self, self._confirm_text(data), title):
+        text = self._confirm_text(data)
+        if self.old:  # first what the edit changes, then the whole note
+            text = changes_text(self._changes(data)) + "\n\n" + t("changes.after") + "\n" + text
+        if not ask(self, text, title):
             return
         activity.log("issue_edit" if self.edit_doc else "issue", f"{len(data.filled())} mặt hàng")
         self.ctx.log_action("issue_edit" if self.edit_doc else "issue_note")

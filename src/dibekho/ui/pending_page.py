@@ -19,7 +19,7 @@ from PySide6.QtWidgets import (
 )
 
 from dibekho import __version__, db
-from dibekho.core import activity, backup, catalog, deliveries, inbox, transfer
+from dibekho.core import activity, advice, backup, catalog, deliveries, inbox, transfer
 from dibekho.core.cloud import replica
 from dibekho.core.stock import set_location, stock_levels
 from dibekho.core.text import fmt_qty, matches_words, parse_number
@@ -535,7 +535,8 @@ class ProductPicker(QDialog):
     one long Vietnamese name and differ only there, which a single line of text cut off (tester log 07/11/2026:
     the wrong one picked again and again, a receipt abandoned when the product could not be found)."""
 
-    def __init__(self, ctx, parent=None):
+    def __init__(self, ctx, parent=None, customer: str = ""):
+        """customer: the name on the note being made, its own goods are offered first."""
         super().__init__(parent)
         self.setWindowTitle(t("pending.other_title"))
         fit_window(self, 1000, 600)
@@ -543,7 +544,12 @@ class ProductPicker(QDialog):
         self.search = QLineEdit()
         self.search.setPlaceholderText(t("pending.other_search"))
         lay.addWidget(self.search)
-        products = sorted(catalog.products(ctx.conn), key=lambda p: (len(p["code"]), p["code"]))
+        # the goods used most come first, in bold (user, 30/11/2026); the rest by code
+        often = {pid: i for i, pid in enumerate(advice.frequent(ctx.conn, customer))}
+        products = sorted(catalog.products(ctx.conn),
+                          key=lambda p: (often.get(p["id"], len(often)), len(p["code"]), p["code"]))
+        if often:
+            lay.addWidget(hint_label(t("pending.frequent_customer" if customer else "pending.frequent")))
         levels = stock_levels(ctx.conn)
         self.table = make_table([t("col.code"), t("col.product"), t("col.spec"), t("col.variant"), t("col.name_zh"),
                                  t("col.stock")], stretch=1)
@@ -552,6 +558,12 @@ class ProductPicker(QDialog):
                                  fmt_qty(levels.get(p["id"], 0))] for p in products],
                    ids=[p["id"] for p in products])
         self.table.setSortingEnabled(False)  # rows stay in the order of self._keys
+        for r in range(len(often)):
+            for c in range(self.table.columnCount()):
+                item = self.table.item(r, c)
+                font = item.font()
+                font.setBold(True)
+                item.setFont(font)
         self.table.setWordWrap(True)
         self.table.resizeRowsToContents()
         self._keys = [" ".join(str(p[k] or "") for k in ("code", "name_vi", "spec", "variant", "name_zh", "category"))
