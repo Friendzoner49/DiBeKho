@@ -214,6 +214,7 @@ function buildTable(into, cols, items, opts = {}) {
       tr.addEventListener("dblclick", (e) => { if (!e.target.closest("input, select, button")) opts.open(item); });
     }
   }
+  if (opts.after) opts.after(el);
   return el;
 }
 
@@ -531,6 +532,68 @@ function renderAll() {
 
 const isLow = (p) => lowDefault && stockOf(p.id).total < lowDefault;
 
+/* Ghim cột (customer, 30/11/2026): the ticked columns among the first three (Mã and the two names) stay on the left
+   while the table is scrolled sideways, so a name can be read across to its numbers. Kept per browser. */
+const PIN_KEY = "dibekho.stockPins";
+const PIN_LABELS = [["code", "col.code"], ["name", "stock.pin_name"], ["zh", "col.other_name"]];
+let stockPins = (() => { try { const v = store("localStorage").getItem(PIN_KEY); return v === null ? ["code"] : v.split(",").filter(Boolean); } catch (e) { return ["code"]; } })();
+let pinWatch = null;
+
+function pinBar() {
+  const bar = $("stock-pins");
+  if (bar.querySelector("input")) return;
+  for (const [key, label] of PIN_LABELS) {
+    const box = document.createElement("label");
+    box.className = "check";
+    box.title = tr("stock.pin_tip");
+    box.innerHTML = `<input type="checkbox" value="${key}"> <span data-i18n="${label}">${esc(tr(label))}</span>`;
+    const input = box.querySelector("input");
+    input.checked = stockPins.includes(key);
+    input.addEventListener("change", () => {
+      stockPins = [...bar.querySelectorAll("input:checked")].map((x) => x.value);
+      try { store("localStorage").setItem(PIN_KEY, stockPins.join(",")); } catch (e) { /* not kept */ }
+      const table = $("stock-table").querySelector("table");
+      if (table) applyPins(table);
+    });
+    bar.appendChild(box);
+  }
+}
+
+/** Sticky left of each ticked column = the widths of the ticked ones before it; one that would leave less than
+    120px for the rest of the table is not pinned. */
+function applyPins(table) {
+  const room = table.parentElement.clientWidth;
+  let left = 0;
+  PIN_LABELS.forEach(([key], i) => {
+    const cells = table.querySelectorAll(`tr > :nth-child(${i + 1})`);
+    if (!cells.length) return;
+    let on = stockPins.includes(key);
+    for (const c of cells) c.classList.toggle("pinned", on);
+    const width = cells[0].offsetWidth;
+    if (on && room && left + width > room - 120) {
+      on = false;
+      for (const c of cells) c.classList.remove("pinned");
+    }
+    for (const c of cells) {
+      c.classList.toggle("unpinned", !on);
+      c.style.left = on ? `${left}px` : "";
+    }
+    if (on) left += width;
+  });
+}
+
+/** The widths are known only once the table is on screen, and change with the window: watched, not measured once. */
+function watchPins(el) {
+  const table = el.querySelector("table");
+  if (pinWatch) pinWatch.disconnect();
+  applyPins(table);
+  if (typeof ResizeObserver !== "undefined") {
+    pinWatch = new ResizeObserver(() => applyPins(table));
+    pinWatch.observe(table);
+    pinWatch.observe(table.parentElement);
+  }
+}
+
 function renderStock() {
   const f = $("stock-filter").value, onlyLow = $("stock-low").checked;
   const all = activeProducts();
@@ -558,7 +621,7 @@ function renderStock() {
         (priced && price(p).cost !== null ? `<div class="pc-sub">${esc(tr("col.cost"))} ${esc(priceText(p))} · ${esc(tr("col.stock_value"))} ${esc(valueText(p))}</div>` : "") + "</div>" +
         `<div class="pc-total"><span>${fmtQty(s.total)}</span><small>${esc(p.unit || "")}</small></div></div>`;
     }).join("") + "</div>";
-  } else buildTable("stock-table", [
+  } else buildTable("stock-table", (pinBar(), [
     { label: tr("col.code"), get: (p) => p.code },
     { label: tr("col.product"), get: pn, cls: "wrap" },
     { label: tr("col.other_name"), get: pnOther, cls: "wrap" },
@@ -578,9 +641,9 @@ function renderStock() {
     { label: tr("place.2"), get: (p) => stockOf(p.id)[2], num: true, cls: "num", html: (p) => fmtQty(stockOf(p.id)[2]) },
     { label: tr("place.3"), get: (p) => stockOf(p.id)[3], num: true, cls: "num", html: (p) => fmtQty(stockOf(p.id)[3]) },
     { label: tr("col.last_out"), get: (p) => stockOf(p.id).lastOut || "" },
-  ], items, {
+  ]), items, {
     rowClass: (p) => (stockOf(p.id).total < 0 ? "neg" : isLow(p) ? "low" : ""),
-    select: "one", open: (p) => showProduct(p.id),
+    select: "one", open: (p) => showProduct(p.id), after: watchPins,
   });
   const low = all.filter(isLow).length, negative = all.filter((p) => stockOf(p.id).total < 0).length;
   $("stock-banner").classList.toggle("hidden", !low);
