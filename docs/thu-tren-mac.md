@@ -325,8 +325,8 @@ Khách báo: Chuyển hàng đã gõ số mà vẫn báo «Chưa nhập số lư
 
 ## 31. Rà toàn bộ so với bản Windows (30/11/2026)
 
-⚠ Mục 1 thay TOÀN BỘ dữ liệu chung. **Chỉ thử với Cloud thử, không thử trên Cloud của khách.**
-1. Cloud thử: để một gói `.dibekho` vào `input` → **Cần xử lý** → **Nhập dữ liệu**: hỏi 2 lần, cửa sổ chính mờ đi trong lúc thay, xong thì số phiếu đúng như gói, gói chuyển sang `input/da-xu-ly`, trang web và máy Windows thấy cùng dữ liệu, giá nhập còn đủ. Tắt mạng rồi thử lại: báo lỗi, dữ liệu không đổi. Tài khoản nhân viên: bị từ chối.
+⛔ Mục 1 thay TOÀN BỘ dữ liệu chung. **Bản `.dmg` từ CI hoặc Release luôn nối vào Cloud THẬT: KHÔNG bấm «Nhập dữ liệu» bằng bản đó.** Muốn thử mục 1: dùng một tài khoản macOS riêng (`config.json` và thư mục dữ liệu riêng), dựng bằng `env -u DIBEKHO_CLOUD_URL -u DIBEKHO_CLOUD_KEY bash scripts/make_app.sh`; cửa sổ đăng nhập phải hiện ô địa chỉ Cloud (không hiện thì dừng), rồi nhập địa chỉ của một dự án Supabase thử. Chưa có Cloud thử thì bỏ qua mục 1.
+1. Chỉ với bản dựng riêng ở trên: để một gói `.dibekho` vào `input` → **Cần xử lý** → **Nhập dữ liệu**: hỏi 2 lần, cửa sổ chính mờ đi trong lúc thay, xong thì số phiếu đúng như gói, gói chuyển sang `input/da-xu-ly`, trang web và máy Windows thấy cùng dữ liệu, giá nhập còn đủ. Tắt mạng rồi thử lại: báo lỗi, dữ liệu không đổi. Tài khoản nhân viên: bị từ chối.
 2. Phiếu tệ đọc lúc không có mạng và chưa có tỷ giá: có mạng lại, bấm **Quét lại phiếu**, số «≈ … ₫» hiện ra và được giữ nguyên về sau.
 3. Đổi tên thư mục DiBeKho (hoặc rút ổ USB) rồi mở app: hiện cảnh báo không thấy dữ liệu, chọn **Thoát**, đổi tên lại như cũ thì app mở bình thường, không phải đăng nhập lại.
 4. Sửa một dữ liệu rồi tắt app khi mạng tốt: mở Cài đặt → Cloud, thấy giờ sao lưu mới.
