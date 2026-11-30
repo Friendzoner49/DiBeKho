@@ -569,6 +569,8 @@ struct CountPage: View {
     @State private var place = Ledger.main
     /// typed counts at the place shown, by product
     @State private var counted: [Int64: String] = [:]
+    /// the columns pinned here, kept on this Mac (count_page: pinned_count)
+    @AppStorage("countPins") private var pins = ""
 
     static let countCol = 7, diffCol = 8, noteCol = 9
 
@@ -628,9 +630,12 @@ struct CountPage: View {
                 Button(t("count.counts_btn")) { Screens.history("stock_count", model) }
                 Spacer()
             }
+            PinTicks(pins: $pins)
             DataTable(
-                columns: [Column(title: t("col.code"), width: 70), Column(title: t("col.product"), width: 200),
-                          Column(title: t("col.name_zh"), width: 130), Column(title: t("col.spec"), width: 100),
+                columns: [Column(title: t("col.code"), width: 70),
+                          // capped: a very long name pinned would leave no room for the numbers beside it
+                          Column(title: t("col.product"), width: 200, cap: 260),
+                          Column(title: t("col.name_zh"), width: 130, cap: 180), Column(title: t("col.spec"), width: 100),
                           Column(title: t("col.variant"), width: 90), Column(title: t("col.unit"), width: 60),
                           Column(title: t("count.in_app_at", ["place": name]).replacingOccurrences(of: "\n", with: " "), width: 150, numeric: true),
                           Column(title: t("count.counted_at", ["place": name]).replacingOccurrences(of: "\n", with: " "), width: 160, numeric: true, editable: true),
@@ -648,9 +653,10 @@ struct CountPage: View {
                 },
                 redCells: red,
                 // count_page.py: columns as wide as their contents, Mặt hàng takes the room left, the table scrolls
-                // sideways (no pinned or squeezed columns there, unlike Chuyển hàng / Dùng thử)
+                // sideways (no squeezed columns there, unlike Dùng thử)
                 fitWidth: false,
-                sortable: false)
+                sortable: false,
+                pinned: PinTicks.columns(pins))
             HStack {
                 Text(t("count.summary", ["counted": String(typedCount), "total": String(products.count)]))
                 Spacer()

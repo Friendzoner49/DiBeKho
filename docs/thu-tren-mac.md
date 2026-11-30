@@ -311,3 +311,14 @@ Khách báo: Chuyển hàng đã gõ số mà vẫn báo «Chưa nhập số lư
 5. Phiếu **Khách trả lại**: không có ô giá nhập; cửa sổ phiếu tính theo giá nhập mới nhất; **Đơn giá trả lại** còn nguyên.
 6. Đăng nhập tài khoản nhân viên: không thấy giá nhập ở đâu; sửa một phiếu rồi chủ duyệt: giá không mất.
 7. Cloud: gõ giá trên Windows hoặc web, máy Mac nhận được (cần SQL 025).
+
+## 30. Chuyển hàng theo dòng, ghim cột ở Tồn kho (30/11/2026; ⚠ chưa biên dịch)
+
+1. Kiểm kê → **Chuyển hàng…**: bấm ô **Mặt hàng** của dòng 1 → cửa sổ tìm → gõ vài chữ → chọn. Có thêm dòng trống mới, «Đang có» đúng nơi chuyển đi.
+2. Đổi **Chuyển từ**: «Đang có» đổi theo; gõ nhiều hơn số có thì «Đang có» đỏ.
+3. Chọn lại mặt hàng đã có ở dòng khác: app báo đã có ở dòng nào. Bấm ✕ bỏ một dòng.
+4. Gõ số rồi bấm **Lưu phiếu chuyển** ngay (không Tab): hiện đúng câu hỏi lưu, đúng số.
+5. Mở một phiếu chuyển cũ → **Sửa phiếu…**: đủ các dòng và số cũ.
+6. Tồn kho → tick **Mã**, **Tên Việt**, **Tên Trung** → kéo bảng sang phải: các cột tick đứng yên bên trái, đúng hàng khi cuộn lên xuống, màu cam/đỏ đúng, bấm/nháy đúp trên cột ghim chọn/mở đúng mặt hàng, bấm tiêu đề cột ghim thì sắp xếp. Bỏ tick: hết ghim. Tắt mở app: còn nhớ.
+7. Tồn kho: không tick gì, kéo sang phải: cột **Tồn** vẫn đứng yên bên trái.
+8. Kiểm kê → tick tên → kéo sang phải; gõ số đếm, bấm vào tên đang ghim: số vừa gõ vẫn còn, bảng không tự cuộn về đầu.

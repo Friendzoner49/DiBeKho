@@ -11,7 +11,7 @@ enum Forms {
         guard model.writable else { UI.error(Texts.notOpen); return false }
         let title = t(docId == nil ? "transfer.title" : "transfer.title_edit")
         return Windows.show(title, width: 1000, height: 620, modal: true) { _ in
-            MoveDialog(model: model, mode: .transfer, docId: docId)
+            TransferForm(model: model, docId: docId)
         }
     }
 
@@ -20,7 +20,7 @@ enum Forms {
     static func trial(_ model: AppModel) -> Bool {
         guard model.writable else { UI.error(Texts.notOpen); return false }
         return Windows.show(t("trial.title"), width: 1000, height: 620, modal: true) { _ in
-            MoveDialog(model: model, mode: .trial, docId: nil)
+            TrialDialog(model: model)
         }
     }
 
@@ -93,18 +93,13 @@ enum Forms {
     }
 }
 
-/// Chuyển hàng and Xuất dùng thử: the active products, what each place has, a yellow column to type quantities.
-struct MoveDialog: View {
-    enum Mode { case transfer, trial }
-
+/// Xuất dùng thử: the active products, what each place has, a yellow column to type quantities.
+struct TrialDialog: View {
     @ObservedObject var model: AppModel
-    let mode: Mode
-    let docId: Int64?
     @EnvironmentObject var box: WindowBox
 
     @State private var date = Dates.today
     @State private var from = Ledger.main
-    @State private var to = Ledger.office
     @State private var note = ""
     @State private var typed: [Int64: String] = [:]
     @State private var products: [Product] = []
@@ -115,29 +110,18 @@ struct MoveDialog: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Hint(t(mode == .transfer ? "transfer.hint" : "trial.hint"))
+            Hint(t("trial.hint"))
             Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 6) {
                 GridRow {
-                    Text(t(mode == .transfer ? "transfer.date" : "trial.date") + ":")
+                    Text(t("trial.date") + ":")
                     DateBox(iso: $date)
                 }
                 GridRow {
-                    Text(t(mode == .transfer ? "transfer.from" : "trial.location") + ":")
+                    Text(t("trial.location") + ":")
                     LocationPicker(selection: Binding(get: { from }, set: { value in
                         UI.endTyping()  // before the table is drawn again for the other place
                         from = value
-                        if mode == .transfer && to == value { to = Ledger.locations.first { $0 != value }! }
                     }), wide: true)
-                }
-                if mode == .transfer {
-                    GridRow {
-                        Text(t("transfer.to") + ":")
-                        LocationPicker(selection: Binding(get: { to }, set: { value in
-                            UI.endTyping()
-                            to = value
-                            if from == value { from = Ledger.locations.first { $0 != value }! }
-                        }), wide: true)
-                    }
                 }
                 GridRow {
                     Text(t("col.note") + ":")
@@ -149,8 +133,8 @@ struct MoveDialog: View {
                           Column(title: t("col.name_zh"), width: 120), Column(title: t("col.spec"), width: 100),
                           Column(title: t("col.variant"), width: 90), Column(title: t("col.unit"), width: 60),
                           Column(title: t("col.category"), width: 100),
-                          Column(title: oneLine(mode == .transfer ? "transfer.available" : "trial.available"), width: 130, numeric: true),
-                          Column(title: oneLine(mode == .transfer ? "transfer.qty" : "trial.qty"), width: 120, numeric: true, editable: true)],
+                          Column(title: oneLine("trial.available"), width: 130, numeric: true),
+                          Column(title: oneLine("trial.qty"), width: 120, numeric: true, editable: true)],
                 rows: products.map { p in
                     [p.code, p.nameVi, p.nameZh, p.spec, p.variant, p.unit, p.category,
                      Format.quantity(levels[.init(p.id, from)] ?? 0), typed[p.id] ?? ""]
@@ -163,7 +147,7 @@ struct MoveDialog: View {
             HStack {
                 // Lưu phiếu… then Huỷ bỏ, at the right (count_page.py QDialogButtonBox)
                 Spacer()
-                Button(t(mode == .transfer ? "transfer.save" : "trial.save")) { UI.afterTyping { save() } }
+                Button(t("trial.save")) { UI.afterTyping { save() } }
                 Button(t("btn.cancel")) { box.close() }
             }
         }
@@ -175,32 +159,8 @@ struct MoveDialog: View {
     private func load() {
         guard !loaded else { return }
         loaded = true
-        var list = model.read { try Catalog.products($0) } ?? []
+        products = model.read { try Catalog.products($0) } ?? []
         levels = model.read { try Ledger.levelsByPlace($0) } ?? [:]
-        guard let docId, let head = model.read({ try Lookup.documentHead($0, id: docId) }) ?? nil else {
-            products = list
-            return
-        }
-        // as if this transfer had not happened yet, so editing its own quantities never looks short
-        let src: Int64 = head["location_id"] ?? Ledger.main
-        let dst: Int64 = head["to_location_id"] ?? Ledger.office
-        from = src
-        to = dst
-        date = head["doc_date"] ?? Dates.today
-        note = head["note"] ?? ""
-        let lines = model.read { try OrderQueries.lines($0, docId: docId) } ?? []
-        for ln in lines {
-            let pid: Int64 = ln["product_id"]
-            let qty: Double = ln["qty"] ?? 0
-            levels[.init(pid, src), default: 0] += qty
-            levels[.init(pid, dst), default: 0] -= qty
-            typed[pid] = typedNumber(qty)
-        }
-        // a product the old transfer carried but since set to Ngừng dùng must still show up to edit
-        let have = Set(list.map(\.id))
-        let all = model.read { try Catalog.products($0, includeInactive: true) } ?? []
-        list += all.filter { typed[$0.id] != nil && !have.contains($0.id) }
-        products = list
     }
 
     private func save() {
@@ -208,37 +168,19 @@ struct MoveDialog: View {
             guard let v = typed[p.id].flatMap(parseNumber), v != 0 else { return nil }
             return (p, v)
         }
-        if quantities.isEmpty || quantities.contains(where: { $0.1 < 0 }) {
-            return UI.error(t(mode == .transfer ? "transfer.nothing" : "trial.nothing"))
-        }
+        if quantities.isEmpty || quantities.contains(where: { $0.1 < 0 }) { return UI.error(t("trial.nothing")) }
         let lines = quantities.map { p, q in "• \(p.longLabel): \(Format.quantity(q)) \(p.unit)".trimmingCharacters(in: .whitespaces) }
             .joined(separator: "\n")
         let short = quantities.filter { $0.1 > (levels[.init($0.0.id, from)] ?? 0) + 1e-9 }.map(\.0.longLabel)
-        var text: String
-        if mode == .transfer {
-            text = t("transfer.confirm", ["src": UI.locationName(from), "dst": UI.locationName(to), "lines": lines])
-            if !short.isEmpty {
-                text += "\n\n" + t("transfer.confirm_short", ["place": UI.locationName(from), "names": short.joined(separator: ", ")])
-            }
-        } else {
-            text = t("trial.confirm", ["place": UI.locationName(from), "lines": lines])
-            if !short.isEmpty {
-                text += "\n\n" + t("trial.confirm_short", ["place": UI.locationName(from), "names": short.joined(separator: ", ")])
-            }
+        var text = t("trial.confirm", ["place": UI.locationName(from), "lines": lines])
+        if !short.isEmpty {
+            text += "\n\n" + t("trial.confirm_short", ["place": UI.locationName(from), "names": short.joined(separator: ", ")])
         }
         guard UI.ask(text) else { return }
         let ledger = quantities.map { LedgerLine($0.0.id, $0.1) }
-        let (day, src, dst, memo, replaces) = (date, from, to, note.trimmingCharacters(in: .whitespaces), docId)
-        let done: Int64?
-        if mode == .transfer {
-            done = model.write(replaces == nil ? "transfer" : "transfer_edit") {
-                try Ledger.transfer($0, date: day, from: src, to: dst, lines: ledger, note: memo, replaces: replaces)
-            }
-        } else {
-            done = model.write("trial_use") { try Ledger.trialUse($0, date: day, locationId: src, lines: ledger, note: memo) }
-        }
-        if done != nil {
-            UI.info(t(mode == .transfer ? "transfer.saved" : "trial.saved"))
+        let (day, src, memo) = (date, from, note.trimmingCharacters(in: .whitespaces))
+        if model.write("trial_use", { try Ledger.trialUse($0, date: day, locationId: src, lines: ledger, note: memo) }) != nil {
+            UI.info(t("trial.saved"))
             box.close(accepted: true)
         }
     }

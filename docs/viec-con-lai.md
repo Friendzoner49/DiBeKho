@@ -18,8 +18,7 @@ bằng Excel/Numbers, in A4, gõ Telex, khoá chung với bản Python, ⌘Q gi�
 
 ## Câu hỏi đang chờ anh/chị trả lời
 
-1. **Cột Tồn chưa ghim** (bảng Tồn kho co các cột theo bề rộng cửa sổ nên luôn thấy Tồn). Chấp nhận, hay làm ghim thật
-   như bản Python (một bảng phụ dính mép, đồng bộ cuộn)?
+1. (đã quyết 30/11/2026: cột Tồn ghim như bản Python.)
 2. **Lỗi bản Python #1:** `deliveries._is_done()` trả số id thay vì đúng/sai → phiếu "Giữ bản cũ" chuyển qua lại giữa
    `phieu-giao-hang` và `da-xu-ly` mỗi lần quét. Vá: `bool(...)` + 1 test.
 3. **Lỗi bản Python #2:** `excel/receipt.py` ghi ngày `DD/MM/YYYY` (D hoa) → Quick Look/Numbers trên Mac hiện `319/11/2026`.
@@ -216,3 +215,5 @@ So mọi khoá chữ bản Python dùng ở `ui/*.py` và `app.py` với code Sw
 - 29/11/2026: giá trị ước tính của phiếu hàng về như Python (`Receipts.latestPrices`/`lineValues`/`listValues`, cột ở danh sách và cửa sổ phiếu; golden `latest_prices`, `receipt_values`). CI xanh 29/11 (run 46201831639). Web làm cùng ngày.
 - 29/11/2026 (sau 0.6.10): phiếu Khách trả lại cũng ước tính theo giá đơn mới nhất như phiếu khác (`Receipts.lineValues` bỏ `source`/`currency`); bỏ chuỗi `receipt_value.refund`; doanh thu vẫn trừ giá trả lại đã lưu. Đã sinh lại golden. ⚠ chưa biên dịch.
 - 29/11/2026 (0.7.0, theo Python `3671840`..`9075b5b`): **giá nhập** — `Costs.swift`, bảng `receipt_costs` (migration 014, SQL 025), tỷ giá USD, `CostViews.swift`; bỏ phần «Giá trị ước tính». Sửa luôn lỗi có sẵn: số nạp lại vào ô gõ có dấu chấm hàng nghìn (`typedNumber`). ⚠ chưa biên dịch, chưa chạy CI; `swift_lint.py`, `check_golden_notes.py` sạch. ⚠ `anh-ban-goc/` chưa chụp lại.
+- 30/11/2026 (theo Python): **Chuyển hàng** mỗi mặt hàng một dòng, chọn bằng cửa sổ tìm như Phiếu xuất kho (`TransferForm.swift`; `MoveDialog` còn lại là `TrialDialog`); chuỗi mới `transfer.need_product`, `transfer.need_qty`, `transfer.hint` đổi. **Tồn kho** có dòng «Ghim cột:» (Mã, Tên Việt, Tên Trung; nhớ trong UserDefaults `stockPins`; `PinnedColumns.swift`). Đã sinh lại golden. ⚠ chưa biên dịch, chưa chạy CI; `swift_lint.py`, `check_golden_notes.py` sạch. ⚠ Bấm thật `transfer-qty-then-save` trong CI thay bằng ảnh `transfer-rows`: sau lần CI đầu đọc toạ độ trên ảnh rồi viết lại kịch bản gõ số → Lưu.
+- 30/11/2026 (chủ dự án chọn): Tồn kho ghim luôn cột **Tồn**; **Kiểm kê** cũng có «Ghim cột:» (`PinTicks.swift`, UserDefaults `countPins`; web và Python làm cùng). CI chụp `01b-stock-pins`, `05b-count-pins`.

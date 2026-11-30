@@ -117,6 +117,8 @@ struct StockPage: View {
     @ObservedObject var model: AppModel
     @State private var category = ""
     @State private var onlyLow = false
+    /// the columns the user pinned ("code,name,zh"), kept on this Mac (stock_page.PINNABLE)
+    @AppStorage("stockPins") private var pins = ""
 
     var body: some View {
         let level = model.lowLevel
@@ -173,6 +175,7 @@ struct StockPage: View {
                 .frame(width: 180 * UI.scale)
                 Toggle(t("stock.only_low"), isOn: $onlyLow)
             }
+            PinTicks(pins: $pins)
             if model.queue != nil && model.stock.isEmpty {
                 Text(t("stock.empty_hint")).padding(8).frame(maxWidth: .infinity, alignment: .leading)
                     .background(RoundedRectangle(cornerRadius: 6).fill(UI.banner))
@@ -197,7 +200,9 @@ struct StockPage: View {
                     let id = rows[row].id
                     model.write("stock_note") { try Catalog.saveStockNote($0, productId: id, text: text) }
                 },
-                fitWidth: false)
+                fitWidth: false,
+                // Tồn (the 8th column) sticks too, as in the Python app
+                pinned: PinTicks.columns(pins) + [7])
         }
     }
 }

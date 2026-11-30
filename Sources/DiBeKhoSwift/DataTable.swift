@@ -43,6 +43,8 @@ struct DataTable: NSViewRepresentable {
     var stretch: Int? = 1
     /// right click on a row (its index in rows): the menu's items, title and action; none: no menu for that row
     var rowMenu: ((Int) -> [(String, () -> Void)])? = nil
+    /// columns kept in view when the table is scrolled sideways (PinnedColumns.swift); only with fitWidth false
+    var pinned: [Int] = []
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
@@ -86,6 +88,7 @@ struct DataTable: NSViewRepresentable {
         scroll.hasVerticalScroller = true
         scroll.hasHorizontalScroller = true
         scroll.autohidesScrollers = false
+        context.coordinator.panes.attach(host: scroll, table: table)
         if fitWidth && columns.contains(where: \.editable) {
             // a table with yellow cells to type in shares the visible width between its columns, so those cells are
             // always in sight (the Python app pins them to the right edge)
@@ -128,15 +131,18 @@ struct DataTable: NSViewRepresentable {
                 // typed in keeps the keyboard
                 let shown = changed.compactMap { coordinator.order.isEmpty ? $0 : coordinator.order.firstIndex(of: $0) }
                 coordinator.table?.reloadData(forRowIndexes: IndexSet(shown), columnIndexes: IndexSet(columns.indices))
+                coordinator.panes.reload()
             } else {
                 coordinator.reloadKeepingSelection()
                 if measure && !rows.isEmpty { coordinator.fitContents() }
             }
         }
+        coordinator.panes.set(pinned, owner: coordinator, doubleAction: #selector(Coordinator.doubleClicked(_:)))
     }
 
     @MainActor
     final class Coordinator: NSObject, NSTableViewDataSource, NSTableViewDelegate, NSTextFieldDelegate, NSMenuDelegate {
+        let panes = PinnedPanes()
         var rowMenu: ((Int) -> [(String, () -> Void)])?
         private var menuActions: [() -> Void] = []
 
@@ -229,6 +235,7 @@ struct DataTable: NSViewRepresentable {
             let before = table.selectedRow >= 0 ? dataRow(table.selectedRow) : nil
             resort()
             table.reloadData()
+            panes.reload()
             guard let before, before < rows.count else { return }
             let shown = order.isEmpty ? before : (order.firstIndex(of: before) ?? before)
             if table.selectedRow != shown {
@@ -240,6 +247,10 @@ struct DataTable: NSViewRepresentable {
         }
 
         func tableView(_ tableView: NSTableView, sortDescriptorsDidChange oldDescriptors: [NSSortDescriptor]) {
+            if tableView !== table {  // a title clicked on a pinned column: the table sorts, and tells us again
+                table?.sortDescriptors = tableView.sortDescriptors
+                return
+            }
             reloadKeepingSelection()
         }
 
@@ -302,7 +313,8 @@ struct DataTable: NSViewRepresentable {
 
         @objc func doubleClicked(_ sender: NSTableView) {
             let row = sender.clickedRow
-            let column = sender.clickedColumn
+            // a pinned column's table has one column, never an editable one
+            let column = sender === table ? sender.clickedColumn : -1
             if column >= 0 && column < columns.count && columns[column].editable { return }
             if row >= 0 && row < rows.count { onOpen?(dataRow(row)) }
         }
@@ -311,6 +323,14 @@ struct DataTable: NSViewRepresentable {
 
         func tableViewSelectionDidChange(_ notification: Notification) {
             guard let table else { return }
+            if let pane = notification.object as? NSTableView, pane !== table {
+                // a row clicked on a pinned column is selected in the table, which then tells the parent
+                if pane.selectedRowIndexes != table.selectedRowIndexes {
+                    table.selectRowIndexes(pane.selectedRowIndexes, byExtendingSelection: false)
+                }
+                return
+            }
+            panes.select()
             onSelect?(table.selectedRow >= 0 ? dataRow(table.selectedRow) : nil)
             onSelectMany?(table.selectedRowIndexes.map { dataRow($0) })
         }

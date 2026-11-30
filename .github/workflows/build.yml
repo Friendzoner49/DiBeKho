@@ -79,6 +79,13 @@ jobs:
             sleep 1
           }
           shoot stock "" 01-stock
+          # Tồn kho with Mã and both names pinned, scrolled to the right end
+          defaults write io.github.friendzoner49.dibekho-swift stockPins -string code,name,zh
+          DIBEKHO_PIN_SCROLL=1 shoot stock "" 01b-stock-pins
+          defaults delete io.github.friendzoner49.dibekho-swift stockPins
+          defaults write io.github.friendzoner49.dibekho-swift countPins -string code,zh
+          DIBEKHO_PIN_SCROLL=1 shoot count "" 05b-count-pins
+          defaults delete io.github.friendzoner49.dibekho-swift countPins
           shoot pending "" 02-pending "$PWD/Tests/DiBeKhoCoreTests/ScanNotes"
           shoot search "" 03-search
           shoot receipts "" 04-receipts
@@ -140,8 +147,8 @@ jobs:
           bash tools/ci_dialogs.sh issue new-customer click 896 194 wait 2 paste "Khách Thử" wait 1 shot 1
           # Chuyển hàng / Dùng thử: a quantity typed in its yellow cell, then the save button at once (no Tab, no
           # Return): the question «Lưu phiếu…?» must come, not «Chưa nhập số lượng nào» (customer, 28/11/2026)
-          bash tools/ci_dialogs.sh transfer transfer-qty-then-save wait 1 shot 0 click 908 295 wait 1 click 908 295 wait 1 \
-            paste 3 wait 1 shot 1 click 819 658 wait 2 shot 2 return wait 2 shot 3
+          # Chuyển hàng is a line per product since 30/11/2026: a picture only, until the places to click are read off it
+          bash tools/ci_dialogs.sh transfer transfer-rows wait 1 shot 0
           bash tools/ci_dialogs.sh trial trial-qty-then-save wait 1 shot 0 click 908 295 wait 1 click 908 295 wait 1 \
             paste 3 wait 1 shot 1 click 819 658 wait 2 shot 2
           # a dialog opened by a button of a page (Kiểm kê → Chuyển…): its list and buttons alive
