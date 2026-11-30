@@ -284,7 +284,7 @@ For goods carried from one place to the other, e.g. 5 boxes of paint from the ma
 
 1. Open **Stock count**, click **Transfer…** (top right).
 2. Choose the **Date**, **From** and **To** (always two different places; any two of the three).
-3. **On hand at the source** shows what is there. Type the quantity in the yellow **Quantity to move** column for each product carried. The table also shows **Chinese name** and **Category**, to tell apart products that differ only in their Chinese name; the **On hand…** and **Quantity to move** columns stay pinned on the right while you scroll, so they are always easy to see and type into.
+3. On each row click the **Product** box (**— Click to choose a product —**): a search window opens; type a few letters of the Vietnamese or Chinese name, the code or the packing and double-click the product (as on the goods-out note). **On hand at the source** shows what is there; type the quantity in the yellow **Quantity to move** box. For more products use the next empty row or **＋ Add row**; **✕** removes a row. A product stands on one row only.
 4. (Optional) type a **Note**.
 5. Click **Save transfer**, read the summary and agree. Transfers get codes **CH001, CH002…**
 

@@ -284,7 +284,7 @@ Dùng khi mang hàng từ nơi này sang nơi kia, ví dụ chở 5 thùng sơn 
 
 1. Vào **Kiểm kê**, bấm **Chuyển hàng…** (góc phải).
 2. Chọn **Ngày chuyển**, **Chuyển từ** và **Chuyển đến** (hai nơi luôn khác nhau; có thể là hai trong ba nơi bất kỳ).
-3. Cột **Đang có ở nơi chuyển đi** cho biết số hiện có. Gõ số lượng vào cột vàng **Số lượng chuyển** cho từng mặt hàng mang đi. Bảng có thêm cột **Tên Trung** và **Nhóm hàng** để phân biệt các mặt hàng chỉ khác nhau ở tên Trung; hai cột **Đang có…** và **Số lượng chuyển** tự ghim bên phải khi kéo bảng sang ngang, tiện nhìn và nhập số.
+3. Trên mỗi dòng, bấm ô **Mặt hàng** (**— Bấm để chọn mặt hàng —**): cửa sổ tìm hiện ra, gõ vài chữ tên Việt, tên Trung, mã hoặc quy cách rồi nháy đúp mặt hàng cần chuyển (giống **Phiếu xuất kho**). Cột **Đang có ở nơi chuyển đi** cho biết số hiện có; gõ số lượng vào ô vàng **Số lượng chuyển**. Cần thêm mặt hàng thì chọn ở dòng trống kế tiếp hoặc bấm **＋ Thêm dòng**; bỏ một dòng bằng nút **✕**. Mỗi mặt hàng chỉ nằm trên một dòng.
 4. (Tuỳ chọn) gõ **Ghi chú**.
 5. Bấm **Lưu phiếu chuyển**, đọc tóm tắt và đồng ý. Phiếu có mã **CH001, CH002…**
 

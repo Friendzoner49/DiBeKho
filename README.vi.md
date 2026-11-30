@@ -162,7 +162,7 @@ File hàng về dạng cũ (file mẫu đã điền) vẫn nhập được bằn
 
 Vào **Kiểm kê**, chọn ngày và nơi đang đếm ở ô **Đếm ở:**, gõ số đếm thực tế vào cột vàng **Đếm được: <nơi đó>**, bấm **Lưu kiểm kê**. Mỗi nơi đếm riêng; mặt hàng để trống thì giữ nguyên. App chỉ ghi phần chênh lệch giữa số đếm và số trên app, nên lịch sử vẫn rõ ràng. Có cột **Tên Trung** để phân biệt mặt hàng trùng tên mà không nhớ mã SP.
 
-- **Chuyển hàng…**: mang hàng giữa các nơi (Kho tổng, Văn phòng Hà Nội, Văn phòng Bắc Ninh). Chọn nơi chuyển đi, nơi nhận, gõ số lượng (cột Tên Trung, Nhóm hàng giúp phân biệt mặt hàng giống nhau; 2 cột số lượng tự ghim bên phải) rồi bấm **Lưu phiếu chuyển**. Tổng tồn không đổi, chỉ đổi số ở từng nơi (phiếu CH001, CH002…).
+- **Chuyển hàng…**: mang hàng giữa các nơi (Kho tổng, Văn phòng Hà Nội, Văn phòng Bắc Ninh). Chọn nơi chuyển đi, nơi nhận; mỗi dòng bấm ô **Mặt hàng** để tìm và chọn, gõ số lượng rồi bấm **Lưu phiếu chuyển**. Tổng tồn không đổi, chỉ đổi số ở từng nơi (phiếu CH001, CH002…).
 - Cột **Ghi chú tồn kho** (giống ở trang Tồn kho): nháy đúp để ghi, ví dụ "3 thùng in lệch, 2 thùng hết hạn 12/2026". Ghi chú được lưu ngay, đi theo gói dữ liệu sang máy khác và có trong file Excel.
 - Nút **Phiếu chuyển hàng…** và **Phiếu kiểm kê…** liệt kê các lần đã làm trước đó; nháy đúp để xem, phiếu chuyển hàng còn **Sửa…** được (mở lại để sửa mặt hàng/số lượng, phiếu cũ vẫn giữ trong lịch sử).
 

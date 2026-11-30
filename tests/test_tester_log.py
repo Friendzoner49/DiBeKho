@@ -81,8 +81,7 @@ def test_enter_in_a_quantity_never_saves_the_receipt(app, ws, monkeypatch):
     form.close()
 
 
-@pytest.mark.parametrize("kind", ["transfer", "trial"])
-def test_enter_in_transfer_and_trial_never_saves(app, ws, monkeypatch, kind):
+def test_enter_in_trial_never_saves(app, ws, monkeypatch):
     import dibekho.ui.count_page as cp
 
     asked = []
@@ -90,7 +89,7 @@ def test_enter_in_transfer_and_trial_never_saves(app, ws, monkeypatch, kind):
     monkeypatch.setattr(cp, "error", lambda *a, **k: asked.append(a))
     ctx = _ctx(ws)
     _same_name_products(ctx.conn)
-    dlg, col = (cp.TransferDialog(ctx), cp.TRANS_QTY) if kind == "transfer" else (cp.TrialUseDialog(ctx), cp.TRIAL_QTY)
+    dlg, col = cp.TrialUseDialog(ctx), cp.TRIAL_QTY
     dlg.show()
     dlg.table.setFocus()
     dlg.table.setCurrentCell(0, col)

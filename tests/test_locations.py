@@ -503,8 +503,8 @@ def test_screens_places_notes_and_alarm(app, ws, monkeypatch):
     assert places(ctx.conn, paint) == (39, -3)
 
     dlg = count_mod.TransferDialog(ctx, win)
-    r = next(r for r in range(dlg.table.rowCount()) if dlg.table.item(r, 0).data(count_mod.Qt.UserRole) == paint)
-    dlg.table.item(r, count_mod.TRANS_QTY).setText("4")
+    dlg.rows[0].product_id = paint
+    dlg.rows[0].qty.setValue(4)
     dlg.save()
     assert places(ctx.conn, paint) == (35, 1)
 
@@ -719,8 +719,8 @@ def test_transfer_dialog_prefills_and_saves_an_edit(app, ws, monkeypatch):
 
     monkeypatch.setattr(count_mod, "ask", lambda *a, **k: True)
     monkeypatch.setattr(count_mod, "info", lambda *a, **k: None)
-    r = next(r for r in range(dlg.table.rowCount()) if dlg.table.item(r, 0).data(count_mod.Qt.UserRole) == paint)
-    dlg.table.item(r, count_mod.TRANS_QTY).setText("18")
+    assert dlg.rows[0].product_id == paint and len(dlg.rows) == 2  # the old line and one empty row
+    dlg.rows[0].qty.setValue(18)
     dlg.save()
     assert places(ctx.conn, paint) == (2, 18)
     old = ctx.conn.execute("SELECT status, code FROM documents WHERE id = ?", (t_id,)).fetchone()
@@ -734,7 +734,7 @@ def test_transfer_dialog_prefills_and_saves_an_edit(app, ws, monkeypatch):
 def test_transfer_dialog_prefills_the_other_direction_too(app, ws):
     """Office -> Kho tổng (not the combos' own default Kho tổng -> Office): setting from_loc to a value that
     differs from its default fires currentIndexChanged while the dialog is still being built -- must not
-    reach _fill() before self.table/self.products exist."""
+    reach the rows before self.table exists."""
     import dibekho.ui.count_page as count_mod
 
     make_note(ws.deliveries / "a.xlsx", code="1", lines=[PAINT])
@@ -767,9 +767,9 @@ def test_the_opened_editor_has_the_input_method_off(app, ws):
     ctx, win = window(ws)
     known(ctx.conn, ws)
     paint = ctx.conn.execute("SELECT id FROM products WHERE name_zh = '背水涂'").fetchone()[0]
-    dlg = count_mod.TransferDialog(ctx, win)
+    dlg = count_mod.TrialUseDialog(ctx, win)
     r = next(r for r in range(dlg.table.rowCount()) if dlg.table.item(r, 0).data(count_mod.Qt.UserRole) == paint)
-    index = dlg.frozen.model().index(r, count_mod.TRANS_QTY)
+    index = dlg.frozen.model().index(r, count_mod.TRIAL_QTY)
     dlg.frozen.setCurrentIndex(index)
     dlg.frozen.edit(index)
     editor = dlg.frozen.viewport().findChild(QLineEdit)
@@ -794,59 +794,27 @@ def test_current_cell_turns_off_input_method_on_the_view_itself(app, ws):
     ctx, win = window(ws)
     known(ctx.conn, ws)
     paint = ctx.conn.execute("SELECT id FROM products WHERE name_zh = '背水涂'").fetchone()[0]
-    dlg = count_mod.TransferDialog(ctx, win)
+    dlg = count_mod.TrialUseDialog(ctx, win)
     r = next(r for r in range(dlg.table.rowCount()) if dlg.table.item(r, 0).data(count_mod.Qt.UserRole) == paint)
 
-    dlg.table.setCurrentCell(r, count_mod.TRANS_QTY)
+    dlg.table.setCurrentCell(r, count_mod.TRIAL_QTY)
     assert dlg.table.testAttribute(count_mod.Qt.WA_InputMethodEnabled) is False
-    dlg.frozen.setCurrentIndex(dlg.frozen.model().index(r, count_mod.TRANS_QTY))
+    dlg.frozen.setCurrentIndex(dlg.frozen.model().index(r, count_mod.TRIAL_QTY))
     assert dlg.frozen.testAttribute(count_mod.Qt.WA_InputMethodEnabled) is False
 
-    dlg.table.setCurrentCell(r, count_mod.TRANS_CODE)  # not a numeric column: IME must come back
+    dlg.table.setCurrentCell(r, count_mod.TRIAL_CODE)  # not a numeric column: IME must come back
     assert dlg.table.testAttribute(count_mod.Qt.WA_InputMethodEnabled) is True
     win.close()
 
 
-def test_frozen_qty_editor_does_not_leak_a_keystroke_into_the_host_table(app, ws):
+def test_trial_use_frozen_qty_editor_does_not_double_either(app, ws):
     """29/10/2026: DIBEKHO_KEYLOG on the customer's Mac showed the SAME keystroke reaching two different
-    QLineEdit editors -- one in the pinned FrozenColumns overlay (TRANS_QTY, editable=True) and one in the
+    QLineEdit editors -- one in the pinned FrozenColumns overlay (the quantity, editable=True) and one in the
     host Table underneath it. On AnyKeyPressed, QAbstractItemView.keyPressEvent opens an editor, forwards
     the key to it, then ignores the event so it propagates to the parent widget -- and FrozenColumns' parent
     IS the host Table (`super().__init__(table)`), which shares the same current index and edit triggers, so
     it opens a SECOND editor and processes the same key again. Earlier tests opened editors programmatically
     (dlg.frozen.edit(index)), bypassing keyPressEvent/propagation entirely, so this never showed up."""
-    from PySide6.QtTest import QTest
-    from PySide6.QtWidgets import QLineEdit
-
-    import dibekho.ui.count_page as count_mod
-
-    make_note(ws.deliveries / "a.xlsx", code="1", lines=[PAINT])
-    ctx, win = window(ws)
-    known(ctx.conn, ws)
-    paint = ctx.conn.execute("SELECT id FROM products WHERE name_zh = '背水涂'").fetchone()[0]
-    dlg = count_mod.TransferDialog(ctx, win)
-    dlg.resize(500, 400)  # narrow enough that the pinned overlay actually shows (scrolling needed)
-    dlg.show()
-    app.processEvents()
-    assert dlg.frozen.isVisible()
-    r = next(r for r in range(dlg.table.rowCount()) if dlg.table.item(r, 0).data(count_mod.Qt.UserRole) == paint)
-
-    dlg.frozen.setCurrentIndex(dlg.frozen.model().index(r, count_mod.TRANS_QTY))
-    QTest.keyClicks(dlg.frozen, "1")  # goes through notify(), propagating like a real click-then-type does
-    app.processEvents()
-    editors = dlg.table.viewport().findChildren(QLineEdit) + dlg.frozen.viewport().findChildren(QLineEdit)
-    assert len(editors) <= 1  # must not have opened a second, independent editor on the host table
-
-    dlg.table.setCurrentCell(r, count_mod.TRANS_CODE)  # move away without pressing Enter
-    app.processEvents()
-    assert dlg.table.item(r, count_mod.TRANS_QTY).text() == "1"
-    dlg.close()
-    win.close()
-
-
-def test_trial_use_frozen_qty_editor_does_not_double_either(app, ws):
-    """Same bug, same fix, but Xuất dùng thử (TrialUseDialog) specifically -- the dialog the customer's own
-    DIBEKHO_KEYLOG trace was taken from."""
     from PySide6.QtTest import QTest
     from PySide6.QtWidgets import QLineEdit
 
@@ -916,7 +884,7 @@ def test_count_page_typed_value_survives_moving_to_another_cell(app, ws):
     win.close()
 
 
-def test_transfer_dialog_edits_through_the_frozen_pane(app, ws):
+def test_trial_dialog_edits_through_the_frozen_pane(app, ws):
     """Số lượng is pinned on the right (frozen_columns): typing through that pane must land in the real
     cell, not open a second, hidden editor on the cell underneath."""
     from PySide6.QtWidgets import QAbstractItemDelegate, QLineEdit
@@ -927,13 +895,13 @@ def test_transfer_dialog_edits_through_the_frozen_pane(app, ws):
     ctx, win = window(ws)
     known(ctx.conn, ws)
     paint = ctx.conn.execute("SELECT id FROM products WHERE name_zh = '背水涂'").fetchone()[0]
-    dlg = count_mod.TransferDialog(ctx, win)
+    dlg = count_mod.TrialUseDialog(ctx, win)
     dlg.show()
     dlg.resize(700, 320)  # narrow enough that Số lượng would scroll out of view without the frozen pane
     app.processEvents()
     assert dlg.frozen.isVisible()
     r = next(r for r in range(dlg.table.rowCount()) if dlg.table.item(r, 0).data(count_mod.Qt.UserRole) == paint)
-    index = dlg.frozen.model().index(r, count_mod.TRANS_QTY)
+    index = dlg.frozen.model().index(r, count_mod.TRIAL_QTY)
     dlg.frozen.setCurrentIndex(index)
     dlg.frozen.edit(index)  # the way a double-click on the overlay opens an editor
     app.processEvents()

@@ -178,9 +178,10 @@ for r in range(count.table.rowCount()):
 shot(win, "kiem-ke.png")
 dlg = count_page.TransferDialog(ctx, win)
 dlg.resize(980, 560)
-for r in range(dlg.table.rowCount()):
-    if dlg.table.item(r, 0).data(Qt.UserRole) == ids[5]:
-        dlg.table.item(r, 6).setText("2")
+for row, (pid, qty) in zip(list(dlg.rows), ((ids[5], 2), (ids[0], 5))):
+    row.product_id = pid
+    dlg._show_row(row)
+    row.qty.setValue(qty)
 dlg.show()
 shot(dlg, "chuyen-hang.png")
 dlg.done(0)

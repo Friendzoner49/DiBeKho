@@ -4,16 +4,18 @@ in 'Đếm ở'; user's choice 25/11/2026: each office counts its own goods), th
 
 from datetime import date
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QEvent, Qt
 from PySide6.QtWidgets import (
     QDateEdit,
     QDialog,
     QDialogButtonBox,
     QFormLayout,
     QHBoxLayout,
+    QHeaderView,
     QLabel,
     QLineEdit,
     QPushButton,
+    QTableWidget,
     QTableWidgetItem,
     QVBoxLayout,
 )
@@ -26,6 +28,7 @@ from dibekho.i18n import t
 from dibekho.ui.common import (
     enter_moves_down,
     no_default_buttons,
+    NoWheelSpin,
     PageWindow,
     RED,
     YELLOW,
@@ -43,6 +46,7 @@ from dibekho.ui.common import (
     num_item,
     numeric_cell_delegate,
     save_stock_note,
+    theme_color,
     to_qdate,
 )
 from dibekho.ui.page import Page
@@ -245,8 +249,8 @@ class CountPage(Page):
         win.activateWindow()
 
 
-TRANS_CODE, TRANS_NAME, TRANS_ZH, TRANS_SPEC, TRANS_VARIANT, TRANS_UNIT, TRANS_CATEGORY, TRANS_AVAILABLE, \
-    TRANS_QTY = range(9)
+T_PRODUCT, T_SPEC, T_UNIT, T_HAVE, T_QTY, T_REMOVE = range(6)
+TRANSFER_START_ROWS = 3
 
 
 def open_transfer_dialog(ctx, parent, doc_id: int | None = None) -> bool:
@@ -256,8 +260,24 @@ def open_transfer_dialog(ctx, parent, doc_id: int | None = None) -> bool:
     return accepted
 
 
+class _TransferRow:
+    def __init__(self):
+        self.product_id: int | None = None
+        self.button = QPushButton()
+        self.spec, self.unit, self.have = QLabel(), QLabel(), QLabel()
+        self.qty = NoWheelSpin()
+        self.qty.setRange(0, 1e7)
+        self.qty.setDecimals(2)
+        self.qty.setSpecialValueText(" ")  # 0 shows empty: nothing typed yet
+        self.qty.setStyleSheet(f"QDoubleSpinBox {{ background: {YELLOW.name()}; }}")
+        self.remove = QPushButton("✕")
+        self.remove.setToolTip(t("receipt_form.remove_row"))
+
+
 class TransferDialog(QDialog):
-    """Goods moved between Kho tổng and Văn phòng: the total stock stays the same.
+    """Goods moved between Kho tổng and Văn phòng: the total stock stays the same. A line per product, picked with
+    the search window as on Phiếu xuất kho (customer's request 30/11/2026; it was the whole catalog with a quantity
+    column before).
     doc_id: edit an existing active transfer instead of recording a new one (the old one is marked
     'replaced', the new one keeps its code)."""
 
@@ -266,22 +286,23 @@ class TransferDialog(QDialog):
         self.ctx = ctx
         self.doc_id = doc_id
         self.setWindowTitle(t("transfer.title_edit") if doc_id else t("transfer.title"))
-        fit_window(self, 1000, 600)
+        fit_window(self, 1100, 650)
         lay = QVBoxLayout(self)
         lay.addWidget(hint_label(t("transfer.hint")))
 
         self.levels = stock_levels(ctx.conn, by_location=True)
-        self._prefill: dict[int, float] = {}
-        head = None
+        self.products = {p["id"]: p for p in catalog.products(ctx.conn)}
+        head, old_lines = None, []
         if doc_id:
             head, old_lines = queries.document(ctx.conn, doc_id)
             # as if this transfer had not happened yet, so editing its own quantities never looks short
             for ln in old_lines:
-                self.levels[(ln["product_id"], head["location_id"])] = \
-                    self.levels.get((ln["product_id"], head["location_id"]), 0) + ln["qty"]
-                self.levels[(ln["product_id"], head["to_location_id"])] = \
-                    self.levels.get((ln["product_id"], head["to_location_id"]), 0) - ln["qty"]
-            self._prefill = {ln["product_id"]: ln["qty"] for ln in old_lines}
+                pid = ln["product_id"]
+                self.levels[(pid, head["location_id"])] = self.levels.get((pid, head["location_id"]), 0) + ln["qty"]
+                self.levels[(pid, head["to_location_id"])] = \
+                    self.levels.get((pid, head["to_location_id"]), 0) - ln["qty"]
+                if pid not in self.products:  # since set to Ngừng dùng: still shows, to be edited
+                    self.products[pid] = ctx.conn.execute("SELECT * FROM products WHERE id = ?", (pid,)).fetchone()
 
         form = QFormLayout()
         self.date = QDateEdit()
@@ -290,7 +311,7 @@ class TransferDialog(QDialog):
         self.date.setDate(to_qdate(date.fromisoformat(head["doc_date"])) if head else to_qdate(date.today()))
         form.addRow(t("transfer.date") + ":", self.date)
         # built with the right place already selected (not set afterwards): setCurrentIndex() on a combo
-        # whose signal is already connected would fire _sync() -> _fill() before self.table/self.products exist
+        # whose signal is already connected would fire _sync() before self.table exists
         self.from_loc = location_combo(head["location_id"] if head else MAIN)
         self.to_loc = location_combo(head["to_location_id"] if head else OFFICE)
         self.from_loc.currentIndexChanged.connect(lambda _: self._sync(self.from_loc, self.to_loc))
@@ -302,33 +323,134 @@ class TransferDialog(QDialog):
         form.addRow(t("col.note") + ":", self.note)
         lay.addLayout(form)
 
-        self.products = catalog.products(ctx.conn)
-        if doc_id:  # a product the old transfer carried but since set to Ngừng dùng must still show up to edit
-            have = {p["id"] for p in self.products}
-            self.products += [p for p in catalog.products(ctx.conn, include_inactive=True)
-                              if p["id"] in self._prefill and p["id"] not in have]
-        self.table = make_table([t("col.code"), t("col.product"), t("col.name_zh"), t("col.spec"),
-                                 t("col.variant"), t("col.unit"), t("col.category"), t("transfer.available"),
-                                 t("transfer.qty")], stretch=TRANS_NAME)
-        self.table.setEditTriggers(self.table.EditTrigger.DoubleClicked | self.table.EditTrigger.EditKeyPressed
-                                   | self.table.EditTrigger.AnyKeyPressed)
-        self.table.setSelectionBehavior(self.table.SelectionBehavior.SelectItems)
+        self.rows: list[_TransferRow] = []
+        self.table = QTableWidget(0, 6)
+        self.table.setHorizontalHeaderLabels([t("col.product"), t("col.spec"), t("col.unit"),
+                                              t("transfer.available"), t("transfer.qty"), ""])
+        header = self.table.horizontalHeader()
+        header.setSectionResizeMode(QHeaderView.Interactive)
+        header.setSectionResizeMode(T_PRODUCT, QHeaderView.Stretch)
+        header.setDefaultAlignment(Qt.AlignCenter | Qt.TextWordWrap)
+        header.setMinimumHeight(header.fontMetrics().height() * 2 + 12)
+        for col, width in ((T_SPEC, 130), (T_UNIT, 80), (T_HAVE, 150), (T_QTY, 130), (T_REMOVE, 44)):
+            self.table.setColumnWidth(col, width)
+        self.table.verticalHeader().setDefaultSectionSize(40)
         lay.addWidget(self.table)
-        self._fill()
-        self.frozen = freeze_columns(self.table, [TRANS_AVAILABLE, TRANS_QTY], side="right", editable=True)
-        numeric_cell_delegate(self.table, TRANS_QTY)
-        numeric_cell_delegate(self.frozen, TRANS_QTY)
+        add = QPushButton(t("receipt_form.add_row"))
+        add.clicked.connect(lambda: self.add_row())
+        add_row = QHBoxLayout()
+        add_row.addWidget(add)
+        add_row.addStretch()
+        lay.addLayout(add_row)
+
         box = QDialogButtonBox()
         box.addButton(t("transfer.save"), QDialogButtonBox.AcceptRole)
         box.addButton(t("btn.cancel"), QDialogButtonBox.RejectRole)
         box.accepted.connect(self.save)
         box.rejected.connect(self.reject)
         lay.addWidget(box)
-        no_default_buttons(self)  # Enter moves down the quantities (keyPressEvent), it never saves
+        for ln in old_lines:
+            row = self.add_row()
+            row.product_id = ln["product_id"]
+            if round(ln["qty"], 2) != ln["qty"]:  # never round a quantity saved earlier
+                row.qty.setDecimals(6)
+            row.qty.setValue(ln["qty"])
+            self._show_row(row)
+        for _ in range(1 if old_lines else TRANSFER_START_ROWS):
+            self.add_row()
+        no_default_buttons(self)  # Enter never saves (keyPressEvent, eventFilter)
+
+    # ---- rows ------------------------------------------------------------------------------------------------
+
+    def add_row(self) -> _TransferRow:
+        row = _TransferRow()
+        r = self.table.rowCount()
+        self.table.insertRow(r)
+        for col, widget in ((T_PRODUCT, row.button), (T_SPEC, row.spec), (T_UNIT, row.unit), (T_HAVE, row.have),
+                            (T_QTY, row.qty), (T_REMOVE, row.remove)):
+            self.table.setCellWidget(r, col, widget)
+        for b in (row.button, row.remove):
+            b.setAutoDefault(False)
+        row.button.clicked.connect(lambda: self._pick(row))
+        row.remove.clicked.connect(lambda: self._remove(row))
+        row.qty.valueChanged.connect(lambda _: self._show_stock())
+        row.qty.installEventFilter(self)
+        row.qty.lineEdit().installEventFilter(self)
+        self.rows.append(row)
+        self._show_row(row)
+        return row
+
+    def _label(self, row: _TransferRow) -> str:
+        p = self.products.get(row.product_id) if row.product_id else None
+        return catalog.long_label(p) if p else ""
+
+    def _show_row(self, row: _TransferRow):
+        text = self._label(row)
+        row.button.setText(text or t("receipt_form.pick"))
+        row.button.setToolTip(text)
+        row.button.setStyleSheet("text-align: left; padding-left: 6px;" +
+                                 (f"color: {theme_color('hint')};" if not text else ""))
+        p = self.products.get(row.product_id) if row.product_id else None
+        row.spec.setText(p["spec"] if p else "")
+        row.unit.setText(p["unit"] if p else "")
+        self._show_stock()
+
+    def _show_stock(self):
+        """'Đang có' at the place taken from; red when the quantity is more than it has."""
+        src = self.from_loc.currentData()
+        for row in self.rows:
+            have = self.levels.get((row.product_id, src), 0.0) if row.product_id else None
+            row.have.setText("" if have is None else fmt_qty(have))
+            over = have is not None and row.qty.value() > have + 1e-9
+            row.have.setStyleSheet(f"color: {RED.name()};" if over else "")
+
+    def _pick(self, row: _TransferRow):
+        from dibekho.ui.pending_page import ProductPicker
+
+        product_id = ProductPicker(self.ctx, self).choose()
+        if not product_id:
+            return
+        if product_id not in self.products:
+            p = self.ctx.conn.execute("SELECT * FROM products WHERE id = ?", (product_id,)).fetchone()
+            if p is None:
+                return
+            self.products[product_id] = p
+        other = next((r for r in self.rows if r is not row and r.product_id == product_id), None)
+        if other is not None:  # one line per product: go to the row that has it
+            info(self, t("receipt_form.already_on_row", product=self._label(other), row=self.rows.index(other) + 1))
+            other.qty.setFocus()
+            other.qty.selectAll()
+            return
+        row.product_id = product_id
+        self._show_row(row)
+        if row is self.rows[-1]:
+            self.add_row()
+        row.qty.setFocus()
+        row.qty.selectAll()
+
+    def _remove(self, row: _TransferRow):
+        if row.product_id and row.qty.value() > 0 \
+                and not ask(self, t("receipt_form.confirm_remove", product=self._label(row))):
+            return
+        i = self.rows.index(row)
+        self.rows.pop(i)
+        self.table.removeRow(i)
+
+    def eventFilter(self, obj, event):
+        """Enter in a quantity box takes the number and goes on; it never reaches the buttons."""
+        if event.type() == QEvent.KeyPress and event.key() in (Qt.Key_Return, Qt.Key_Enter):
+            box = obj if isinstance(obj, NoWheelSpin) else obj.parent()
+            if isinstance(box, NoWheelSpin):
+                box.interpretText()
+                box.focusNextChild()
+            return True
+        return super().eventFilter(obj, event)
 
     def keyPressEvent(self, event):
-        if not enter_moves_down(self, self.table, event):
-            super().keyPressEvent(event)
+        if event.key() in (Qt.Key_Return, Qt.Key_Enter):
+            event.accept()
+            return
+        super().keyPressEvent(event)
 
     def _sync(self, changed, other):
         """The two places are always different."""
@@ -336,45 +458,30 @@ class TransferDialog(QDialog):
             other.blockSignals(True)
             other.setCurrentIndex(max(other.findData(next(x for x in LOCATIONS if x != changed.currentData())), 0))
             other.blockSignals(False)
-        self._fill()
+        self._show_stock()
 
-    def _fill(self):
-        typed = self._typed() if self.table.rowCount() else self._prefill
-        src = self.from_loc.currentData()
-        fill_table(self.table, [[p["code"], p["name_vi"], p["name_zh"], p["spec"], p["variant"], p["unit"],
-                                 p["category"], num_item(self.levels.get((p["id"], src), 0)),
-                                 fmt_qty(typed[p["id"]]) if p["id"] in typed else ""] for p in self.products],
-                   ids=[p["id"] for p in self.products])
-        for r in range(self.table.rowCount()):
-            for c in range(self.table.columnCount()):
-                item = self.table.item(r, c)
-                if c == TRANS_QTY:
-                    item.setBackground(YELLOW)
-                else:
-                    item.setFlags(item.flags() & ~Qt.ItemIsEditable)
-        # capped: both are pinned (freeze_columns), and the long header label must not widen them
-        for col in (TRANS_AVAILABLE, TRANS_QTY):
-            self.table.setColumnWidth(col, min(self.table.columnWidth(col), 110))
-        self.table.setSortingEnabled(False)
+    # ---- save ------------------------------------------------------------------------------------------------
 
     def _typed(self) -> dict[int, float]:
-        result = {}
-        for r in range(self.table.rowCount()):
-            try:
-                value = _parse(self.table.item(r, TRANS_QTY).text())
-            except ValueError:
-                value = None
-            if value:
-                result[self.table.item(r, 0).data(Qt.UserRole)] = value
-        return result
+        for row in self.rows:
+            row.qty.interpretText()
+        return {row.product_id: row.qty.value() for row in self.rows if row.product_id and row.qty.value() > 0}
 
     def save(self):
         typed = self._typed()
-        if not typed or any(q < 0 for q in typed.values()):
+        # a row half filled in is said, never dropped without a word
+        if any(row.product_id is None and row.qty.value() > 0 for row in self.rows):
+            error(self, t("transfer.need_product"))
+            return
+        missing = [self._label(row) for row in self.rows if row.product_id and row.qty.value() <= 0]
+        if missing:
+            error(self, t("transfer.need_qty", names=", ".join(missing)))
+            return
+        if not typed:
             error(self, t("transfer.nothing"))
             return
         src, dst = self.from_loc.currentData(), self.to_loc.currentData()
-        names = {p["id"]: p for p in self.products}
+        names = self.products
         lines = "\n".join(f"• {catalog.long_label(names[pid])}: {fmt_qty(q)} {names[pid]['unit']}".rstrip()
                           for pid, q in typed.items())
         short = [catalog.long_label(names[pid]) for pid, q in typed.items() if q > self.levels.get((pid, src), 0) + 1e-9]
