@@ -31,6 +31,7 @@ You drop Excel delivery notes into a folder. The app reads them, takes the goods
 - 💱 **Amounts in dong or yuan:** the **₫ | ¥** switch at the bottom left shows every amount in yuan at today's market rate (statistics files stay in VND; a **stock issue note** made while ¥ is on takes its prices and writes its file in ¥). A note priced in yuan is recognised as a yuan order: its revenue is kept apart from the dong, with the approximate value in ₫ in brackets; in Orders, yuan orders have their own **Goods (CNY)** column.
 - 🔢 **Stock count** per place (main warehouse, Hanoi office, Bac Ninh office): type what you counted, the app records the difference. **Transfer** goods between any two places: search and pick each product, row by row, as on the stock issue note.
 - 📌 **Pin columns** Code, Vietnamese name, Chinese name: scroll sideways and the names stay put, next to the numbers ([how](docs/user-guide.md#45-pin-columns-to-read-a-name-across-to-its-numbers)).
+- ⚡ **Less to do:** new delivery notes are read by themselves; the most used products come first when you pick one; **Goods in** suggests what to order soon; every edit shows what changes (old → new) before saving.
 - 🔎 **Search** products, customers, phone numbers and note numbers; accents are optional and Chinese works.
 - 💰 **Revenue per customer:** goods only (shipping apart), the products they buy most, every order with unit prices and amounts, for any period.
 - 📊 **Statistics** by day, month, quarter or year, and **export to Excel**.
@@ -121,7 +122,7 @@ Do these 4 steps once, in this order.
 ### 1. Delivery notes every day
 
 1. Copy the day's delivery notes (`.xlsx`) into the `phieu-giao-hang/` folder (**Open delivery notes folder** opens it). Subfolders, for example one per month, are fine.
-2. Click **⟳ Rescan notes** (or press **F5**). The app also scans every time it starts.
+2. Wait about a minute: the app reads new notes by itself (once the file is copied and not open in Excel). To read them now, click **⟳ Rescan notes** (or press **F5**).
 3. Notes whose product names the app knows are read straight away and the stock goes down. A finished note is moved to `phieu-giao-hang/da-xu-ly/`: the notes left outside are the ones still waiting.
 4. If **To do** on the left shows a number, some lines are not recognised yet. They are grouped by order, with every line of the order (✓ = already recognised), so you can compare with the paper note. Under **Is product**, choose:
 
@@ -157,7 +158,7 @@ A mistake? Select the receipt in the list and click **Edit selected…**. The ol
 
 Closed the window before saving? The receipt is kept: click **＋ Goods in…** next time to go on. To correct a wrong stock figure use **Stock count**, not Goods in.
 
-**Import prices** (owner account only): choose **Currency of the import prices** (₫, ¥ or $) and type the **Import price** column; optional. Older receipts: **Edit selected…**, or the **Sửa giá nhập** button on the web page. The **Stock** page shows the **Stock value** and the total at the latest import prices ([details](docs/user-guide.md#import-prices-and-stock-value-owner-account-only)).
+**Import prices** (owner account only): choose **Currency of the import prices** (₫, ¥ or $) and type the **Import price** column; optional. Older receipts: **Edit selected…**, or the **Sửa giá nhập** button on the web page. The **Stock** page shows the **Stock value** (hover a number for the import price) and the total at the latest import prices ([details](docs/user-guide.md#import-prices-and-stock-value-owner-account-only)).
 
 Goods-in files of the old kind (a filled template) can still be imported with **Choose a file to import…**.
 

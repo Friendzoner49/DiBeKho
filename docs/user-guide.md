@@ -93,7 +93,9 @@ Each delivery note (Excel file) **lowers** the stock. The app reads the product 
 ### 3.1. Copy the notes and scan
 
 1. Click **Open delivery notes folder** and copy the day's notes into it (monthly sub-folders are fine).
-2. Click **⟳ Rescan notes** (or **F5**). The app also scans each time it opens.
+2. Wait about a minute: the app **reads new notes by itself**. To read them now, click **⟳ Rescan notes** (or **F5**). The app also scans each time it opens.
+   - It reads a file by itself only once it is fully copied (unchanged for 30 seconds) and no longer open in Excel. Still writing a note? Leave it open; the app reads it after you close Excel.
+   - It waits while you are on **To do** or **Stock count**, have an entry window open, or are typing a note in a table.
 3. The top line shows how many new notes were read.
    - Notes fully recorded are **moved into** `phieu-giao-hang/da-xu-ly/`. A note still outside is **not finished**.
    - The same note dropped twice, renamed or moved: the app recognises it and **never subtracts it twice**.
@@ -153,7 +155,9 @@ Use it when goods leave for a customer and there is no delivery note file yet: t
 
 The app writes an Excel file `output/phieu-xuat/PhieuXuat_A160.xlsx` to print or send. Its code is **A** + the number after the highest order number (latest order 159: the new note is **A160**); a note made on the web page starts with **W** (W160). It has **the same layout as a delivery note**: the company name and address (taken from the latest delivery note the app read), the customer block, the 7 columns STT · Name · Packing · Quantity · Unit price · Amount · Note, the total in words, the signatures. Only the title differs: **PHIẾU XUẤT KHO**. Where the goods are taken from is not printed: the app remembers it. Putting that file (or a copy of it) back in the notes folder **never counts it twice**; the line under the top bar says "… copies of a note already read". Edit the file in Excel (say, a quantity) and put it in the folder: the app asks **Replace with the new version?** as for a delivery note. If you changed the quantity of an item taken from both places, the app asks again where it was taken from. An issue note saved on the web page (with Cloud) with the **owner's account** takes the stock at once (code W…); made with a staff account it is only a file, and the stock goes down once you put that file in the delivery notes folder and click **⟳ Rescan notes**. A mistake: **Cancel document** in the order's details. For an issue note (code A… or W…), after Cancel document the app also asks **Delete the note entirely?**: Yes and it disappears, the stock comes back and its code is used again for the next issue note, so the order numbers have no gap at the end of the quarter.
 
-**Correcting an issued note** (prices, quantities, goods, customer): open the order in **Orders** → **Edit stock issue note…** → change it as when making it → **Save**. The note keeps its code (A160 stays A160), the stock is worked out again and the Excel file is made again; the old file is kept in `output/phieu-xuat/da-sua`. Only notes made by this app or the web page (codes **A…**, **W…**) can be edited; the shop's own delivery notes are corrected in their Excel file and read again.
+**Most used products first:** the product window puts up to 10 products in **bold** at the top: what this customer buys most often, then what is sent out most often (last 90 days). Pick the customer before the products. The web page uses the same order, without the bold.
+
+**Correcting an issued note** (prices, quantities, goods, customer): open the order in **Orders** → **Edit stock issue note…** → change it as when making it → **Save**. The question before saving starts with **WHAT CHANGES (old → new)**, then shows the whole note: read it before you agree. The note keeps its code (A160 stays A160), the stock is worked out again and the Excel file is made again; the old file is kept in `output/phieu-xuat/da-sua`. Only notes made by this app or the web page (codes **A…**, **W…**) can be edited; the shop's own delivery notes are corrected in their Excel file and read again.
 
 **Draft order** (the customer has not confirmed yet): fill in the note as above, then click **Save as draft** instead of Save. The app only makes the Excel file `output/phieu-xuat/nhap/PhieuXuat_NHAP_N1.xlsx` (the title says **(NHÁP)**, codes N1, N2…): **no stock is taken, no revenue counted**, no new product added. When the customer confirms: **📤 Stock issue note…** → **From a draft…** → pick the draft file. The window opens with the draft's content; change it if needed and click **Save**: it becomes a real stock issue note (a new A… code, stock taken, revenue counted) and the draft file moves to `output/phieu-xuat/nhap/da-chot`. To keep working on it, click **Save as draft** again (same N code). A draft file dropped into the delivery notes folder by mistake is never recorded; **To do** says it is a draft.
 
@@ -183,7 +187,8 @@ Column order: Code, Product, Chinese name, Packing, Type/colour, Category, Unit,
 - A product running low (below its alert level) is shaded **orange**; negative stock is **red**. The line at the top of the page says how many products are running low.
 - Drag the scrollbar under the table to see Main warehouse, Hanoi office, Bac Ninh office and Last out. The **Stock** column stays at the left edge, so the total stays in sight. To keep the product names too, [pin columns](#45-pin-columns-to-read-a-name-across-to-its-numbers).
 - The **Filter by name…** box finds products quickly. **Category** shows one group only.
-- The owner account also has **Import price**, **Stock value** (after Stock) and the stock's total value: see [Import prices and stock value](#import-prices-and-stock-value-owner-account-only).
+- The **Category** column is only as wide as its title: hover a cell to read the full name.
+- The owner account also has **Stock value** (after Stock) and the stock's total value. **Hover a number in Stock value** to see that product's import price. See [Import prices and stock value](#import-prices-and-stock-value-owner-account-only).
 
 ### 4.2. Making the list to order
 
@@ -237,7 +242,7 @@ The table is wide: scrolling right to the stock at each place pushes the product
    - **Another supplier**: type the supplier's name, or click one of the 3 most recent names shown below it.
 3. Choose **Date in** and **Put in**: **Main warehouse**, **Hanoi office** or **Bac Ninh office**.
 4. Three products are suggested (what usually comes from this supplier, or what is running low). Type a **quantity** on each row; rows without a quantity are skipped.
-   - Another product: click its name → **🔍 Choose a product from the catalog…**. The search box takes **any words, no accents or dashes needed**, e.g. `fs101 xam 10kg`; packing, type/colour, Chinese name and stock have their own columns to tell same-named products apart. One match left: press Enter to take it.
+   - Another product: click its name → **🔍 Choose a product from the catalog…**. The search box takes **any words, no accents or dashes needed**, e.g. `fs101 xam 10kg`; packing, type/colour, Chinese name and stock have their own columns to tell same-named products apart. One match left: press Enter to take it. The products sent out most often in the last 90 days are in **bold** at the top.
    - A brand-new product: click the name → **★ New product (not in the catalog)…**, fill in name and packing. It is created only when the receipt is saved.
    - More rows: **＋ Add row**. Remove a row: **✕** at its end.
    - After typing a quantity, **Enter** moves to the next row (Enter never saves).
@@ -249,7 +254,8 @@ Had to close the window while typing (e.g. to fix a product's name in Search →
 
 Result: the stock goes up at the chosen place, the receipt gets a code **HV001, HV002…**, and an Excel file of it is saved in `output/hang-ve/` (to print or send).
 
-- A mistake: select the receipt in the list → **Edit selected…** (the old one stays in the history as "replaced").
+- **Order soon:** a few small lines on the **Goods in** page name up to 3 products to order first and say how many more there are. They are worked out from the sales of the last 90 days (less customer returns; trial use is not counted) and suggest enough for 90 days. It is only a suggestion: the app orders nothing. The web page has it too.
+- A mistake: select the receipt in the list → **Edit selected…**. The question before saving starts with **WHAT CHANGES (old → new)** (the old one stays in the history as "replaced").
 - Old goods-in files (the filled-in template) still import with **Choose a file to import…**.
 
 ### Import prices and stock value (owner account only)
@@ -259,7 +265,7 @@ Type what the goods cost you to see what the stock is worth. This has nothing to
 - **New receipt:** in the Goods in window choose **Currency of the import prices** (dong ₫, yuan ¥ or dollar $; one currency per receipt), then type the **Import price** column. It is optional: leave a row empty if you do not know.
 - **Older receipts:** select one → **Edit selected…** → type the prices → **Save goods in**. On the web page: open the receipt under **Goods in** → the **Sửa giá nhập** (edit import prices) button, which changes only the currency and the import prices (no thousands separator: 25000, not 25.000). The web page is in Vietnamese or Chinese.
 - **Several prices for one product:** the receipt with the newest **date in** wins. If it has no price, the next older priced one is used. Cancelled and replaced receipts do not count.
-- **Where to see it:** **Goods in so far** has an **Import value** column; double-click a receipt for each line. The **Stock** page has **Import price**, **Stock value** and the line **Stock value at import prices** (over the rows shown; negative stock left out; products without an import price are counted beside it).
+- **Where to see it:** **Goods in so far** has an **Import value** column; double-click a receipt for each line. The **Stock** page has **Stock value** (hover a number for the import price; on the web page on a phone, it is written on the product's card) and the line **Stock value at import prices** (over the rows shown; negative stock left out; products without an import price are counted beside it).
 - **Show import prices in: ₫ | ¥ | $** (on Goods in and Stock) converts at today's rate; **≈** marks a converted figure. Without a rate, each currency is shown apart. The **₫ | ¥** switch at the bottom left is still for sales only.
 - A **customer return** takes no import price: returned goods are valued at the latest one. The **Refund unit price** is still the money given back, taken off the revenue.
 - Excel files do not carry import prices.
@@ -308,6 +314,7 @@ For goods carried from one place to the other, e.g. 5 boxes of paint from the ma
 6. (Optional) type a **Note**.
 7. Click **Save transfer**, read the summary and agree. Transfers get codes **CH001, CH002…**
 
+- When you edit an older transfer, the question before saving starts with **WHAT CHANGES (old → new)**.
 - To remove a row press **✕** at its end.
 - Enter never saves: only **Save transfer** and your agreement do.
 - Not enough at the source according to the app: **On hand** turns red. You can still save, with a warning; that place goes negative until its next count.

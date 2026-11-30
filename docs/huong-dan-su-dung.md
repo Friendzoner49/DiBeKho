@@ -93,7 +93,9 @@ Mỗi phiếu giao hàng (file Excel) làm **giảm** tồn kho. App đọc tên
 ### 3.1. Chép phiếu và quét
 
 1. Bấm **Mở thư mục phiếu giao hàng**. Chép các file phiếu trong ngày vào đó (chia thư mục con theo tháng cũng được).
-2. Bấm **⟳ Quét lại phiếu** (hoặc phím **F5**). Mỗi lần mở app cũng tự quét.
+2. Đợi khoảng một phút, app **tự đọc** phiếu mới. Muốn đọc ngay: bấm **⟳ Quét lại phiếu** (hoặc phím **F5**). Mỗi lần mở app cũng tự quét.
+   - App chỉ tự đọc khi file đã chép xong (đứng yên 30 giây) và không còn mở trong Excel. Đang viết phiếu thì cứ để mở, đóng Excel xong app mới đọc.
+   - App chờ nếu bạn đang ở **Cần xử lý**, **Kiểm kê**, đang mở một cửa sổ nhập hoặc đang gõ ghi chú trong bảng.
 3. Phía trên hiện "Lần quét gần nhất: N phiếu mới".
    - Phiếu đã đọc xong được app **chuyển vào** `phieu-giao-hang/da-xu-ly/`. Phiếu nào còn nằm ngoài là phiếu **chưa xong**.
    - Bỏ cùng một phiếu vào hai lần, đổi tên file hay chuyển thư mục: app nhận ra, **không trừ hai lần**.
@@ -153,7 +155,9 @@ Dùng khi giao hàng cho khách mà chưa có file phiếu giao hàng: app tạo
 
 App tạo file Excel `output/phieu-xuat/PhieuXuat_A160.xlsx` để in hoặc gửi. Mã phiếu là **A** + số tiếp theo sau mã đơn lớn nhất (đơn gần nhất là 159 thì phiếu mới là **A160**); phiếu tạo trên web có chữ **W** (W160). File có **cùng khuôn với phiếu giao hàng**: tên và địa chỉ công ty (app lấy từ phiếu giao hàng gần nhất đã đọc), khối thông tin khách, 7 cột STT · Tên hàng · Quy cách · Số lượng · Đơn giá · Thành tiền · Ghi chú, tổng tiền viết bằng chữ, chỗ ký. Chỉ khác tiêu đề: **PHIẾU XUẤT KHO**. Nơi lấy hàng không in trên phiếu: app tự nhớ. Bỏ lại file này (hay bản chép của nó) vào thư mục phiếu cũng **không bị trừ hai lần**; dòng dưới thanh trên cùng sẽ báo "… là bản chép của phiếu đã có". Sửa file trong Excel (vd. đổi số lượng) rồi bỏ vào thư mục thì app hỏi **Thay bằng bản mới?** như phiếu giao hàng. Nếu đã đổi số lượng của mặt hàng lấy ở cả hai nơi, app sẽ hỏi lại lấy hàng ở đâu. Phiếu xuất kho tạo trên trang web (nếu dùng Cloud) bằng **tài khoản chủ** được trừ tồn ngay khi lưu (mã W…); tạo bằng tài khoản nhân viên thì chỉ ra file, bỏ file đó vào thư mục phiếu giao hàng rồi **⟳ Quét lại phiếu** thì app mới trừ tồn. Làm nhầm: **Huỷ phiếu** trong Chi tiết đơn. Với phiếu xuất (mã A… hoặc W…), sau khi bấm Huỷ phiếu app hỏi thêm **Xoá hẳn phiếu?**: chọn Có thì phiếu biến mất, tồn trả lại và mã đó được dùng lại cho phiếu xuất tiếp theo, để số đơn không bị hụt khi tính doanh thu cuối quý.
 
-**Sửa phiếu đã xuất** (giá, số lượng, mặt hàng, khách): mở đơn trong **Đơn hàng** → **Sửa phiếu xuất kho…** → sửa như lúc lập phiếu → **Lưu phiếu**. Phiếu giữ nguyên mã (A160 vẫn là A160), tồn kho được tính lại, file Excel được tạo lại; file cũ để trong `output/phieu-xuat/da-sua`. Chỉ phiếu do app hoặc web này lập (mã **A…**, **W…**) mới sửa được; phiếu giao hàng của cửa hàng thì sửa trong file Excel rồi để app đọc lại.
+**Hàng hay dùng ở đầu danh sách:** cửa sổ chọn mặt hàng để tối đa 10 mặt hàng **in đậm** lên đầu: mặt hàng khách này hay mua, rồi đến mặt hàng hay xuất (90 ngày qua). Hãy chọn khách trước rồi mới chọn mặt hàng. Trên trang web thứ tự cũng vậy nhưng không in đậm.
+
+**Sửa phiếu đã xuất** (giá, số lượng, mặt hàng, khách): mở đơn trong **Đơn hàng** → **Sửa phiếu xuất kho…** → sửa như lúc lập phiếu → **Lưu phiếu**. Hộp hỏi trước khi lưu ghi **PHẦN THAY ĐỔI (cũ → mới)** ở trên cùng, rồi mới đến cả phiếu: đọc lại rồi hãy đồng ý. Phiếu giữ nguyên mã (A160 vẫn là A160), tồn kho được tính lại, file Excel được tạo lại; file cũ để trong `output/phieu-xuat/da-sua`. Chỉ phiếu do app hoặc web này lập (mã **A…**, **W…**) mới sửa được; phiếu giao hàng của cửa hàng thì sửa trong file Excel rồi để app đọc lại.
 
 **Đơn nháp** (khách chưa chốt): lập phiếu như trên rồi bấm **Lưu nháp** thay cho Lưu phiếu. App chỉ tạo file Excel `output/phieu-xuat/nhap/PhieuXuat_NHAP_N1.xlsx` (tiêu đề ghi **(NHÁP)**, mã N1, N2…): **không trừ tồn kho, không tính doanh thu**, không thêm mặt hàng mới. Khi khách chốt: **📤 Phiếu xuất kho…** → **Xuất từ phiếu nháp…** → chọn file nháp. Cửa sổ mở đúng nội dung đơn nháp, sửa nếu cần rồi bấm **Lưu phiếu**: thành phiếu xuất kho thật (mã A… mới, trừ tồn, tính doanh thu); file nháp được chuyển vào `output/phieu-xuat/nhap/da-chot`. Còn sửa tiếp thì bấm **Lưu nháp** lần nữa (giữ mã N cũ). Lỡ bỏ file nháp vào thư mục phiếu giao hàng thì app không ghi nó vào kho, chỉ báo ở **Cần xử lý** là đơn nháp.
 
@@ -183,7 +187,8 @@ Thứ tự cột: Mã, Mặt hàng, Tên Trung, Quy cách, Loại/màu, Nhóm h�
 - Mặt hàng sắp hết (dưới mức báo động) tô **cam**; tồn âm tô **đỏ**. Dòng đầu trang cho biết có bao nhiêu mặt hàng sắp hết.
 - Kéo thanh cuộn dưới bảng để xem Kho tổng, Văn phòng Hà Nội, Văn phòng Bắc Ninh, Xuất gần nhất. Cột **Tồn** tự đứng lại ở mép trái nên vẫn thấy tổng tồn. Muốn giữ cả tên mặt hàng: [ghim cột](#45-ghim-cột-để-dóng-tên-sang-số).
 - Ô **Lọc theo tên…**: gõ để tìm nhanh (không dấu cũng được). Ô **Nhóm hàng**: chỉ xem một nhóm.
-- Tài khoản chủ có thêm cột **Đơn giá nhập**, **Giá trị tồn** (sau cột Tồn) và tổng giá trị kho: xem [Giá nhập và giá trị kho](#giá-nhập-và-giá-trị-kho-chỉ-tài-khoản-chủ).
+- Cột **Nhóm hàng** chỉ rộng bằng tiêu đề: rê chuột vào ô để đọc đủ tên nhóm.
+- Tài khoản chủ có thêm cột **Giá trị tồn** (sau cột Tồn) và tổng giá trị kho. **Rê chuột vào một số ở cột Giá trị tồn** để xem đơn giá nhập của mặt hàng đó. Xem xem [Giá nhập và giá trị kho](#giá-nhập-và-giá-trị-kho-chỉ-tài-khoản-chủ).
 
 ### 4.2. Lập danh sách cần đặt hàng
 
@@ -237,7 +242,7 @@ Bảng rộng, kéo sang phải để xem số ở từng nơi thì tên mặt h
    - **Nhà cung cấp khác**: gõ tên nhà cung cấp, hoặc bấm một trong 3 tên dùng gần nhất hiện ngay bên dưới.
 3. Chọn **Ngày về** và **Nhập vào**: **Kho tổng**, **Văn phòng Hà Nội** hoặc **Văn phòng Bắc Ninh**.
 4. App gợi ý sẵn 3 mặt hàng (hàng hay về từ nhà cung cấp này, hoặc hàng sắp hết). Gõ **số lượng** cho từng dòng. Dòng để trống số lượng sẽ bị bỏ qua.
-   - Đổi mặt hàng: bấm vào tên → **🔍 Chọn mặt hàng trong kho…**. Ô tìm nhận **vài từ bất kỳ, không cần dấu, không cần gạch nối**, ví dụ `fs101 xam 10kg`; bảng có cột riêng cho Quy cách, Loại/màu, Tên Trung và Tồn để phân biệt các mặt hàng cùng tên. Chỉ còn một mặt hàng khớp thì bấm Enter là chọn.
+   - Đổi mặt hàng: bấm vào tên → **🔍 Chọn mặt hàng trong kho…**. Ô tìm nhận **vài từ bất kỳ, không cần dấu, không cần gạch nối**, ví dụ `fs101 xam 10kg`; bảng có cột riêng cho Quy cách, Loại/màu, Tên Trung và Tồn để phân biệt các mặt hàng cùng tên. Chỉ còn một mặt hàng khớp thì bấm Enter là chọn. Mặt hàng hay xuất trong 90 ngày qua được **in đậm** ở đầu bảng.
    - Hàng mới hoàn toàn: bấm vào tên → **★ Mặt hàng mới (chưa có trong kho)…**, điền tên, quy cách. Mặt hàng chỉ được tạo khi lưu phiếu.
    - Thêm dòng: **＋ Thêm dòng**. Xoá dòng: nút **✕** cuối dòng.
    - Gõ xong một số lượng, bấm **Enter** để xuống dòng dưới (Enter không lưu phiếu).
@@ -249,7 +254,8 @@ Bảng rộng, kéo sang phải để xem số ở từng nơi thì tên mặt h
 
 Kết quả: tồn tăng ở nơi đã chọn, phiếu có mã **HV001, HV002…**, và một file Excel của phiếu được lưu trong `output/hang-ve/` (để in hoặc gửi).
 
-- Nhập nhầm: chọn phiếu trong danh sách → **Sửa phiếu đã chọn…** (phiếu cũ vẫn giữ trong lịch sử với trạng thái "đã thay").
+- **Nên nhập sớm:** vài dòng chữ nhỏ ở trang **Hàng về** nêu tối đa 3 mặt hàng cần nhập gấp nhất và số mặt hàng còn lại. App tính theo số bán 90 ngày qua (trừ hàng khách trả, không tính xuất dùng thử) và đề nghị số lượng đủ bán 90 ngày. Đây chỉ là gợi ý, app không tự đặt hàng. Trang web cũng có.
+- Nhập nhầm: chọn phiếu trong danh sách → **Sửa phiếu đã chọn…**. Trước khi lưu, hộp hỏi ghi **PHẦN THAY ĐỔI (cũ → mới)** ở trên cùng (phiếu cũ vẫn giữ trong lịch sử với trạng thái "đã thay").
 - File hàng về dạng cũ (file mẫu đã điền) vẫn nhập được bằng **Chọn file để nhập…**.
 
 ### Giá nhập và giá trị kho (chỉ tài khoản chủ)
@@ -259,7 +265,7 @@ Gõ giá mua vào để biết hàng trong kho đáng bao nhiêu tiền. Giá n�
 - **Phiếu mới:** trong cửa sổ Nhập hàng về, chọn **Loại tiền của giá nhập** (đồng ₫, nhân dân tệ ¥ hoặc đô la $; cả phiếu một loại tiền) rồi gõ cột **Đơn giá nhập**. Không bắt buộc: dòng chưa biết giá thì để trống.
 - **Phiếu cũ:** chọn phiếu → **Sửa phiếu đã chọn…** → gõ giá → **Lưu phiếu hàng về**. Trên trang web: mở phiếu ở **Hàng về** → **Sửa giá nhập** (chỉ đổi loại tiền và đơn giá nhập; không gõ dấu chấm hàng nghìn: 25000, không phải 25.000).
 - **Một mặt hàng có nhiều giá:** dùng giá của phiếu có **ngày về** mới nhất. Phiếu mới nhất để trống giá thì lấy giá ở phiếu có giá gần đó. Phiếu đã huỷ hoặc đã thay không tính.
-- **Xem ở đâu:** danh sách **Các lần hàng về** có cột **Giá trị nhập**; nháy đúp một phiếu để xem giá từng dòng. Trang **Tồn kho** có cột **Đơn giá nhập**, **Giá trị tồn** và dòng **Tổng giá trị kho theo giá nhập** (tính trên các dòng đang hiện; không cộng tồn âm; có ghi số mặt hàng chưa có giá nhập).
+- **Xem ở đâu:** danh sách **Các lần hàng về** có cột **Giá trị nhập**; nháy đúp một phiếu để xem giá từng dòng. Trang **Tồn kho** có cột **Giá trị tồn** (rê chuột vào số để xem đơn giá nhập; xem trang web trên điện thoại thì đơn giá ghi sẵn trong thẻ mặt hàng) và dòng **Tổng giá trị kho theo giá nhập** (tính trên các dòng đang hiện; không cộng tồn âm; có ghi số mặt hàng chưa có giá nhập).
 - **Xem giá nhập bằng: ₫ | ¥ | $** (ở trang Hàng về và Tồn kho) quy đổi theo tỷ giá hôm nay, dấu **≈** là số đã quy đổi. Chưa lấy được tỷ giá thì mỗi loại tiền hiện riêng. Công tắc **₫ | ¥** góc trái dưới vẫn chỉ dùng cho tiền bán.
 - Phiếu **Khách trả lại** không gõ giá nhập: hàng trả về tính theo giá nhập mới nhất. **Đơn giá trả lại** vẫn là tiền hoàn cho khách, dùng để trừ doanh thu.
 - File Excel không ghi giá nhập.
@@ -308,6 +314,7 @@ Dùng khi mang hàng từ nơi này sang nơi kia, ví dụ chở 5 thùng sơn 
 6. (Tuỳ chọn) gõ **Ghi chú**.
 7. Bấm **Lưu phiếu chuyển**, đọc tóm tắt và đồng ý. Phiếu có mã **CH001, CH002…**
 
+- Sửa một phiếu chuyển cũ: hộp hỏi trước khi lưu ghi **PHẦN THAY ĐỔI (cũ → mới)** ở trên cùng.
 - Bỏ một dòng: bấm **✕** ở cuối dòng.
 - Bấm Enter không lưu phiếu; phiếu chỉ được lưu khi bấm **Lưu phiếu chuyển** và đồng ý.
 - Nơi chuyển đi không đủ hàng theo app: số **Đang có** chuyển đỏ. App vẫn cho lưu nhưng báo trước; số ở nơi đó sẽ âm cho tới lần kiểm kê sau.

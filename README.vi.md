@@ -31,6 +31,7 @@ Bạn bỏ file phiếu giao hàng Excel vào một thư mục. App tự đọc 
 - 💱 **Xem tiền bằng VND hoặc nhân dân tệ:** công tắc **₫ | ¥** ở góc trái dưới đổi mọi số tiền sang nhân dân tệ theo tỷ giá thị trường hôm nay (file thống kê vẫn ghi VND; **Phiếu xuất kho** làm khi công tắc ở ¥ thì gõ giá và ghi file bằng ¥). Phiếu ghi giá bằng tệ được nhận là đơn tệ: doanh thu tệ cộng riêng, kèm số quy đổi xấp xỉ ra ₫ trong ngoặc; trong Đơn hàng, đơn tệ nằm ở cột riêng **Tiền hàng (CNY)**.
 - 🔢 **Kiểm kê** từng nơi (Kho tổng, Văn phòng Hà Nội, Văn phòng Bắc Ninh): gõ số đếm thực tế, app ghi phần chênh lệch. **Chuyển hàng** giữa các nơi: tìm và chọn mặt hàng từng dòng như Phiếu xuất kho.
 - 📌 **Ghim cột** Mã, tên Việt, tên Trung: kéo bảng sang ngang, tên vẫn đứng yên để dóng sang số tồn ([cách dùng](docs/huong-dan-su-dung.md#45-ghim-cột-để-dóng-tên-sang-số)).
+- ⚡ **Đỡ thao tác:** app tự đọc phiếu giao hàng mới; hàng hay dùng nằm đầu danh sách chọn; **Hàng về** gợi ý hàng nên nhập sớm; sửa phiếu nào cũng thấy phần thay đổi (cũ → mới) trước khi lưu.
 - 🔎 **Tra cứu** mặt hàng, khách, số điện thoại, mã phiếu; gõ không dấu hay tiếng Trung đều được.
 - 💰 **Doanh thu theo khách:** tiền hàng (phí vận chuyển tính riêng), mặt hàng khách hay mua, từng đơn với đơn giá và thành tiền, lọc theo khoảng thời gian.
 - 📊 **Thống kê** theo ngày, tháng, quý, năm và **xuất ra Excel**.
@@ -119,7 +120,7 @@ Làm 4 bước này một lần, theo thứ tự.
 ### 1. Phiếu giao hàng hằng ngày
 
 1. Chép các file phiếu giao hàng (`.xlsx`) trong ngày vào thư mục `phieu-giao-hang/` (nút **Mở thư mục phiếu giao hàng** mở đúng thư mục này). Chia thư mục con theo tháng cũng được.
-2. Bấm **⟳ Quét lại phiếu** (hoặc phím **F5**). Mỗi lần mở, app cũng tự quét.
+2. Đợi khoảng một phút, app tự đọc phiếu mới (file phải chép xong và không mở trong Excel). Muốn đọc ngay: bấm **⟳ Quét lại phiếu** (hoặc phím **F5**).
 3. Phiếu có tên hàng app đã biết được đọc ngay, tồn giảm. Phiếu ghi xong được chuyển vào `phieu-giao-hang/da-xu-ly/`: phiếu còn nằm ngoài là phiếu chưa xong.
 4. Nếu mục **Cần xử lý** bên trái hiện con số, có dòng hàng app chưa nhận ra. Các dòng được nhóm theo đơn, hiện đủ mọi dòng của đơn (dòng có ✓ là đã nhận ra) để bạn so với phiếu giấy. Ở cột **Là mặt hàng**, chọn:
 
@@ -155,7 +156,7 @@ Nhập nhầm? Chọn phiếu trong danh sách rồi bấm **Sửa phiếu đã 
 
 Lỡ đóng cửa sổ khi chưa lưu? Phiếu được giữ lại: bấm **＋ Nhập hàng về…** lần sau để nhập tiếp. Muốn sửa số tồn bị sai thì dùng **Kiểm kê**, không dùng Hàng về.
 
-**Giá nhập** (chỉ tài khoản chủ): chọn **Loại tiền của giá nhập** (₫, ¥ hoặc $) rồi gõ cột **Đơn giá nhập**; không bắt buộc. Phiếu cũ: **Sửa phiếu đã chọn…**, hoặc **Sửa giá nhập** trên trang web. Trang **Tồn kho** hiện **Giá trị tồn** và tổng giá trị kho theo giá nhập mới nhất ([chi tiết](docs/huong-dan-su-dung.md#giá-nhập-và-giá-trị-kho-chỉ-tài-khoản-chủ)).
+**Giá nhập** (chỉ tài khoản chủ): chọn **Loại tiền của giá nhập** (₫, ¥ hoặc $) rồi gõ cột **Đơn giá nhập**; không bắt buộc. Phiếu cũ: **Sửa phiếu đã chọn…**, hoặc **Sửa giá nhập** trên trang web. Trang **Tồn kho** hiện **Giá trị tồn** (rê chuột vào số để xem đơn giá nhập) và tổng giá trị kho theo giá nhập mới nhất ([chi tiết](docs/huong-dan-su-dung.md#giá-nhập-và-giá-trị-kho-chỉ-tài-khoản-chủ)).
 
 File hàng về dạng cũ (file mẫu đã điền) vẫn nhập được bằng nút **Chọn file để nhập…**.
 
