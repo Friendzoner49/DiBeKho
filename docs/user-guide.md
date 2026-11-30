@@ -182,7 +182,7 @@ Column order: Code, Product, Chinese name, Packing, Type/colour, Category, Unit,
 
 - A product running low (below its alert level) is shaded **orange**; negative stock is **red**. The line at the top of the page says how many products are running low.
 - The **Stock** column **sticks to the left edge** once you scroll the table sideways past it (drag the scrollbar under the table to see Main warehouse/Hanoi office/Bac Ninh office/Last out without losing sight of the running total).
-- **Pin columns:** tick **Code**, **Vietnamese name (Product)** or **Chinese name** (several if you like). When you scroll the table sideways the ticked columns stay on the left with Stock next to them, so a name can be read across to its numbers. The app remembers the choice on each computer. The web page on a computer has the same row (**Code** ticked at first).
+- **Pin columns:** tick **Code**, **Vietnamese name (Product)** or **Chinese name** (several if you like). When you scroll the table sideways the ticked columns stay on the left with Stock next to them, so a name can be read across to its numbers. The app remembers the choice on each computer. The web page on a computer has the same row on Stock and Stock count (**Code** ticked at first; the Stock column sticks there too).
 - The **Filter by name…** box finds products quickly. **Category** shows one group only.
 - The owner account also has **Import price**, **Stock value** (after Stock) and the stock's total value: see [Import prices and stock value](#import-prices-and-stock-value-owner-account-only).
 
@@ -272,6 +272,7 @@ Changing **Count at:** while numbers are typed but not saved? The app asks wheth
 **Example:** the app has Main warehouse 25. Pick **Count at:** Main warehouse, type 20, save. The app records −5 at the main warehouse; the new stock is 20. Then pick **Count at:** Bac Ninh office to count that place.
 
 - The **Stock note** column at the end is the same as on the Stock page: double-click to note damaged or expired boxes while counting. It is saved at once and does **not** clear the numbers you are typing.
+- **Pin columns:** as on the Stock page, tick **Code**, **Vietnamese name (Product)** or **Chinese name** to keep that column on the left while you scroll sideways. Stock count remembers its own choice.
 - The app scans delivery notes before showing the numbers, so no note is counted twice.
 - Two buttons at the top, **Transfers…** and **Stock counts…**, open a list of past ones (double-click to view).
 

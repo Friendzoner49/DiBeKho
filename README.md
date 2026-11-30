@@ -166,6 +166,7 @@ Open **Stock count**, pick the date and the place in the **Count at:** box, type
 
 - **Transfer…**: goods carried between the main warehouse and the offices (any two of the three places). Choose from and to; on each row click the **Product** box to search and choose, type the quantity, then click **Save transfer**. The total does not change, only each place (transfers CH001, CH002…).
 - **Stock note** column (the same as on the Stock page): double-click to write, e.g. "3 boxes misprinted, 2 expire 12/2026". It is saved at once, goes with the data package to another computer and is in the Excel files.
+- **Pin columns:** (as on the Stock page) keeps **Code**, the **Vietnamese name** or the **Chinese name** on the left while the table is scrolled sideways.
 - Buttons **Transfers…** and **Stock counts…** list the past ones; double-click to view, and a transfer can be **Edit…**ed (reopens it to change products/quantities, the old one stays in the history).
 
 ### 4. Looking things up

@@ -10,9 +10,9 @@ from dibekho.ui.catalog_import import start_catalog_import
 from dibekho.ui.common import (
     ORANGE,
     RED,
+    PinBar,
     date_item,
     fill_table,
-    freeze_columns,
     make_table,
     num_item,
     only_editable,
@@ -27,8 +27,8 @@ from dibekho.ui.page import Page
 # be reached without losing sight of the running total -- see FrozenColumns(sticky=True). The user may pin Mã, the
 # Vietnamese name and the Chinese name as well, to read a name across to its numbers (customer, 30/11/2026).
 CODE, NAME, ZH, SPEC, VARIANT, CATEGORY, UNIT, STOCK, COST, VALUE, NOTE, MAIN, OFFICE, BAC_NINH, LAST_OUT = range(15)
-# the columns the user may pin: (key in config.json, column, label of its tick box)
-PINNABLE = (("code", CODE, "col.code"), ("name", NAME, "stock.pin_name"), ("zh", ZH, "col.name_zh"))
+# the columns the user may pin: (key in config.json, column, label of its tick box, no extra width cap: refresh() caps)
+PINNABLE = [("code", CODE, "col.code", None), ("name", NAME, "stock.pin_name", None), ("zh", ZH, "col.name_zh", None)]
 
 
 class StockPage(Page):
@@ -49,20 +49,7 @@ class StockPage(Page):
         bar.addWidget(self.only_low)
         self.layout_.addLayout(bar)
 
-        pin_bar = QHBoxLayout()
-        pin_label = QLabel(t("stock.pin"))
-        pin_label.setToolTip(t("stock.pin_tip"))
-        pin_bar.addWidget(pin_label)
-        chosen = ctx.cfg.pinned_columns.split(",")
-        self.pin_boxes: dict[str, QCheckBox] = {}
-        for key, _col, label in PINNABLE:
-            box = self.pin_boxes[key] = QCheckBox(t(label))
-            box.setToolTip(t("stock.pin_tip"))
-            box.setChecked(key in chosen)
-            box.toggled.connect(self._pins_changed)
-            pin_bar.addWidget(box)
-        pin_bar.addStretch()
-        self.layout_.addLayout(pin_bar)
+        pin_at = self.layout_.count()  # the tick boxes go here once the table they pin exists
 
         # shown only while the catalog is empty (first start)
         self.empty = QFrame()
@@ -106,26 +93,9 @@ class StockPage(Page):
         self.table.itemChanged.connect(self._note_edited)
         self.layout_.addWidget(self.table)
         # the pinned names line up in the table's order, Tồn after them
-        self.pins = {col: freeze_columns(self.table, [col], side="left", sticky=True) for _k, col, _l in PINNABLE}
-        self.pins[STOCK] = freeze_columns(self.table, [STOCK], side="left", sticky=True)
-        for col, pane in self.pins.items():
-            pane.offset = lambda col=col: sum(self.table.columnWidth(c) for c, p in self.pins.items()
-                                              if c < col and p.active)
-        self._apply_pins()
-
-    def _apply_pins(self) -> None:
-        for key, col, _label in PINNABLE:
-            self.pins[col].active = self.pin_boxes[key].isChecked()
-        for pane in self.pins.values():
-            pane.place()
-
-    def _pins_changed(self) -> None:
-        self.ctx.cfg.pinned_columns = ",".join(key for key, box in self.pin_boxes.items() if box.isChecked())
-        try:
-            self.ctx.cfg.save()
-        except OSError:
-            pass  # only a preference
-        self._apply_pins()
+        pin_bar = PinBar(ctx, self.table, "pinned_columns", PINNABLE, always=(STOCK,))
+        self.pins, self.pin_boxes = pin_bar.panes, pin_bar.boxes
+        self.layout_.insertWidget(pin_at, pin_bar)
 
     def refresh(self):
         current = self.category.currentData()

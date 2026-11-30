@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (
     QAbstractButton,
     QAbstractItemView,
     QApplication,
+    QCheckBox,
     QComboBox,
     QDateEdit,
     QDialog,
@@ -495,6 +496,16 @@ class Table(QTableWidget):
         super().currentChanged(current, previous)
         self.setAttribute(Qt.WA_InputMethodEnabled, current.column() not in self.numeric_cols)
 
+    def scrollTo(self, index, hint=QAbstractItemView.EnsureVisible):
+        """A cell of a column shown on a pinned pane is already in view: Qt would scroll sideways back to the real
+        column as soon as its pinned name is clicked."""
+        bar = self.horizontalScrollBar()
+        at = bar.value()
+        pinned = any(p.isVisible() and index.column() in p.columns for p in self._frozen)
+        super().scrollTo(index, hint)
+        if pinned:
+            bar.setValue(at)
+
     def fill_spare(self) -> None:
         if self.stretch is None or self.stretch >= self.columnCount():
             return
@@ -545,7 +556,9 @@ class FrozenColumns(QTableView):
         self.setSelectionMode(table.selectionMode())
         self.setAlternatingRowColors(table.alternatingRowColors())
         self.setWordWrap(table.wordWrap())
-        self.setEditTriggers(table.editTriggers())
+        # a pane of read-only columns never opens an editor: with Kiểm kê's AllEditTriggers each pane would open its
+        # own on the shared current cell
+        self.setEditTriggers(table.editTriggers() if editable else QAbstractItemView.NoEditTriggers)
         self.setFocusPolicy(Qt.StrongFocus if editable else Qt.NoFocus)
         self.verticalHeader().hide()
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
@@ -665,6 +678,60 @@ def freeze_columns(table: Table, columns: list[int], side: str = "left", editabl
     frozen = FrozenColumns(table, columns, side, editable, sticky)
     table._frozen.append(frozen)
     return frozen
+
+
+class PinBar(QWidget):
+    """'Ghim cột:' tick boxes of a table (Tồn kho, Kiểm kê; customer, 30/11/2026): the ticked columns stay on the left
+    while the table is scrolled sideways, side by side in the table's order.
+
+    columns: (key kept in config.json, column, label of the tick box, widest it may stay when pinned or None).
+    always: columns that stick without a box (Tồn kho: Tồn). field: the Config attribute that remembers the ticks."""
+
+    def __init__(self, ctx, table: Table, field: str, columns: list[tuple], always: tuple = ()):
+        super().__init__()
+        self.ctx, self.table, self.field, self.columns = ctx, table, field, columns
+        row = QHBoxLayout(self)
+        row.setContentsMargins(0, 0, 0, 0)
+        label = QLabel(t("stock.pin"))
+        label.setToolTip(t("stock.pin_tip"))
+        row.addWidget(label)
+        chosen = getattr(ctx.cfg, field).split(",")
+        self.boxes: dict[str, QCheckBox] = {}
+        for key, _col, text, _cap in columns:
+            box = self.boxes[key] = QCheckBox(t(text))
+            box.setToolTip(t("stock.pin_tip"))
+            box.setChecked(key in chosen)
+            box.toggled.connect(self._changed)
+            row.addWidget(box)
+        row.addStretch()
+        cols = sorted([c for _k, c, _t, _cap in columns] + list(always))
+        self.panes = {col: freeze_columns(table, [col], side="left", sticky=True) for col in cols}
+        for col, pane in self.panes.items():
+            pane.offset = lambda col=col: sum(table.columnWidth(c) for c, p in self.panes.items()
+                                              if c < col and p.active)
+        self.apply()
+
+    def apply(self) -> None:
+        """Call again after the table is filled: the widths of the pinned columns follow the contents."""
+        capped = False
+        for key, col, _text, cap in self.columns:
+            self.panes[col].active = self.boxes[key].isChecked()
+            # a very long name pinned would leave no room for the numbers beside it
+            if cap and self.panes[col].active and self.table.columnWidth(col) > cap:
+                self.table.setColumnWidth(col, cap)
+                capped = capped or col == self.table.stretch
+        if capped:
+            self.table.natural = 0  # the width to keep when the window is wide is now the capped one
+        for pane in self.panes.values():
+            pane.place()
+
+    def _changed(self) -> None:
+        setattr(self.ctx.cfg, self.field, ",".join(key for key, box in self.boxes.items() if box.isChecked()))
+        try:
+            self.ctx.cfg.save()
+        except OSError:
+            pass  # only a preference
+        self.apply()
 
 
 def make_table(headers: list[str], stretch: int | None = 1) -> QTableWidget:

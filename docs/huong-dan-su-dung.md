@@ -182,7 +182,7 @@ Thứ tự cột: Mã, Mặt hàng, Tên Trung, Quy cách, Loại/màu, Nhóm h�
 
 - Mặt hàng sắp hết (dưới mức báo động) tô **cam**; tồn âm tô **đỏ**. Dòng đầu trang cho biết có bao nhiêu mặt hàng sắp hết.
 - Cột **Tồn tự dính vào mép trái** khi kéo bảng sang ngang quá nó (kéo thanh cuộn dưới bảng để xem Kho tổng/Văn phòng Hà Nội/Văn phòng Bắc Ninh/Xuất gần nhất mà vẫn thấy tổng tồn).
-- **Ghim cột:** tick **Mã**, **Tên Việt (Mặt hàng)** hoặc **Tên Trung** (tick được nhiều ô). Khi kéo bảng sang ngang, cột đã tick đứng yên bên trái, cột Tồn đứng ngay cạnh, để dóng tên sang số tồn kho. App nhớ lựa chọn trên từng máy. Trang web trên máy tính cũng có dòng này (**Mã** tick sẵn).
+- **Ghim cột:** tick **Mã**, **Tên Việt (Mặt hàng)** hoặc **Tên Trung** (tick được nhiều ô). Khi kéo bảng sang ngang, cột đã tick đứng yên bên trái, cột Tồn đứng ngay cạnh, để dóng tên sang số tồn kho. App nhớ lựa chọn trên từng máy. Trang web trên máy tính cũng có dòng này ở Tồn kho và Kiểm kê (**Mã** tick sẵn; cột Tồn kho cũng tự dính như trên app).
 - Ô **Lọc theo tên…**: gõ để tìm nhanh (không dấu cũng được). Ô **Nhóm hàng**: chỉ xem một nhóm.
 - Tài khoản chủ có thêm cột **Đơn giá nhập**, **Giá trị tồn** (sau cột Tồn) và tổng giá trị kho: xem [Giá nhập và giá trị kho](#giá-nhập-và-giá-trị-kho-chỉ-tài-khoản-chủ).
 
@@ -272,6 +272,7 @@ Kiểm kê = đếm hàng thật rồi ghi vào app. App chỉ ghi **phần chê
 **Ví dụ:** app đang ghi Kho tổng 25. Chọn **Đếm ở:** Kho tổng, gõ 20, lưu. App ghi −5 ở Kho tổng; tồn Kho tổng mới là 20. Sau đó chọn **Đếm ở:** Văn phòng Bắc Ninh để đếm nơi đó.
 
 - Cột **Ghi chú tồn kho** ở cuối bảng giống hệt cột ở trang Tồn kho: nháy đúp để ghi thùng lỗi, hết hạn… trong lúc đếm. Ghi chú lưu ngay và **không** làm mất các số bạn đang gõ.
+- **Ghim cột:** như ở Tồn kho, tick **Mã**, **Tên Việt (Mặt hàng)** hoặc **Tên Trung** để cột đó đứng yên bên trái khi kéo bảng sang ngang. Kiểm kê nhớ lựa chọn riêng, không chung với Tồn kho.
 - App tự quét phiếu giao hàng trước khi hiện số, để phiếu đã có không bị tính hai lần.
 - 2 nút **Phiếu chuyển hàng…** và **Phiếu kiểm kê…** ở đầu trang mở danh sách các lần đã làm trước đó (nháy đúp để xem lại).
 

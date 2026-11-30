@@ -533,14 +533,26 @@ function renderAll() {
 const isLow = (p) => lowDefault && stockOf(p.id).total < lowDefault;
 
 /* Ghim cột (customer, 30/11/2026): the ticked columns among the first three (Mã and the two names) stay on the left
-   while the table is scrolled sideways, so a name can be read across to its numbers. Kept per browser. */
-const PIN_KEY = "dibekho.stockPins";
+   while the table is scrolled sideways, so a name can be read across to its numbers. Tồn kho and Kiểm kê; kept per
+   browser. On Tồn kho the Tồn column (the 8th) stays too, as in the app. */
 const PIN_LABELS = [["code", "col.code"], ["name", "stock.pin_name"], ["zh", "col.other_name"]];
-let stockPins = (() => { try { const v = store("localStorage").getItem(PIN_KEY); return v === null ? ["code"] : v.split(",").filter(Boolean); } catch (e) { return ["code"]; } })();
-let pinWatch = null;
+const PIN_TABLES = {
+  "stock-table": { bar: "stock-pins", store: "dibekho.stockPins", always: [7] },
+  "count-table": { bar: "count-pins", store: "dibekho.countPins", always: [] },
+};
+const pinned = {}, pinWatch = {};
 
-function pinBar() {
-  const bar = $("stock-pins");
+/** The ticked boxes of a table; Mã until the user says otherwise (it always stayed on this page). */
+function pinsOf(into) {
+  if (!pinned[into]) {
+    try { const v = store("localStorage").getItem(PIN_TABLES[into].store); pinned[into] = v === null ? ["code"] : v.split(",").filter(Boolean); }
+    catch (e) { pinned[into] = ["code"]; }
+  }
+  return pinned[into];
+}
+
+function pinBar(into) {
+  const bar = $(PIN_TABLES[into].bar);
   if (bar.querySelector("input")) return;
   for (const [key, label] of PIN_LABELS) {
     const box = document.createElement("label");
@@ -548,26 +560,26 @@ function pinBar() {
     box.title = tr("stock.pin_tip");
     box.innerHTML = `<input type="checkbox" value="${key}"> <span data-i18n="${label}">${esc(tr(label))}</span>`;
     const input = box.querySelector("input");
-    input.checked = stockPins.includes(key);
+    input.checked = pinsOf(into).includes(key);
     input.addEventListener("change", () => {
-      stockPins = [...bar.querySelectorAll("input:checked")].map((x) => x.value);
-      try { store("localStorage").setItem(PIN_KEY, stockPins.join(",")); } catch (e) { /* not kept */ }
-      const table = $("stock-table").querySelector("table");
-      if (table) applyPins(table);
+      pinned[into] = [...bar.querySelectorAll("input:checked")].map((x) => x.value);
+      try { store("localStorage").setItem(PIN_TABLES[into].store, pinned[into].join(",")); } catch (e) { /* not kept */ }
+      const table = $(into).querySelector("table");
+      if (table) applyPins(table, pinned[into], PIN_TABLES[into].always);
     });
     bar.appendChild(box);
   }
 }
 
-/** Sticky left of each ticked column = the widths of the ticked ones before it; one that would leave less than
-    120px for the rest of the table is not pinned. */
-function applyPins(table) {
+/** Sticky left of each pinned column = the widths of the pinned ones before it; one that would leave less than
+    120px for the rest of the table is not pinned. pins: the ticked keys; always: columns pinned without a box. */
+function applyPins(table, pins, always) {
   const room = table.parentElement.clientWidth;
   let left = 0;
-  PIN_LABELS.forEach(([key], i) => {
+  for (const i of [0, 1, 2, ...always]) {
     const cells = table.querySelectorAll(`tr > :nth-child(${i + 1})`);
-    if (!cells.length) return;
-    let on = stockPins.includes(key);
+    if (!cells.length) continue;
+    let on = i < PIN_LABELS.length ? pins.includes(PIN_LABELS[i][0]) : true;
     for (const c of cells) c.classList.toggle("pinned", on);
     const width = cells[0].offsetWidth;
     if (on && room && left + width > room - 120) {
@@ -579,18 +591,21 @@ function applyPins(table) {
       c.style.left = on ? `${left}px` : "";
     }
     if (on) left += width;
-  });
+  }
 }
 
 /** The widths are known only once the table is on screen, and change with the window: watched, not measured once. */
 function watchPins(el) {
-  const table = el.querySelector("table");
-  if (pinWatch) pinWatch.disconnect();
-  applyPins(table);
+  const into = el.id, table = el.querySelector("table");
+  const apply = () => applyPins(table, pinsOf(into), PIN_TABLES[into].always);
+  pinBar(into);
+  el.classList.add("pins");
+  if (pinWatch[into]) pinWatch[into].disconnect();
+  apply();
   if (typeof ResizeObserver !== "undefined") {
-    pinWatch = new ResizeObserver(() => applyPins(table));
-    pinWatch.observe(table);
-    pinWatch.observe(table.parentElement);
+    pinWatch[into] = new ResizeObserver(apply);
+    pinWatch[into].observe(table);
+    pinWatch[into].observe(table.parentElement);
   }
 }
 
@@ -621,7 +636,7 @@ function renderStock() {
         (priced && price(p).cost !== null ? `<div class="pc-sub">${esc(tr("col.cost"))} ${esc(priceText(p))} · ${esc(tr("col.stock_value"))} ${esc(valueText(p))}</div>` : "") + "</div>" +
         `<div class="pc-total"><span>${fmtQty(s.total)}</span><small>${esc(p.unit || "")}</small></div></div>`;
     }).join("") + "</div>";
-  } else buildTable("stock-table", (pinBar(), [
+  } else buildTable("stock-table", [
     { label: tr("col.code"), get: (p) => p.code },
     { label: tr("col.product"), get: pn, cls: "wrap" },
     { label: tr("col.other_name"), get: pnOther, cls: "wrap" },
@@ -641,7 +656,7 @@ function renderStock() {
     { label: tr("place.2"), get: (p) => stockOf(p.id)[2], num: true, cls: "num", html: (p) => fmtQty(stockOf(p.id)[2]) },
     { label: tr("place.3"), get: (p) => stockOf(p.id)[3], num: true, cls: "num", html: (p) => fmtQty(stockOf(p.id)[3]) },
     { label: tr("col.last_out"), get: (p) => stockOf(p.id).lastOut || "" },
-  ]), items, {
+  ], items, {
     rowClass: (p) => (stockOf(p.id).total < 0 ? "neg" : isLow(p) ? "low" : ""),
     select: "one", open: (p) => showProduct(p.id), after: watchPins,
   });
@@ -846,7 +861,7 @@ function renderCount() {
     { label: tr("count.app_bn"), get: (p) => stockOf(p.id)[3], num: true, cls: "num", html: (p) => fmtQty(stockOf(p.id)[3]) },
     { label: tr("count.app_total"), get: (p) => stockOf(p.id).total, num: true, cls: "num strong", html: (p) => fmtQty(stockOf(p.id).total) },
     { label: tr("col.stock_note"), get: (p) => p.stock_note },
-  ], activeProducts(), { select: "one", open: (p) => showProduct(p.id) });
+  ], activeProducts(), { select: "one", open: (p) => showProduct(p.id), after: watchPins });
 }
 
 /* ---------------------------------------------------------------- Tra cứu → Danh mục mặt hàng, Cài đặt */

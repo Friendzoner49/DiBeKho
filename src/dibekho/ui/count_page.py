@@ -30,6 +30,7 @@ from dibekho.ui.common import (
     no_default_buttons,
     NoWheelSpin,
     PageWindow,
+    PinBar,
     RED,
     YELLOW,
     ask,
@@ -106,6 +107,7 @@ class CountPage(Page):
         history.addStretch()
         self.layout_.addLayout(history)
         self._history_windows: dict[str, PageWindow] = {}
+        pin_at = self.layout_.count()  # the tick boxes go here once the table they pin exists
 
         self.table = make_table(self._headers(MAIN), stretch=1)
         self.table.setEditTriggers(self.table.EditTrigger.AllEditTriggers)
@@ -113,6 +115,12 @@ class CountPage(Page):
         self.table.itemChanged.connect(self._on_edit)
         numeric_cell_delegate(self.table, COUNT_COL)
         self.layout_.addWidget(self.table)
+        # names kept in view while the table is scrolled sideways, as on Tồn kho
+        self.pin_bar = PinBar(ctx, self.table, "pinned_count",
+                              [("code", 0, "col.code", None), ("name", 1, "stock.pin_name", 260),
+                               ("zh", 2, "col.name_zh", 180)])
+        self.pins, self.pin_boxes = self.pin_bar.panes, self.pin_bar.boxes
+        self.layout_.insertWidget(pin_at, self.pin_bar)
 
         bottom = QHBoxLayout()
         self.summary = QLabel()
@@ -171,6 +179,7 @@ class CountPage(Page):
                     item.setFlags(item.flags() & ~Qt.ItemIsEditable)
         self.table.setSortingEnabled(False)
         self.table.blockSignals(False)
+        self.pin_bar.apply()
         self._update_summary()
 
     def _on_edit(self, item: QTableWidgetItem):

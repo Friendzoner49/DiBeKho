@@ -164,6 +164,7 @@ Vào **Kiểm kê**, chọn ngày và nơi đang đếm ở ô **Đếm ở:**, 
 
 - **Chuyển hàng…**: mang hàng giữa các nơi (Kho tổng, Văn phòng Hà Nội, Văn phòng Bắc Ninh). Chọn nơi chuyển đi, nơi nhận; mỗi dòng bấm ô **Mặt hàng** để tìm và chọn, gõ số lượng rồi bấm **Lưu phiếu chuyển**. Tổng tồn không đổi, chỉ đổi số ở từng nơi (phiếu CH001, CH002…).
 - Cột **Ghi chú tồn kho** (giống ở trang Tồn kho): nháy đúp để ghi, ví dụ "3 thùng in lệch, 2 thùng hết hạn 12/2026". Ghi chú được lưu ngay, đi theo gói dữ liệu sang máy khác và có trong file Excel.
+- Dòng **Ghim cột:** (như ở Tồn kho) giữ **Mã**, **Tên Việt**, **Tên Trung** đứng yên bên trái khi kéo bảng sang ngang.
 - Nút **Phiếu chuyển hàng…** và **Phiếu kiểm kê…** liệt kê các lần đã làm trước đó; nháy đúp để xem, phiếu chuyển hàng còn **Sửa…** được (mở lại để sửa mặt hàng/số lượng, phiếu cũ vẫn giữ trong lịch sử).
 
 ### 4. Tra cứu
