@@ -524,7 +524,9 @@ class FrozenColumns(QTableView):
     in the middle, like Tồn kho's Tồn): drawing it flush against the edge the whole time, as the plain
     (non-sticky) mode does, would permanently cover the real columns in front of it. Sticky mode instead
     behaves like a "position: sticky" table column -- invisible (the real cell shows through normally)
-    until scrolling would carry it past the edge, then it snaps to the edge and stays there."""
+    until scrolling would carry it past the edge, then it snaps to the edge and stays there.
+    Several sticky left columns line up side by side: `offset` gives the width of those pinned before this one.
+    `active` False switches a pin off (the columns the user may pin or not on Tồn kho)."""
 
     MIN_SCROLLABLE = 120  # below this much leftover width, not even one narrow scrolling column (Kho tổng,
     # Văn phòng: ~70-80px each on real data) would be readable
@@ -533,6 +535,8 @@ class FrozenColumns(QTableView):
                  sticky: bool = False):
         super().__init__(table)
         self.host, self.columns, self.side, self.sticky = table, columns, side, sticky
+        self.active = True
+        self.offset = lambda: 0  # sticky left only: width taken by the columns pinned before this one
         self._guard = False
         self.numeric_cols: set[int] = set()  # populated by numeric_cell_delegate()
         self.setModel(table.model())
@@ -564,7 +568,7 @@ class FrozenColumns(QTableView):
         self.doubleClicked.connect(table.doubleClicked)
         if editable:  # arrowing onto a pinned cell from the host must not leave its (hidden) editor open there
             self.selectionModel().currentChanged.connect(self._follow_focus)
-        table.viewport().stackUnder(self)
+        self.raise_()  # above the table's cells (viewport.stackUnder(self) would lift them over the panes made before)
         self.place()
 
     def _host_resized(self, col, _old, new) -> None:
@@ -625,22 +629,26 @@ class FrozenColumns(QTableView):
         outer size, which ignores its frame and scrollbars)."""
         vp = self.host.viewport()
         width = sum(self.host.columnWidth(c) for c in self.columns)
+        before = self.offset() if self.side == "left" else 0
         if self.sticky:
             if self.side == "left":
-                past_edge = self.host.columnViewportPosition(min(self.columns)) < 0
+                past_edge = self.host.columnViewportPosition(min(self.columns)) < before
             else:
                 last = max(self.columns)
                 past_edge = self.host.columnViewportPosition(last) + self.host.columnWidth(last) > vp.width()
-            visible = past_edge and vp.width() - width >= self.MIN_SCROLLABLE
+            visible = past_edge and vp.width() - before - width >= self.MIN_SCROLLABLE
         else:
             visible = self.host.horizontalScrollBar().maximum() > 0 and vp.width() - width >= self.MIN_SCROLLABLE
-        if not visible:
+        if not (visible and self.active):
             self.setVisible(False)
             return
         self.setVisible(True)
         height = vp.height() + self.host.horizontalHeader().height()
-        x = vp.x() if self.side == "left" else vp.x() + vp.width() - width
+        x = vp.x() + before if self.side == "left" else vp.x() + vp.width() - width
         self.setGeometry(x, 0, width, height)
+        # a pane that was hidden while the table scrolled down must show the same rows
+        self.updateGeometries()
+        self.verticalScrollBar().setValue(self.host.verticalScrollBar().value())
 
 
 def freeze_columns(table: Table, columns: list[int], side: str = "left", editable: bool = False,

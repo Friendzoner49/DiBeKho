@@ -182,6 +182,7 @@ Column order: Code, Product, Chinese name, Packing, Type/colour, Category, Unit,
 
 - A product running low (below its alert level) is shaded **orange**; negative stock is **red**. The line at the top of the page says how many products are running low.
 - The **Stock** column **sticks to the left edge** once you scroll the table sideways past it (drag the scrollbar under the table to see Main warehouse/Hanoi office/Bac Ninh office/Last out without losing sight of the running total).
+- **Pin columns:** tick **Code**, **Vietnamese name (Product)** or **Chinese name** (several if you like). When you scroll the table sideways the ticked columns stay on the left with Stock next to them, so a name can be read across to its numbers. The app remembers the choice on each computer. The web page on a computer has the same row (**Code** ticked at first).
 - The **Filter by name…** box finds products quickly. **Category** shows one group only.
 - The owner account also has **Import price**, **Stock value** (after Stock) and the stock's total value: see [Import prices and stock value](#import-prices-and-stock-value-owner-account-only).
 

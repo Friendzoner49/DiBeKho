@@ -119,6 +119,7 @@ class Config:
     # the import prices (core/costs): the currency they are seen in, and the one the last receipt was typed in
     cost_view: str = "VND"
     cost_currency: str = "VND"
+    pinned_columns: str = ""  # Tồn kho: the columns kept in view when scrolling sideways ("code,name,zh")
     # Cloud (Supabase). URL and publishable key are public by design; the refresh token grants the same
     # access as the data already on this disk. The password itself is never stored.
     cloud_url: str = ""

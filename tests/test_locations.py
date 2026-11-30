@@ -535,7 +535,7 @@ def test_dragging_a_pinned_column_wider_resizes_the_real_table(app, ws):
     win.nav.setCurrentRow(0)
     app.processEvents()
     stock = win.stack.widget(0)
-    frozen = stock.table._frozen[0]
+    frozen = stock.pins[STOCK]
     before = stock.table.horizontalHeader().sectionPosition(NOTE)
     frozen.horizontalHeader().resizeSection(STOCK, 200)
     app.processEvents()
@@ -915,4 +915,42 @@ def test_trial_dialog_edits_through_the_frozen_pane(app, ws):
     app.processEvents()
     assert dlg._typed().get(paint) == 4
     dlg.close()
+    win.close()
+
+
+def test_ticked_columns_stay_on_the_left_side_by_side_and_are_remembered(app, ws):
+    """Tồn kho: Mã, the Vietnamese and the Chinese name can be pinned (customer, 30/11/2026). Scrolled sideways, the
+    ticked ones stand side by side on the left with Tồn after them, on the same rows as the table scrolled down."""
+    from dibekho.core.workspace import Config
+    from dibekho.ui import stock_page as sp
+
+    ctx, win = window(ws)
+    with db.transaction(ctx.conn):
+        for i in range(60):
+            catalog.create_product(ctx.conn, f"Sơn chống thấm số {i:02d}", f"防水涂料 {i:02d}", "20KG")
+    win.show()
+    page = win.stack.widget(0)
+    ctx.notify()
+    app.processEvents()
+    page.table.setColumnWidth(sp.LAST_OUT, 4000)  # whatever the screen: the table can scroll past Tồn
+    app.processEvents()
+    assert not page.pins[sp.ZH].isVisible() and not any(b.isChecked() for b in page.pin_boxes.values())
+    page.pin_boxes["code"].setChecked(True)
+    page.pin_boxes["zh"].setChecked(True)
+    assert Config.load().pinned_columns == "code,zh"
+    page.table.verticalScrollBar().setValue(20)
+    page.table.horizontalScrollBar().setValue(page.table.horizontalScrollBar().maximum())
+    app.processEvents()
+    code, zh, stock = page.pins[sp.CODE], page.pins[sp.ZH], page.pins[sp.STOCK]
+    assert code.isVisible() and zh.isVisible() and stock.isVisible() and not page.pins[sp.NAME].isVisible()
+    assert zh.x() == code.x() + code.width() and stock.x() == zh.x() + zh.width()
+    for pane in (code, zh, stock):  # each drawn over the table's cells, not under them (seen on a screenshot)
+        inside = pane.geometry().center()
+        assert page.table.childAt(inside) in (pane.viewport(), pane)
+    assert page.table.verticalScrollBar().value() == 20  # showing a pane must not move the table
+    assert code.verticalScrollBar().value() == zh.verticalScrollBar().value() == 20
+    page.pin_boxes["code"].setChecked(False)
+    app.processEvents()
+    assert not code.isVisible() and zh.x() == page.table.viewport().x()
+    assert Config.load().pinned_columns == "zh"
     win.close()

@@ -182,6 +182,7 @@ Thứ tự cột: Mã, Mặt hàng, Tên Trung, Quy cách, Loại/màu, Nhóm h�
 
 - Mặt hàng sắp hết (dưới mức báo động) tô **cam**; tồn âm tô **đỏ**. Dòng đầu trang cho biết có bao nhiêu mặt hàng sắp hết.
 - Cột **Tồn tự dính vào mép trái** khi kéo bảng sang ngang quá nó (kéo thanh cuộn dưới bảng để xem Kho tổng/Văn phòng Hà Nội/Văn phòng Bắc Ninh/Xuất gần nhất mà vẫn thấy tổng tồn).
+- **Ghim cột:** tick **Mã**, **Tên Việt (Mặt hàng)** hoặc **Tên Trung** (tick được nhiều ô). Khi kéo bảng sang ngang, cột đã tick đứng yên bên trái, cột Tồn đứng ngay cạnh, để dóng tên sang số tồn kho. App nhớ lựa chọn trên từng máy. Trang web trên máy tính cũng có dòng này (**Mã** tick sẵn).
 - Ô **Lọc theo tên…**: gõ để tìm nhanh (không dấu cũng được). Ô **Nhóm hàng**: chỉ xem một nhóm.
 - Tài khoản chủ có thêm cột **Đơn giá nhập**, **Giá trị tồn** (sau cột Tồn) và tổng giá trị kho: xem [Giá nhập và giá trị kho](#giá-nhập-và-giá-trị-kho-chỉ-tài-khoản-chủ).
 
