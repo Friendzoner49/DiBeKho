@@ -5,6 +5,9 @@ Writes Tests/DiBeKhoCoreTests/Generated/GoldenLogs.swift: the made-up log, what 
 and a cloud backup (.sqlite.gz of a made-up shop) as Python writes them, and the
 number and hash of the window titles the app knows (from i18n/*.json, which the Swift app embeds through
 tools/gen_phase3.py: run that first when the Python texts changed). Only made-up names, phones and paths here.
+
+With --check after the folder nothing is written: it fails when the Swift texts or the window titles of the golden are
+not those of the Python app (the pre-push hook; CI was red for it on 21/11 and 28/11/2026).
 """
 
 import base64
@@ -74,6 +77,15 @@ def main() -> int:
         if py != swift:
             print(f"i18n/{lang}.json differs from Strings.swift: run tools/gen_phase3.py first")
             return 1
+    if "--check" in sys.argv[2:]:
+        titles = sorted(logs._app_titles())
+        digest = hashlib.sha1("\n".join(titles).encode("utf-8")).hexdigest()
+        golden = (OUT / "Tests/DiBeKhoCoreTests/Generated/GoldenLogs.swift").read_text(encoding="utf-8")
+        if f"static let titleCount = {len(titles)}\n" not in golden or f"static let titleHash = {swift_str(digest)}\n" not in golden:
+            print("The window titles of GoldenLogs.swift are old: run tools/gen_logs.py and commit the golden")
+            return 1
+        print("gen_logs --check: the texts and window titles are those of the Python app")
+        return 0
     # gzip as the Python app writes the cloud backups (gzip.compress: an mtime and an OS byte in the header), so the
     # Swift gunzip is tested on Python's bytes, not only on its own; and a whole backup of a made-up shop
     sample = ("DiBeKho sao lưu thử · " * 300 + "".join(chr(0x4E00 + i) for i in range(400))).encode("utf-8")

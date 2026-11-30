@@ -3,3 +3,10 @@
 cd "$(git rev-parse --show-toplevel)" || exit 1
 python -X utf8 tools/swift_lint.py || exit 1
 python -X utf8 tools/check_golden_notes.py || exit 1
+# the Python app next to this folder (or DIBEKHO_PY): its texts and window titles must be the ones embedded here
+py="${DIBEKHO_PY:-../HeThongSonDiBe}"
+if [ -d "$py/src/dibekho" ]; then
+    uv --project "$py" run --no-sync python -X utf8 tools/gen_logs.py "$py" --check || exit 1
+else
+    echo "pre-push: the Python app is not at $py, the window titles were not checked"
+fi

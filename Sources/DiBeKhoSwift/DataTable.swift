@@ -1,4 +1,5 @@
 import AppKit
+import DiBeKhoCore
 import SwiftUI
 
 /// A column of a DataTable: title, width, numbers right-aligned; editable columns are yellow, as in the Python app.
