@@ -23,7 +23,9 @@ struct FormTableBox<Content: View>: View {
     var body: some View {
         GeometryReader { area in
             ScrollView([.horizontal, .vertical]) {
+                // at the top of the box: a scroll view centres content shorter than itself
                 content().frame(width: max(area.size.width, minWidth), alignment: .topLeading)
+                    .frame(minHeight: area.size.height, alignment: .topLeading)
             }
         }
         .background(FormTable.paper)

@@ -76,21 +76,6 @@ final class PinnedPanes: NSObject {
             panes[i] = pane
         }
         reload()
-        // CI only (build.yml, screens): scroll to the right end, so the picture shows the pinned columns
-        if !wanted.isEmpty && ProcessInfo.processInfo.environment["DIBEKHO_PIN_SCROLL"] != nil {
-            Task { @MainActor [weak self] in
-                try? await Task.sleep(nanoseconds: 2_000_000_000)
-                self?.scrollToEnd()
-            }
-        }
-    }
-
-    private func scrollToEnd() {
-        guard let host, let table else { return }
-        let clip = host.contentView
-        clip.scroll(to: NSPoint(x: max(0, table.frame.width - clip.bounds.width), y: clip.bounds.minY))
-        host.reflectScrolledClipView(clip)
-        place()
     }
 
     /// after the table's rows changed or were sorted

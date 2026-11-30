@@ -79,13 +79,6 @@ jobs:
             sleep 1
           }
           shoot stock "" 01-stock
-          # Tồn kho with Mã and both names pinned, scrolled to the right end
-          defaults write io.github.friendzoner49.dibekho-swift stockPins -string code,name,zh
-          DIBEKHO_PIN_SCROLL=1 shoot stock "" 01b-stock-pins
-          defaults delete io.github.friendzoner49.dibekho-swift stockPins
-          defaults write io.github.friendzoner49.dibekho-swift countPins -string code,zh
-          DIBEKHO_PIN_SCROLL=1 shoot count "" 05b-count-pins
-          defaults delete io.github.friendzoner49.dibekho-swift countPins
           shoot pending "" 02-pending "$PWD/Tests/DiBeKhoCoreTests/ScanNotes"
           shoot search "" 03-search
           shoot receipts "" 04-receipts
@@ -147,8 +140,18 @@ jobs:
           bash tools/ci_dialogs.sh issue new-customer click 896 194 wait 2 paste "Khách Thử" wait 1 shot 1
           # Chuyển hàng / Dùng thử: a quantity typed in its yellow cell, then the save button at once (no Tab, no
           # Return): the question «Lưu phiếu…?» must come, not «Chưa nhập số lượng nào» (customer, 28/11/2026)
-          # Chuyển hàng is a line per product since 30/11/2026: a picture only, until the places to click are read off it
-          bash tools/ci_dialogs.sh transfer transfer-rows wait 1 shot 0
+          # Chuyển hàng: row 1 → the catalog window → SP002 → a quantity typed, then the save button at once: the
+          # question «Lưu phiếu…?» must come, not «Chưa nhập số lượng…» (customer, 28/11/2026)
+          bash tools/ci_dialogs.sh transfer transfer-rows wait 1 shot 0 click 255 320 wait 2 shot 1 paste SP002 return \
+            wait 2 shot 2 click 866 320 paste 3 wait 1 shot 3 click 819 658 wait 2 shot 4 return wait 2 shot 5
+          # Ghim cột: the wheel turned sideways as a hand does, then a pinned name clicked and the wheel turned back
+          defaults write io.github.friendzoner49.dibekho-swift stockPins -string code,name,zh
+          PAGE=stock bash tools/ci_dialogs.sh - pins-stock wait 1 shot 0 wheel 600 540 -1500 wait 1 shot 1 \
+            click 400 524 wait 1 shot 2 wheel 600 540 1500 wait 1 shot 3
+          defaults delete io.github.friendzoner49.dibekho-swift stockPins
+          defaults write io.github.friendzoner49.dibekho-swift countPins -string code,zh
+          PAGE=count bash tools/ci_dialogs.sh - pins-count wait 1 shot 0 wheel 600 480 -500 wait 1 shot 1
+          defaults delete io.github.friendzoner49.dibekho-swift countPins
           bash tools/ci_dialogs.sh trial trial-qty-then-save wait 1 shot 0 click 908 295 wait 1 click 908 295 wait 1 \
             paste 3 wait 1 shot 1 click 819 658 wait 2 shot 2
           # a dialog opened by a button of a page (Kiểm kê → Chuyển…): its list and buttons alive

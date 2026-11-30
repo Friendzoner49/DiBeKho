@@ -106,6 +106,8 @@ struct TransferForm: View {
                         .foregroundColor(over(row) ? Color.red : .primary)
                         .formCell(W.have, .trailing, grey: true)
                     StepField(text: $row.qty)
+                        .padding(4)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .background(Color(nsColor: UI.yellow))
                         .formCell(W.qty, padded: false)
                     Button("✕") { remove(row.id) }.help(t("receipt_form.remove_row")).formCell(W.remove, .center, padded: false)
