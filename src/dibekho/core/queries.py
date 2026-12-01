@@ -61,12 +61,7 @@ def documents(conn, kind="delivery", date_from: date | None = None, date_to: dat
     where, args = ["d.kind = ?"], [kind]
     if not include_closed:
         where.append("d.status = 'active'")
-    if date_from:
-        where.append("d.doc_date >= ?")
-        args.append(_iso(date_from))
-    if date_to:
-        where.append("d.doc_date <= ?")
-        args.append(_iso(date_to))
+    _period(where, args, date_from, date_to)
     if customer_id:
         where.append("d.customer_id = ?")
         args.append(customer_id)

@@ -72,14 +72,14 @@ def file_hash(path: Path) -> str:
     return h.hexdigest()
 
 
+def _note_files(ws: Workspace, suffix: str) -> list[Path]:
+    # '~$x.xlsx' = Excel lock file, '._x' = macOS metadata file
+    return sorted(p for p in ws.deliveries.rglob("*") if p.suffix.lower() == suffix
+                  and not p.name.startswith(("~$", ".")) and p.is_file())
+
+
 def delivery_files(ws: Workspace) -> list[Path]:
-    files = []
-    for path in ws.deliveries.rglob("*"):
-        name = path.name
-        # '~$x.xlsx' = Excel lock file, '._x' = macOS metadata file
-        if path.is_file() and path.suffix.lower() == ".xlsx" and not name.startswith(("~$", ".")):
-            files.append(path)
-    return sorted(files)
+    return _note_files(ws, ".xlsx")
 
 
 OLD_EXCEL_MESSAGE = ("File Excel đời cũ (.xls), app chỉ đọc được .xlsx. Hãy mở file bằng Excel, chọn Lưu thành "
@@ -89,8 +89,7 @@ OLD_EXCEL_MESSAGE = ("File Excel đời cũ (.xls), app chỉ đọc được .x
 def old_excel_files(ws: Workspace) -> list[Path]:
     """Notes saved in the Excel 97-2003 format: not readable, but the user must be told, not left wondering
     why the order never came in."""
-    return sorted(p for p in ws.deliveries.rglob("*") if p.is_file() and p.suffix.lower() == ".xls"
-                  and not p.name.startswith(("~$", ".")))
+    return _note_files(ws, ".xls")
 
 
 def note_path(ws: Workspace, rel: str) -> Path:
@@ -519,11 +518,7 @@ def backfill_prices(conn, ws: Workspace) -> int:
     for d in conn.execute(
         "SELECT id, source_hash FROM documents WHERE kind = 'delivery' AND prices_read = 0"
     ).fetchall():
-        path = original_copy(ws, d["source_hash"]) if d["source_hash"] else None
-        try:
-            note = read_delivery_note(path) if path else None
-        except (OSError, NotDeliveryNote, DeliveryNoteError):
-            note = None
+        note = _stored_note(ws, d["source_hash"])
         with db.transaction(conn):
             if note is None:
                 conn.execute("UPDATE documents SET prices_read = -1 WHERE id = ?", (d["id"],))
@@ -584,11 +579,7 @@ def backfill_letterhead(conn, ws: Workspace) -> None:
     db.set_meta(conn, LETTERHEAD_TRIED_KEY, "1")  # once per machine: a scan never re-reads old files for nothing
     for d in conn.execute("SELECT source_hash FROM documents WHERE kind = 'delivery' AND source_hash <> '' "
                           "ORDER BY doc_date DESC, id DESC LIMIT 20").fetchall():
-        path = original_copy(ws, d["source_hash"])
-        try:
-            note = read_delivery_note(path) if path else None
-        except (OSError, NotDeliveryNote, DeliveryNoteError):
-            continue
+        note = _stored_note(ws, d["source_hash"])
         if note is not None and note.letterhead:
             keep_letterhead(conn, note)
             if db.get_meta(conn, LETTERHEAD_KEY, ""):
@@ -825,11 +816,7 @@ def backfill_skipped_lines(conn, ws: Workspace) -> None:
             "AND id NOT IN (SELECT document_id FROM document_skipped_lines)"
         ).fetchall()
         for d in docs:
-            path = original_copy(ws, d["source_hash"])
-            try:
-                note = read_delivery_note(path) if path else None
-            except (OSError, NotDeliveryNote, DeliveryNoteError):
-                note = None
+            note = _stored_note(ws, d["source_hash"])
             for ln in note.lines if note else []:
                 if ln.key in ignored:
                     conn.execute("INSERT INTO document_skipped_lines(document_id, key, raw_name) VALUES(?,?,?)",
@@ -848,11 +835,7 @@ def backfill_customers(conn, ws: Workspace) -> int:
     ).fetchall():
         if d["name"] is not None and not (d["phone_norm"] and normalize_phone(d["name"]) == d["phone_norm"]):
             continue  # has a real name
-        path = original_copy(ws, d["source_hash"])
-        try:
-            note = read_delivery_note(path) if path else None
-        except (OSError, NotDeliveryNote, DeliveryNoteError):
-            note = None
+        note = _stored_note(ws, d["source_hash"])
         if note is not None and note.customer_name:
             customer_id = catalog.upsert_customer(conn, note.customer_name, note.phone, note.contact, note.address,
                                                   note.tax_code, note.email)
@@ -1099,6 +1082,15 @@ def dismiss_error(conn, h: str) -> None:
 def original_copy(ws: Workspace, source_hash: str) -> Path | None:
     p = ws.originals / f"{source_hash}.xlsx"
     return p if p.exists() else None
+
+
+def _stored_note(ws: Workspace, source_hash: str) -> DeliveryNote | None:
+    """A recorded note read again from its stored copy; None without a copy, or when it cannot be read."""
+    path = original_copy(ws, source_hash) if source_hash else None
+    try:
+        return read_delivery_note(path) if path else None
+    except (OSError, NotDeliveryNote, DeliveryNoteError):
+        return None
 
 
 def viewing_copy(ws: Workspace, source_hash: str, name: str = "") -> Path | None:

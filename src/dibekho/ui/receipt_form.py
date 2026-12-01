@@ -34,6 +34,8 @@ from dibekho.core.text import clean, fmt_money, fmt_qty, unaccent
 from dibekho.i18n import language, t
 from dibekho.ui import cost_switch
 from dibekho.ui.common import (
+    date_edit,
+    show_picked,
     NoWheelCombo,
     NoWheelDate,
     NoWheelSpin,
@@ -47,7 +49,6 @@ from dibekho.ui.common import (
     location_combo,
     location_name,
     open_path,
-    theme_color,
     title_label,
     to_qdate,
 )
@@ -149,10 +150,7 @@ class ReceiptForm(QDialog):
         lay.addWidget(hint_label(t("receipt_form.fix_stock_hint")))
 
         form = QFormLayout()
-        self.date = NoWheelDate()
-        self.date.setCalendarPopup(True)
-        self.date.setDisplayFormat("dd/MM/yyyy")
-        self.date.setDate(to_qdate(date.today()))
+        self.date = date_edit(date.today(), NoWheelDate)
         form.addRow(t("receipt_form.date") + ":", self.date)
         self.location = location_combo()
         form.addRow(t("loc.put_in") + ":", self.location)
@@ -382,10 +380,7 @@ class ReceiptForm(QDialog):
     def _show_row(self, row: _Row):
         i = self.rows.index(row)
         text = self._label(row)
-        row.button.setText(text or t("receipt_form.pick"))
-        row.button.setToolTip(text)
-        row.button.setStyleSheet("text-align: left; padding-left: 6px;" +
-                                 (f"color: {theme_color('hint')};" if not text else ""))
+        show_picked(row.button, text)
         p = self.products.get(row.product_id) if row.product_id else None
         spec = row.new.spec if row.new else (p["spec"] if p else "")
         unit = row.new.unit if row.new else (p["unit"] if p else "")

@@ -6,7 +6,6 @@ from datetime import date
 
 from PySide6.QtCore import QEvent, Qt
 from PySide6.QtWidgets import (
-    QDateEdit,
     QDialog,
     QDialogButtonBox,
     QFormLayout,
@@ -26,6 +25,8 @@ from dibekho.core.stock import LOCATIONS, MAIN, OFFICE, Line, record_trial_use, 
 from dibekho.core.text import clean, fmt_qty, parse_number
 from dibekho.i18n import t
 from dibekho.ui.common import (
+    date_edit,
+    show_picked,
     enter_moves_down,
     no_default_buttons,
     NoWheelSpin,
@@ -48,8 +49,6 @@ from dibekho.ui.common import (
     num_item,
     numeric_cell_delegate,
     save_stock_note,
-    theme_color,
-    to_qdate,
 )
 from dibekho.ui.page import Page
 
@@ -69,10 +68,7 @@ class CountPage(Page):
         self.rescan = rescan
         bar = QHBoxLayout()
         bar.addWidget(QLabel(t("count.date")))
-        self.date = QDateEdit()
-        self.date.setCalendarPopup(True)
-        self.date.setDisplayFormat("dd/MM/yyyy")
-        self.date.setDate(to_qdate(date.today()))
+        self.date = date_edit(date.today())
         self.date.dateChanged.connect(self.refresh)
         bar.addWidget(self.date)
         bar.addWidget(QLabel(t("col.note")))
@@ -316,10 +312,7 @@ class TransferDialog(QDialog):
                     self.products[pid] = ctx.conn.execute("SELECT * FROM products WHERE id = ?", (pid,)).fetchone()
 
         form = QFormLayout()
-        self.date = QDateEdit()
-        self.date.setCalendarPopup(True)
-        self.date.setDisplayFormat("dd/MM/yyyy")
-        self.date.setDate(to_qdate(date.fromisoformat(head["doc_date"])) if head else to_qdate(date.today()))
+        self.date = date_edit(date.fromisoformat(head["doc_date"]) if head else date.today())
         form.addRow(t("transfer.date") + ":", self.date)
         # built with the right place already selected (not set afterwards): setCurrentIndex() on a combo
         # whose signal is already connected would fire _sync() before self.table exists
@@ -397,10 +390,7 @@ class TransferDialog(QDialog):
 
     def _show_row(self, row: _TransferRow):
         text = self._label(row)
-        row.button.setText(text or t("receipt_form.pick"))
-        row.button.setToolTip(text)
-        row.button.setStyleSheet("text-align: left; padding-left: 6px;" +
-                                 (f"color: {theme_color('hint')};" if not text else ""))
+        show_picked(row.button, text)
         p = self.products.get(row.product_id) if row.product_id else None
         row.spec.setText(p["spec"] if p else "")
         row.unit.setText(p["unit"] if p else "")
@@ -553,10 +543,7 @@ class TrialUseDialog(QDialog):
         self.levels = stock_levels(ctx.conn, by_location=True)
 
         form = QFormLayout()
-        self.date = QDateEdit()
-        self.date.setCalendarPopup(True)
-        self.date.setDisplayFormat("dd/MM/yyyy")
-        self.date.setDate(to_qdate(date.today()))
+        self.date = date_edit(date.today())
         form.addRow(t("trial.date") + ":", self.date)
         self.location = location_combo(MAIN)
         self.location.currentIndexChanged.connect(self._fill)

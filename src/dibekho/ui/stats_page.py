@@ -8,7 +8,6 @@ from PySide6.QtGui import QPainter
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
-    QDateEdit,
     QDialog,
     QDialogButtonBox,
     QHBoxLayout,
@@ -30,6 +29,7 @@ from dibekho.core.text import matches_words
 from dibekho.excel import report
 from dibekho.i18n import t
 from dibekho.ui.common import (
+    date_edit,
     RED,
     ask,
     error,
@@ -42,7 +42,6 @@ from dibekho.ui.common import (
     num_item,
     open_path,
     row_id,
-    to_qdate,
 )
 from dibekho.ui.details import ProductDialog
 from dibekho.ui.page import Page
@@ -152,7 +151,7 @@ class StatsPage(Page):
         bar.addWidget(self.period)
 
         self.inputs = QStackedWidget()
-        self.day = self._date_edit(today)
+        self.day = date_edit(today)
         self.month = QComboBox()
         for m in range(1, 13):
             self.month.addItem(t("stats.month_n", n=m), m)
@@ -162,8 +161,8 @@ class StatsPage(Page):
             self.quarter.addItem(t("stats.quarter_n", n=q), q)
         self.quarter.setCurrentIndex((today.month - 1) // 3)
         self.year_m, self.year_q, self.year_y = (self._year(today.year) for _ in range(3))
-        self.range_from = self._date_edit(date(today.year, today.month, 1))
-        self.range_to = self._date_edit(today)
+        self.range_from = date_edit(date(today.year, today.month, 1))
+        self.range_to = date_edit(today)
         for widgets in ([self.day], [self.month, self.year_m], [self.quarter, self.year_q], [self.year_y],
                         [QLabel(t("filter.from")), self.range_from, QLabel(t("filter.to")), self.range_to]):
             page = QWidget()
@@ -228,14 +227,6 @@ class StatsPage(Page):
             w.currentIndexChanged.connect(self.run)
         for w in (self.year_m, self.year_q, self.year_y):
             w.valueChanged.connect(self.run)
-
-    @staticmethod
-    def _date_edit(d: date) -> QDateEdit:
-        w = QDateEdit()
-        w.setCalendarPopup(True)
-        w.setDisplayFormat("dd/MM/yyyy")
-        w.setDate(to_qdate(d))
-        return w
 
     @staticmethod
     def _year(y: int) -> QSpinBox:

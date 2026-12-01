@@ -7,7 +7,6 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QCheckBox,
-    QDateEdit,
     QDialog,
     QDialogButtonBox,
     QFileDialog,
@@ -24,6 +23,7 @@ from dibekho.core.text import fmt_qty, parse_number
 from dibekho.excel.catalog_sheet import CatalogItem, NotCatalogSheet, read_catalog, sheet_columns
 from dibekho.i18n import t
 from dibekho.ui.common import (
+    date_edit,
     GREY,
     error,
     fill_table,
@@ -32,7 +32,6 @@ from dibekho.ui.common import (
     hint_label,
     info,
     make_table,
-    to_qdate,
 )
 
 # editable columns -> CatalogItem field
@@ -92,9 +91,7 @@ class CatalogImportDialog(QDialog):
         self.use_stock = QCheckBox(t("catalog.use_stock"))
         self.use_stock.setChecked(has_stock)
         self.use_stock.setEnabled(has_stock)
-        self.stock_date = QDateEdit(to_qdate(date.today()))
-        self.stock_date.setCalendarPopup(True)
-        self.stock_date.setDisplayFormat("dd/MM/yyyy")
+        self.stock_date = date_edit(date.today())
         self.use_stock.toggled.connect(self.stock_date.setEnabled)
         self.stock_date.setEnabled(has_stock)
         stock_row.addWidget(self.use_stock)

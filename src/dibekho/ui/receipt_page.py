@@ -1,6 +1,5 @@
 from pathlib import Path
 
-from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QDialog, QDialogButtonBox, QFileDialog, QHBoxLayout, QLabel, QPushButton, QVBoxLayout
 
 from dibekho.core import advice, catalog, costs, fx, inbox, queries
@@ -9,7 +8,6 @@ from dibekho.i18n import t
 from dibekho.ui import cost_switch
 from dibekho.ui.catalog_import import import_catalog_file
 from dibekho.ui.common import (
-    SortItem,
     date_item,
     error,
     fill_table,
@@ -20,6 +18,7 @@ from dibekho.ui.common import (
     make_table,
     num_item,
     open_path,
+    right_item,
     row_id,
     status_text,
 )
@@ -180,8 +179,7 @@ class ReceiptPage(Page):
         item = cost_switch.item(self.ctx, None, "VND")
         if money.priced:
             total = fx.converted(money.sums, cost_switch.view(self.ctx), fx.Display.rate)
-            item = SortItem(text, total if total is not None else sum(money.sums.values()))
-            item.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
+            item = right_item(text, total if total is not None else sum(money.sums.values()))
         item.setText(text)
         return item
 

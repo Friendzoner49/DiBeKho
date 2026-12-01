@@ -6,7 +6,6 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
-    QDateEdit,
     QDialog,
     QDialogButtonBox,
     QGridLayout,
@@ -23,6 +22,7 @@ from dibekho.core import catalog, deliveries, queries
 from dibekho.i18n import t
 from dibekho.ui import originals
 from dibekho.ui.common import (
+    date_edit,
     GREY,
     ask,
     error,
@@ -39,7 +39,6 @@ from dibekho.ui.common import (
     reread_whole_note,
     row_id,
     status_text,
-    to_qdate,
 )
 from dibekho.ui.details import CustomerDialog, DocumentDialog
 from dibekho.ui.page import Page
@@ -74,13 +73,8 @@ class OrdersPage(Page):
             self.kind.addItem(t(f"kind.{k}_plural"), k)
         self.all_time = QCheckBox(t("filter.all_time"))
         self.all_time.setChecked(bool(fixed_kind))  # a transfer/count is rare; don't hide one past 90 days
-        self.date_from, self.date_to = QDateEdit(), QDateEdit()
-        for w in (self.date_from, self.date_to):
-            w.setCalendarPopup(True)
-            w.setDisplayFormat("dd/MM/yyyy")
         today = date.today()
-        self.date_from.setDate(to_qdate(today - timedelta(days=90)))
-        self.date_to.setDate(to_qdate(today))
+        self.date_from, self.date_to = date_edit(today - timedelta(days=90)), date_edit(today)
         self.customer = QComboBox()
         self.product = QComboBox()
         for combo in (self.customer, self.product):

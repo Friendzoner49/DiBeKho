@@ -5,7 +5,6 @@ from datetime import date, datetime
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QCheckBox,
-    QDateEdit,
     QDialog,
     QDialogButtonBox,
     QFormLayout,
@@ -26,6 +25,7 @@ from dibekho.core.text import fmt_qty
 from dibekho.i18n import t
 from dibekho.ui import cost_switch, originals
 from dibekho.ui.common import (
+    date_edit,
     RED,
     AppContext,
     ask,
@@ -51,7 +51,6 @@ from dibekho.ui.common import (
     status_text,
     theme_color,
     title_label,
-    to_qdate,
 )
 
 
@@ -398,13 +397,8 @@ class CustomerDialog(_Base):
         bar = QHBoxLayout()
         self.all_time = QCheckBox(t("filter.all_time"))
         self.all_time.setChecked(True)
-        self.date_from, self.date_to = QDateEdit(), QDateEdit()
-        for w in (self.date_from, self.date_to):
-            w.setCalendarPopup(True)
-            w.setDisplayFormat("dd/MM/yyyy")
         today = date.today()
-        self.date_from.setDate(to_qdate(date(today.year, 1, 1)))
-        self.date_to.setDate(to_qdate(today))
+        self.date_from, self.date_to = date_edit(date(today.year, 1, 1)), date_edit(today)
         bar.addWidget(self.all_time)
         bar.addWidget(QLabel(t("filter.from")))
         bar.addWidget(self.date_from)

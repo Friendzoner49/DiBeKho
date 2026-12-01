@@ -342,6 +342,23 @@ def from_qdate(q: QDate) -> date:
     return date(q.year(), q.month(), q.day())
 
 
+def date_edit(day: date, kind: type[QDateEdit] = QDateEdit) -> QDateEdit:
+    """A date box with its calendar, written the Vietnamese way. kind=NoWheelDate inside a form."""
+    box = kind()
+    box.setCalendarPopup(True)
+    box.setDisplayFormat("dd/MM/yyyy")
+    box.setDate(to_qdate(day))
+    return box
+
+
+def show_picked(button: QPushButton, text: str) -> None:
+    """The product chosen on a row of a form, on the button that opens the picker; grey while none is chosen."""
+    button.setText(text or t("receipt_form.pick"))
+    button.setToolTip(text)
+    button.setStyleSheet("text-align: left; padding-left: 6px;" +
+                         (f"color: {theme_color('hint')};" if not text else ""))
+
+
 def status_text(status: str) -> str:
     return t(f"status.{status}")
 
@@ -370,10 +387,15 @@ class SortItem(QTableWidgetItem):
         return super().__lt__(other)
 
 
-def num_item(value) -> SortItem:
-    item = SortItem(fmt_qty(value) if value is not None else "", value)
+def right_item(text: str, key) -> SortItem:
+    """A number: on the right of its cell, sorted by `key`."""
+    item = SortItem(text, key)
     item.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
     return item
+
+
+def num_item(value) -> SortItem:
+    return right_item(fmt_qty(value) if value is not None else "", value)
 
 
 def show_money(value, currency: str = "", rate=None, approx: bool = True) -> str:
@@ -385,9 +407,7 @@ def show_money(value, currency: str = "", rate=None, approx: bool = True) -> str
 def money_item(value, currency: str = "", rate=None, approx: bool = True) -> SortItem:
     """An amount (₫ or ¥ as the switch says); an unknown price shows '—' and sorts first (by its VND value)."""
     key = fx.sort_value(None, value, (value or 0) * (rate or 0)) if currency == "CNY" and value is not None else value
-    item = SortItem(show_money(value, currency, rate, approx), key)
-    item.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
-    return item
+    return right_item(show_money(value, currency, rate, approx), key)
 
 
 def show_both(vnd, cny, approx=None, brackets: bool = True) -> str:
@@ -396,9 +416,7 @@ def show_both(vnd, cny, approx=None, brackets: bool = True) -> str:
 
 
 def both_item(vnd, cny, approx=None) -> SortItem:
-    item = SortItem(show_both(vnd, cny, approx), fx.sort_value(vnd, cny, approx))
-    item.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
-    return item
+    return right_item(show_both(vnd, cny, approx), fx.sort_value(vnd, cny, approx))
 
 
 def money_text(m) -> str:

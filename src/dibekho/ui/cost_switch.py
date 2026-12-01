@@ -6,7 +6,6 @@ it has none, an old one, or one without dollars. The import prices are the owner
 
 from time import monotonic
 
-from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QButtonGroup, QHBoxLayout, QLabel, QPushButton, QWidget
 
 from dibekho import i18n
@@ -14,7 +13,7 @@ from dibekho.core import costs, fx
 from dibekho.core.cloud import approval
 from dibekho.core.text import fmt_money
 from dibekho.i18n import t
-from dibekho.ui.common import SortItem
+from dibekho.ui.common import SortItem, right_item
 
 SIGNS = {"VND": "₫", "CNY": "¥", "USD": "$"}
 
@@ -39,9 +38,7 @@ def item(ctx, value: float | None, currency: str) -> SortItem:
     if value is not None:
         in_view = fx.converted(sums, view(ctx), fx.Display.rate)
         key = value if in_view is None else in_view
-    cell = SortItem(text(ctx, sums), key)
-    cell.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
-    return cell
+    return right_item(text(ctx, sums), key)
 
 
 def total_text(ctx, key: str, money: costs.Money, unpriced: str = "cost.unpriced") -> str:

@@ -40,6 +40,8 @@ from dibekho.core.stock import BAC_NINH, MAIN, OFFICE, stock_levels
 from dibekho.core.text import clean, fmt_money, fmt_qty
 from dibekho.i18n import t
 from dibekho.ui.common import (
+    date_edit,
+    show_picked,
     RED,
     NoWheelCombo,
     NoWheelDate,
@@ -52,7 +54,6 @@ from dibekho.ui.common import (
     hint_label,
     location_name,
     open_path,
-    theme_color,
     title_label,
     to_qdate,
 )
@@ -143,10 +144,7 @@ class IssueForm(QDialog):
             lay.addWidget(hint_label(t("issue.cny_hint", rate=fmt_money(round(self.vnd_per_cny))
                                        if self.vnd_per_cny else "—")))
         form = QFormLayout()
-        self.date = NoWheelDate()
-        self.date.setCalendarPopup(True)
-        self.date.setDisplayFormat("dd/MM/yyyy")
-        self.date.setDate(to_qdate(date.today()))
+        self.date = date_edit(date.today(), NoWheelDate)
         form.addRow(t("issue.date") + ":", self.date)
         self.customer = NoWheelCombo()
         self.customer.setEditable(True)
@@ -405,10 +403,7 @@ class IssueForm(QDialog):
     def _show_row(self, row: _Row):
         i = self.rows.index(row)
         text = self._label(row)
-        row.button.setText(text or t("receipt_form.pick"))
-        row.button.setToolTip(text)
-        row.button.setStyleSheet("text-align: left; padding-left: 6px;" +
-                                 (f"color: {theme_color('hint')};" if not text else ""))
+        show_picked(row.button, text)
         p = self.products.get(row.product_id) if row.product_id else None
         self.table.cellWidget(i, SPEC).setText(row.new.spec if row.new else (p["spec"] if p else ""))
         self.table.cellWidget(i, UNIT).setText(row.new.unit if row.new else (p["unit"] if p else ""))
