@@ -594,7 +594,7 @@ struct IssueFormView: View {
             return try Issues.save(db, folders, input)
         }) else { return }
         saved = true
-        if let draftURL { try? Issues.closeDraft(folders, draftURL) }  // the draft became this note: its file goes to da-chot/
+        if let draftURL { _ = try? Issues.closeDraft(folders, draftURL) }  // the draft became this note: its file goes to da-chot/
         let code = model.read { try String.fetchOne($0, sql: "SELECT code FROM documents WHERE id = ?", arguments: [doc]) } ?? nil
         if UI.ask(t(editDoc == nil ? "issue.saved" : "issue.saved_edit", ["code": code ?? "", "path": file.path])) { UI.open(file) }
         box.close(accepted: true)

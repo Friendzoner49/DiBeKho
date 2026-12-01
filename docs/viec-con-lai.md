@@ -236,5 +236,5 @@ Danh sách cũ: cửa sổ Đơn hàng / Thống kê mở thêm cửa sổ mới
 
 ## 01/12/2026: quét phiếu nhanh hơn (Python `2d8db9a`, đã chép sang Swift)
 
-- `Deliveries.scan`: phiếu đã biết, không đổi gì thì chỉ ghi `last_seen` một lần cho tất cả (trước mỗi phiếu một lần ghi đĩa; 400 phiếu trên máy Windows mất khoảng 3,5 giây). `sortFiles`: ghi chỗ mới của các file một lần ở cuối. Dữ liệu ghi ra như cũ. ⚠ chưa biên dịch, chưa chạy CI; `swift_lint.py`, `check_golden_notes.py`, `gen_logs.py --check` sạch.
+- `Deliveries.scan`: phiếu đã biết, không đổi gì thì chỉ ghi `last_seen` một lần cho tất cả (trước mỗi phiếu một lần ghi đĩa; 400 phiếu trên máy Windows mất khoảng 3,5 giây). `sortFiles`: ghi chỗ mới của các file một lần ở cuối. Dữ liệu ghi ra như cũ. CI xanh 154 test (run 46729890416), trong v0.7.3; ⚠ chưa chạy trên Mac thật.
 - Phần chỉ của Python, không cần chép: nút «Quên» chỉ tạo khi mở đơn, `unaccent` và cờ ô chỉ đọc nhớ kết quả, tách module (`ui/theme.py`, `ui/cells.py`, `ui/tables.py`, `core/note_files.py`, `core/count_conflicts.py`; tên cũ vẫn import được).

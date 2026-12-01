@@ -23,10 +23,10 @@ jobs:
     runs-on: ${{ inputs.runner || 'macos-15' }}
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 0  # the v* tags: the app is stamped with the newest one (the update check compares the two)
-      - uses: actions/cache@v4
+      - uses: actions/cache@v5
         with:
           path: .build
           key: spm-${{ runner.os }}-${{ hashFiles('Package.swift', 'Package.resolved') }}
@@ -44,7 +44,7 @@ jobs:
         shell: bash -o pipefail {0}
       - name: Keep the resolved package versions and the log
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: build-output
           path: |
@@ -132,7 +132,7 @@ jobs:
             click 300 479 wait 2 shot 1
           # the catalog window: one click on a row, then Đồng ý; then the form takes a quantity for that row
           bash tools/ci_dialogs.sh issue product-ok click 187 468 wait 1 click 300 479 wait 2 click 300 198 \
-            wait 1 shot 1 click 883 681 wait 2 shot 2 click 601 468 paste 3 tab wait 1 shot 3
+            wait 1 shot 1 click 883 681 wait 2 shot 2 click 601 456 paste 3 tab wait 1 shot 3
           # the catalog window: a double click on its first row
           bash tools/ci_dialogs.sh issue product-dclick click 187 468 wait 1 click 300 479 wait 2 shot 1 \
             dclick 300 168 wait 2 shot 2
@@ -168,14 +168,14 @@ jobs:
         run: |
           for f in issue_1 receipt_1; do qlmanage -t -s 1400 -o build "xlsx-out/$f.xlsx" || true; done
           ls build
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: inputs.screens
         with:
           name: DiBeKho-Swift-mac-arm64
           path: |
             build/DiBeKho-Swift-mac-arm64.zip
             build/DiBeKho-Swift-mac-arm64.dmg
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: inputs.screens
         with:
           name: screens

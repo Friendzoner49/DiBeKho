@@ -335,7 +335,8 @@ public enum WebInbox {
         let temp = FileManager.default.temporaryDirectory.appendingPathComponent("dibekho-\(UUID().uuidString).zip")
         defer { try? FileManager.default.removeItem(at: temp) }
         do { try data.write(to: temp) } catch { throw bad }
-        guard let archive = try? Archive(url: temp, accessMode: .read) else { throw bad }
+        let archive: Archive
+        do { archive = try Archive(url: temp, accessMode: .read) } catch { throw bad }
         var hasWorkbook = false
         var total: UInt64 = 0
         for entry in archive {

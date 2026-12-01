@@ -204,8 +204,8 @@ final class CloudRunner: ObservableObject {
             let after = try await queue.read { try TwoWay.cursor($0) }
             let catchUp = try await queue.read { try TwoWay.costsBehind($0) }
             guard let (client, token) = try await CloudAccount.session(timeout: closing ? Self.closeTimeout : 15) else { busy = false; return }
-            var request: [String: Any]?
-            if staff { request = try await CloudApproval.mine(client, token, device: cfg.deviceId) }
+            let request: [String: Any]?
+            if staff { request = try await CloudApproval.mine(client, token, device: cfg.deviceId) } else { request = nil }
             let pulled = try await CloudAccount.fetch(client, token, after: after, catchUp: catchUp)
             if !closing {
                 await logs.maybeUpload(logFile: ActivityLog.file, deviceName: cfg.deviceName, deviceId: cfg.deviceId,
