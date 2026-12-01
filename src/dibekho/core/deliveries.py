@@ -9,22 +9,37 @@ The database is the source of truth; files are only input:
   needs a decision again, so the folder itself shows what is done and what is not.
 """
 
-import hashlib
 import json
 import re
 import shutil
-import stat
-import tempfile
 from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
 from pathlib import Path
 
 from dibekho import db
 from dibekho.core import catalog, fx
-from dibekho.core.stock import (MAIN, Line, add_lines, close_document, insert_document, is_mixed, stock_count,
-                                 stock_levels)
+from dibekho.core.stock import (MAIN, Line, add_lines, close_document, insert_document, is_mixed, stock_count)
 from dibekho.core.text import clean, fmt_qty, match_key, nfc, normalize_code, normalize_phone, unaccent
-from dibekho.core.workspace import PROCESSED, Workspace
+from dibekho.core.workspace import Workspace
+from dibekho.core.note_files import (  # noqa: F401 (other modules import these from here)
+    _free_name,
+    _in_done,
+    _remove_empty_folders,
+    delivery_files,
+    file_hash,
+    move_all_out,
+    note_path,
+    old_excel_files,
+    original_copy,
+    viewing_copy,
+)
+from dibekho.core.count_conflicts import (  # noqa: F401 (other modules import these from here)
+    COUNT_CHECKED_KEY,
+    _mark_checked,
+    count_conflicts,
+    keep_counted,
+    subtract_too,
+)
 from dibekho.excel.issue_note import is_draft_title
 from dibekho.excel.delivery_note import (
     DeliveryNote,
@@ -38,7 +53,6 @@ OTHER_ORDER_DAYS = 31  # an edit may fix a wrong date by a few days; further apa
 _ISSUE_CODE = re.compile(r"^\s*[AaWw]\d+\s*$")  # a stock issue note (core/issues.is_issue_code)
 LETTERHEAD_KEY = "note_letterhead"  # meta: JSON list, the lines above the title of the shop's delivery notes
 LETTERHEAD_TRIED_KEY = "letterhead_backfilled"  # meta, this machine only: the stored notes were searched once
-COUNT_CHECKED_KEY = "count_checked"  # meta: notes (by file hash) the user decided about after a stock count
 
 
 @dataclass
@@ -64,44 +78,9 @@ class UnknownLine:
 
 DRAFT_REFUSED = "Đây là đơn nháp (NHÁP): không tính vào tồn kho và doanh thu. Muốn thành phiếu thật: Phiếu xuất kho… → Xuất từ phiếu nháp…"
 
-def file_hash(path: Path) -> str:
-    h = hashlib.sha256()
-    with open(path, "rb") as f:
-        for chunk in iter(lambda: f.read(1 << 16), b""):
-            h.update(chunk)
-    return h.hexdigest()
-
-
-def _note_files(ws: Workspace, suffix: str) -> list[Path]:
-    # '~$x.xlsx' = Excel lock file, '._x' = macOS metadata file
-    return sorted(p for p in ws.deliveries.rglob("*") if p.suffix.lower() == suffix
-                  and not p.name.startswith(("~$", ".")) and p.is_file())
-
-
-def delivery_files(ws: Workspace) -> list[Path]:
-    return _note_files(ws, ".xlsx")
-
 
 OLD_EXCEL_MESSAGE = ("File Excel đời cũ (.xls), app chỉ đọc được .xlsx. Hãy mở file bằng Excel, chọn Lưu thành "
                      "(Save As) kiểu 'Excel Workbook (.xlsx)', rồi bấm Quét lại.")
-
-
-def old_excel_files(ws: Workspace) -> list[Path]:
-    """Notes saved in the Excel 97-2003 format: not readable, but the user must be told, not left wondering
-    why the order never came in."""
-    return _note_files(ws, ".xls")
-
-
-def note_path(ws: Workspace, rel: str) -> Path:
-    """The file for a stored rel_path. rel_path is kept in NFC, but a name written in NFD (files that went
-    through a Mac or a chat app) is a different name for Windows: then look the file up among the notes."""
-    path = ws.deliveries / rel
-    if path.exists():
-        return path
-    for candidate in delivery_files(ws):
-        if nfc(candidate.relative_to(ws.deliveries).as_posix()) == rel:
-            return candidate
-    return path
 
 
 def scan(conn, ws: Workspace, allow_partial: bool = False) -> ScanResult:
@@ -194,10 +173,6 @@ def scan(conn, ws: Workspace, allow_partial: bool = False) -> ScanResult:
     return result
 
 
-def _in_done(rel: str) -> bool:
-    return rel.split("/", 1)[0].lower() == PROCESSED
-
-
 def _is_done(row) -> bool:
     """Fully recorded, or an edited copy the user decided to ignore (keep the old version)."""
     return row is not None and (row["status"] == "imported" or (row["status"] == "ignored" and row["document_id"]))
@@ -225,46 +200,6 @@ def sort_files(conn, ws: Workspace, found) -> None:
         _remove_empty_folders(path.parent, ws)
     with db.transaction(conn):
         conn.executemany("UPDATE scanned_files SET rel_path = ? WHERE hash = ? AND rel_path = ?", moved)
-
-
-def _free_name(target: Path) -> Path:
-    n = 2
-    candidate = target
-    while candidate.exists():
-        candidate = target.with_name(f"{target.stem} ({n}){target.suffix}")
-        n += 1
-    return candidate
-
-
-def _remove_empty_folders(folder: Path, ws: Workspace) -> None:
-    """Sub-folders emptied by a move (never phieu-giao-hang/ or da-xu-ly/ themselves)."""
-    while folder not in (ws.deliveries, ws.deliveries_done) and ws.deliveries in folder.parents:
-        try:
-            folder.rmdir()  # only succeeds when empty
-        except OSError:
-            return
-        folder = folder.parent
-
-
-def move_all_out(ws: Workspace) -> int:
-    """Put every file of phieu-giao-hang/da-xu-ly/ back into phieu-giao-hang/ (reset: read everything again)."""
-    moved = 0
-    if not ws.deliveries_done.exists():
-        return 0
-    for path in sorted(p for p in ws.deliveries_done.rglob("*") if p.is_file()):
-        target = _free_name(ws.deliveries / path.relative_to(ws.deliveries_done))
-        target.parent.mkdir(parents=True, exist_ok=True)
-        try:
-            path.replace(target)
-        except OSError:  # open in Excel (or its lock file): left where it is
-            continue
-        moved += 1
-    for folder in sorted((p for p in ws.deliveries_done.rglob("*") if p.is_dir()), reverse=True):
-        try:
-            folder.rmdir()
-        except OSError:
-            pass
-    return moved
 
 
 def process_file(conn, ws: Workspace, path: Path, rel: str, h: str, allow_partial: bool = False) -> bool:
@@ -1079,11 +1014,6 @@ def dismiss_error(conn, h: str) -> None:
     conn.execute("UPDATE scanned_files SET status = 'ignored' WHERE hash = ?", (h,))
 
 
-def original_copy(ws: Workspace, source_hash: str) -> Path | None:
-    p = ws.originals / f"{source_hash}.xlsx"
-    return p if p.exists() else None
-
-
 def _stored_note(ws: Workspace, source_hash: str) -> DeliveryNote | None:
     """A recorded note read again from its stored copy; None without a copy, or when it cannot be read."""
     path = original_copy(ws, source_hash) if source_hash else None
@@ -1091,114 +1021,3 @@ def _stored_note(ws: Workspace, source_hash: str) -> DeliveryNote | None:
         return read_delivery_note(path) if path else None
     except (OSError, NotDeliveryNote, DeliveryNoteError):
         return None
-
-
-def viewing_copy(ws: Workspace, source_hash: str, name: str = "") -> Path | None:
-    """A read-only copy of the stored original in the system's temp folder, to open in Excel: the stored copy
-    is never opened itself, so Excel leaves no lock file in data/phieu-goc and cannot save over it."""
-    src = original_copy(ws, source_hash)
-    if src is None:
-        return None
-    folder = Path(tempfile.gettempdir()) / "DiBeKho" / source_hash[:12]
-    folder.mkdir(parents=True, exist_ok=True)
-    target = folder / (Path(name).name if name.lower().endswith(".xlsx") else f"{source_hash[:12]}.xlsx")
-    try:
-        if target.exists():
-            target.chmod(stat.S_IWRITE | stat.S_IREAD)
-        shutil.copyfile(src, target)
-        target.chmod(stat.S_IREAD)
-    except OSError:  # already open in Excel: open that one again
-        if not target.exists():
-            return src
-    return target
-
-
-# ---- notes read after a stock count ------------------------------------------
-
-def _checked(conn) -> list[str]:
-    return [x for x in db.get_meta(conn, COUNT_CHECKED_KEY, "").split(",") if x]
-
-
-def count_conflicts(conn) -> list:
-    """Orders dated on or before a stock count but first read into the app after that count. If their goods
-    had already left when the shelf was counted, the count includes them and the order subtracts them a
-    second time. Only orders whose place is chosen (that is where the goods were taken from). One row per
-    order, with the latest such count; orders the user already decided about are left out."""
-    checked, seen, result = set(_checked(conn)), set(), []
-    for r in _conflicts_of(conn):
-        if r["id"] not in seen and (r["source_hash"] or f"#{r['id']}") not in checked:
-            seen.add(r["id"])
-            result.append(r)
-    return result
-
-
-def _conflicts_of(conn, doc_id: int | None = None) -> list:
-    """(order, count) pairs as described in count_conflicts, latest count first; one order or all."""
-    return conn.execute(
-        """
-        SELECT d.id, d.code, d.doc_date, d.source_hash, COALESCE(cu.name, '') AS customer,
-               c.id AS count_id, c.doc_date AS count_date
-        FROM documents d
-        JOIN documents c ON c.kind = 'stock_count' AND c.status = 'active' AND c.doc_date >= d.doc_date
-        LEFT JOIN customers cu ON cu.id = d.customer_id
-        WHERE d.kind = 'delivery' AND d.status = 'active' AND d.location_set = 1
-          AND c.created_at < {_FIRST_IN}
-          -- the count covered where the goods were taken from: that place, or the total
-          AND EXISTS (SELECT 1 FROM stock_movements m JOIN document_lines cl ON cl.product_id = m.product_id
-                      AND (cl.location_id IS NULL OR cl.location_id = m.location_id)
-                      WHERE m.document_id = d.id AND m.kind = 'delivery_out' AND cl.document_id = c.id)
-          AND (? IS NULL OR d.id = ?)
-        ORDER BY d.doc_date, d.id, c.doc_date DESC, c.id DESC
-        """.format(_FIRST_IN=_FIRST_IN), (doc_id, doc_id)
-    ).fetchall()
-
-
-# when an order first came into the app (a note read again or edited later keeps its first time)
-_FIRST_IN = """(SELECT MIN(x.created_at) FROM documents x WHERE x.kind = 'delivery' AND x.code_norm = d.code_norm
-                AND (x.source_hash = d.source_hash OR x.customer_id IS d.customer_id))"""
-
-
-def _mark_checked(conn, doc_id: int) -> None:
-    doc = conn.execute("SELECT source_hash FROM documents WHERE id = ?", (doc_id,)).fetchone()
-    key = doc["source_hash"] or f"#{doc_id}"
-    checked = _checked(conn)
-    if key not in checked:
-        db.set_meta(conn, COUNT_CHECKED_KEY, ",".join(checked + [key]))
-
-
-def keep_counted(conn, doc_id: int) -> None:
-    """'The count was right': give back exactly this order's quantities, product by product and place by
-    place, wherever a count made before the order came in already saw the goods gone (that place counted, or
-    the total). The correction is a count adjustment dated on the earliest such count, so receipts, other
-    orders and decisions made since stay as they are, and later counts line up by themselves."""
-    code = conn.execute("SELECT code FROM documents WHERE id = ?", (doc_id,)).fetchone()["code"]
-    rows = conn.execute(
-        f"""
-        SELECT m.product_id, m.location_id, SUM(m.qty) AS qty,
-               (SELECT MIN(c.doc_date) FROM documents c JOIN document_lines cl ON cl.document_id = c.id
-                WHERE c.kind = 'stock_count' AND c.status = 'active' AND c.doc_date >= d.doc_date
-                  AND c.created_at < {_FIRST_IN} AND cl.product_id = m.product_id
-                  AND (cl.location_id IS NULL OR cl.location_id = m.location_id)) AS day
-        FROM stock_movements m JOIN documents d ON d.id = m.document_id
-        WHERE m.document_id = ? AND m.kind = 'delivery_out'
-        GROUP BY m.product_id, m.location_id
-        """, (doc_id,)).fetchall()
-    by_day: dict[str, list] = {}
-    for r in rows:
-        if r["day"] and r["qty"]:
-            by_day.setdefault(r["day"], []).append(r)
-    with db.transaction(conn):
-        for day, items in sorted(by_day.items()):
-            d = date.fromisoformat(day)
-            placed = stock_levels(conn, as_of=d, by_location=True)
-            counted = {(r["product_id"], r["location_id"]):
-                       placed.get((r["product_id"], r["location_id"]), 0.0) - r["qty"] for r in items}
-            stock_count(conn, d, counted, f"Giữ số kiểm kê ngày {d:%d/%m/%Y} (đơn {code})")
-        _mark_checked(conn, doc_id)
-
-
-def subtract_too(conn, doc_id: int) -> None:
-    """'The goods left after the count': the order stays subtracted, nothing to change."""
-    with db.transaction(conn):
-        _mark_checked(conn, doc_id)
-        db.touch(conn)
