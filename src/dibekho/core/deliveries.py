@@ -111,6 +111,7 @@ def scan(conn, ws: Workspace, allow_partial: bool = False) -> ScanResult:
     result = ScanResult()
     seen: set[str] = set()
     found: list[tuple[Path, str, str]] = []
+    known: list[tuple[str]] = []
     unreadable = False
     for path in old_excel_files(ws):
         try:
@@ -140,6 +141,9 @@ def scan(conn, ws: Workspace, allow_partial: bool = False) -> ScanResult:
             status = row["status"]
             if status in ("missing", "missing_ignored"):  # file is back: resume where it was
                 status = "needs_mapping" if row["message"] == "needs_mapping" else "imported"
+            elif rel == row["rel_path"]:  # nothing changed but the time it was seen: written together below
+                known.append((h,))
+                continue
             conn.execute(
                 "UPDATE scanned_files SET rel_path = ?, status = ?, last_seen = datetime('now','localtime') "
                 "WHERE hash = ?",
@@ -149,6 +153,8 @@ def scan(conn, ws: Workspace, allow_partial: bool = False) -> ScanResult:
                 continue
         if process_file(conn, ws, path, rel, h, allow_partial):
             result.imported.append(rel)
+    with db.transaction(conn):  # one wait for the disk, not one per note
+        conn.executemany("UPDATE scanned_files SET last_seen = datetime('now','localtime') WHERE hash = ?", known)
 
     # Imported (or partly imported) files that disappeared from the folder; their document is still active.
     # message keeps the previous status so a restored partial note asks for its remaining lines again.
@@ -201,7 +207,9 @@ def _is_done(row) -> bool:
 def sort_files(conn, ws: Workspace, found) -> None:
     """Move finished notes into phieu-giao-hang/da-xu-ly/ and notes that wait for a decision back out.
     Sub-folders are kept (2026-09/x.xlsx <-> da-xu-ly/2026-09/x.xlsx). A file that cannot be moved now
-    (open in Excel on Windows) is moved on a later scan."""
+    (open in Excel on Windows) is moved on a later scan. The new places are written together at the end; if the app
+    stops before that, the next scan finds each file by its content."""
+    moved = []
     for path, rel, h in found:
         row = conn.execute("SELECT status, document_id FROM scanned_files WHERE hash = ?", (h,)).fetchone()
         inside = _in_done(rel)
@@ -214,9 +222,10 @@ def sort_files(conn, ws: Workspace, found) -> None:
             path.replace(target)
         except OSError:
             continue
-        conn.execute("UPDATE scanned_files SET rel_path = ? WHERE hash = ? AND rel_path = ?",
-                     (nfc(target.relative_to(ws.deliveries).as_posix()), h, rel))
+        moved.append((nfc(target.relative_to(ws.deliveries).as_posix()), h, rel))
         _remove_empty_folders(path.parent, ws)
+    with db.transaction(conn):
+        conn.executemany("UPDATE scanned_files SET rel_path = ? WHERE hash = ? AND rel_path = ?", moved)
 
 
 def _free_name(target: Path) -> Path:
