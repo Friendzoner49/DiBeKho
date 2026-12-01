@@ -803,16 +803,21 @@ def only_editable(table: QTableWidget, columns) -> None:
     others stay read-only."""
     table.setEditTriggers(QAbstractItemView.DoubleClicked | QAbstractItemView.EditKeyPressed
                           | QAbstractItemView.AnyKeyPressed)
+    tip = t("note.edit_tip")
+    read_only = {}  # flags -> the same without 'editable': combining Qt flags is slow, and nearly every cell has the same
     for r in range(table.rowCount()):
         for c in range(table.columnCount()):
             item = table.item(r, c)
             if item is None:
                 continue
+            flags = item.flags()
             if c in columns:
-                item.setFlags(item.flags() | Qt.ItemIsEditable)
-                item.setToolTip(t("note.edit_tip") + ("\n" + item.text() if item.text() else ""))
+                item.setFlags(flags | Qt.ItemIsEditable)
+                item.setToolTip(tip + ("\n" + item.text() if item.text() else ""))
             else:
-                item.setFlags(item.flags() & ~Qt.ItemIsEditable)
+                if flags not in read_only:
+                    read_only[flags] = flags & ~Qt.ItemIsEditable
+                item.setFlags(read_only[flags])
 
 
 def save_stock_note(ctx: "AppContext", product_id: int, text: str, notify=True) -> bool:

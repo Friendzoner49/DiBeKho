@@ -1,7 +1,26 @@
 """What keeps the app quick with many notes: checked by how the work is done, never by a clock."""
 
-from dibekho.core import deliveries
-from tests.conftest import make_note
+import os
+
+import pytest
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+pytest.importorskip("PySide6")
+
+from PySide6.QtCore import Qt  # noqa: E402
+from PySide6.QtTest import QTest  # noqa: E402
+from PySide6.QtWidgets import QApplication  # noqa: E402
+
+from dibekho import i18n  # noqa: E402
+from dibekho.core import deliveries  # noqa: E402
+from dibekho.core.text import unaccent  # noqa: E402
+from dibekho.core.workspace import Config  # noqa: E402
+from tests.conftest import make_note  # noqa: E402
+
+
+@pytest.fixture(scope="module")
+def app():
+    return QApplication.instance() or QApplication([])
 
 
 def _record_notes(conn, ws, count):
@@ -44,3 +63,43 @@ def test_moved_notes_are_written_together_and_found_where_they_went(conn, ws):
     deliveries.scan(conn, ws)  # back into da-xu-ly/
     paths = [r["rel_path"] for r in conn.execute("SELECT rel_path FROM scanned_files")]
     assert len(paths) == 3 and all(p.startswith("da-xu-ly/") and (ws.deliveries / p).exists() for p in paths)
+
+
+def test_unaccent_keeps_equal_numbers_apart():
+    assert [unaccent(v) for v in (1, 1.0, True, "Đá Trắng", None)] == ["1", "1.0", "true", "da trang", ""]
+
+
+def test_the_forget_buttons_are_made_when_an_order_is_opened(app, ws, monkeypatch):
+    """One button per learned line of every closed order made Cài đặt slow to open."""
+    from dibekho.ui.common import AppContext
+    from dibekho.ui.settings_page import SettingsPage
+
+    i18n.set_language("vi")
+    ctx = AppContext(Config(workspace=str(ws.root), language="vi", device_id="x", device_name="t"), ws)
+    _record_notes(ctx.conn, ws, 3)
+    page = SettingsPage(ctx, lambda: None)
+    page.show()
+    page.tabs.setCurrentIndex(1)
+    app.processEvents()
+    tree = page.learned
+
+    def button(order):
+        return tree.itemWidget(tree.topLevelItem(order).child(0), 3)
+
+    assert tree.topLevelItemCount() == 3 and all(tree.topLevelItem(i).isFirstColumnSpanned() for i in range(3))
+    assert [button(i) for i in range(3)] == [None] * 3
+    tree.topLevelItem(0).setExpanded(True)
+    assert button(0) is not None and button(1) is None
+    tree.setCurrentItem(tree.topLevelItem(1))
+    QTest.keyClick(tree, Qt.Key_Asterisk)  # opens it another way
+    app.processEvents()
+    assert tree.topLevelItem(1).isExpanded() and button(1) is not None
+
+    page.refresh()  # an open order stays open, with its buttons
+    assert tree.topLevelItem(0).isExpanded() and button(0) is not None and button(2) is None
+    asked = []
+    monkeypatch.setattr(page, "forget", lambda line: asked.append(line.label))
+    button(0).click()
+    assert asked == [tree.topLevelItem(0).child(0).text(0)]
+    page.close()
+    ctx.close()

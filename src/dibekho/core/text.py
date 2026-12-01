@@ -3,6 +3,7 @@
 import math
 import re
 import unicodedata
+from functools import lru_cache
 
 _CJK = re.compile(r"[　-〿㐀-䶿一-鿿＀-￯]")
 _SPACES = re.compile(r"\s+")
@@ -24,7 +25,12 @@ def unaccent(text) -> str:
     """Lowercase, strip Vietnamese diacritics, map đ -> d. Used for accent-insensitive search."""
     if text is None:
         return ""
-    s = unicodedata.normalize("NFKD", str(text).casefold())
+    return _unaccent(str(text))  # as text first: 1 and 1.0 would share one place in the cache
+
+
+@lru_cache(maxsize=8192)  # the same names are compared again at every letter typed in a search box
+def _unaccent(text: str) -> str:
+    s = unicodedata.normalize("NFKD", text.casefold())
     s = "".join(ch for ch in s if not unicodedata.combining(ch))
     return s.replace("đ", "d")
 

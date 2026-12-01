@@ -140,6 +140,7 @@ class SettingsPage(Page):
         self.learned.setAlternatingRowColors(True)
         self.learned.header().setSectionResizeMode(QHeaderView.Interactive)
         self.learned.header().setStretchLastSection(False)
+        self.learned.itemExpanded.connect(self._add_forget_buttons)
         self.learned.setContextMenuPolicy(Qt.CustomContextMenu)
         self.learned.customContextMenuRequested.connect(self._learned_context_menu)
         lay.addWidget(self.learned)
@@ -217,6 +218,7 @@ class SettingsPage(Page):
         expanded = {self.learned.topLevelItem(i).data(0, Qt.UserRole) for i in range(self.learned.topLevelItemCount())
                     if self.learned.topLevelItem(i).isExpanded()}
         self.learned.clear()
+        heads = []
         for order in deliveries.learned_by_order(self.ctx.conn, self.ctx.ws):
             if order.doc_id is None:
                 title = t("settings.learned_no_order", count=len(order.lines))
@@ -225,20 +227,33 @@ class SettingsPage(Page):
                           customer=order.customer or "—", count=len(order.lines))
             head = QTreeWidgetItem([title])
             head.setData(0, Qt.UserRole, order.doc_id or 0)
-            self.learned.addTopLevelItem(head)
-            head.setFirstColumnSpanned(True)
             for ln in order.lines:
                 item = QTreeWidgetItem([ln.label, fmt_qty(ln.qty) if ln.qty else "",
                                         names.get(ln.product_id, "") if ln.product_id else t("pending.skip_short")])
                 item.setToolTip(0, ln.label)
                 item.setToolTip(2, item.text(2))
+                item.setData(3, Qt.UserRole, ln)
                 head.addChild(item)
-                button = QPushButton(t("settings.forget"))
-                button.clicked.connect(lambda _=False, line=ln: self.forget(line))
-                self.learned.setItemWidget(item, 3, button)
+            heads.append(head)
+        # all at once, then the widths: after each single order Qt would lay the whole list out again
+        self.learned.addTopLevelItems(heads)
+        for head in heads:
+            head.setFirstColumnSpanned(True)
+        for head in heads:
             head.setExpanded(head.data(0, Qt.UserRole) in expanded)  # collapsed: click an order to open it
         for col, width in ((0, 420), (1, 60), (2, 360), (3, 170)):
             self.learned.setColumnWidth(col, width)
+
+    def _add_forget_buttons(self, head):
+        """The buttons of an order are made when it is opened: thousands of them made the page slow to open."""
+        for i in range(head.childCount()):
+            item = head.child(i)
+            line = item.data(3, Qt.UserRole)
+            if line is None or self.learned.itemWidget(item, 3) is not None:
+                continue
+            button = QPushButton(t("settings.forget"))
+            button.clicked.connect(lambda _=False, line=line: self.forget(line))
+            self.learned.setItemWidget(item, 3, button)
 
     def _learned_context_menu(self, pos):
         item = self.learned.itemAt(pos)
