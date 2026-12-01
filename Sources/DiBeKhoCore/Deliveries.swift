@@ -240,11 +240,12 @@ public enum Deliveries {
     // MARK: scan
 
     /// allowPartial only right after the user pressed "Áp dụng": waiting notes are then imported with the lines that
-    /// are known; the rest is added to the same document once decided. Each file is one transaction.
+    /// are known; the rest is added to the same document once decided. Each new or changed file is one transaction.
     public static func scan(_ queue: DatabaseQueue, _ f: ShopFolders, allowPartial: Bool = false) throws -> ScanResult {
         var result = ScanResult()
         var seen = Set<String>()
         var found: [(URL, String, String)] = []
+        var known: [String] = []
         var unreadable = false
         for old in notes(f, ext: "xls") {
             guard let h = try? fileHash(old.url) else {
@@ -275,6 +276,9 @@ public enum Deliveries {
                     var status: String = row["status"]
                     if status == "missing" || status == "missing_ignored" {  // the file is back: resume where it was
                         status = (row["message"] as String) == "needs_mapping" ? "needs_mapping" : "imported"
+                    } else if (row["rel_path"] as String) == file.rel {
+                        known.append(h)  // nothing changed but the time it was seen: written together below
+                        return
                     }
                     try db.execute(sql: """
                         UPDATE scanned_files SET rel_path = ?, status = ?, last_seen = datetime('now','localtime') WHERE hash = ?
@@ -285,6 +289,9 @@ public enum Deliveries {
             }
         }
         try queue.write { db in
+            for hash in known {  // one wait for the disk, not one per note
+                try db.execute(sql: "UPDATE scanned_files SET last_seen = datetime('now','localtime') WHERE hash = ?", arguments: [hash])
+            }
             // Imported (or partly imported) files that disappeared; their document is still active. message keeps
             // the previous status so a restored partial note asks for its remaining lines again. A file that could
             // not be read this time may be one of them: wait for a scan that sees every file.
@@ -333,6 +340,7 @@ public enum Deliveries {
     /// A file that cannot be moved now (open in Excel on Windows) is moved on a later scan.
     static func sortFiles(_ queue: DatabaseQueue, _ f: ShopFolders, _ found: [(URL, String, String)]) throws {
         let fm = FileManager.default
+        var places: [(String, String, String)] = []  // written together at the end; the next scan finds a file by its content
         for (url, rel, h) in found {
             let row = try queue.read { try Row.fetchOne($0, sql: "SELECT status, document_id FROM scanned_files WHERE hash = ?", arguments: [h]) }
             let inside = inDone(rel)
@@ -350,11 +358,14 @@ public enum Deliveries {
             } catch {
                 continue
             }
-            let moved = nfc(String(target.path.dropFirst(f.deliveries.path.count + 1)))
-            try queue.write { db in
+            places.append((nfc(String(target.path.dropFirst(f.deliveries.path.count + 1))), h, rel))
+            removeEmptyFolders(url.deletingLastPathComponent(), f)
+        }
+        guard !places.isEmpty else { return }
+        try queue.write { db in
+            for (moved, h, rel) in places {
                 try db.execute(sql: "UPDATE scanned_files SET rel_path = ? WHERE hash = ? AND rel_path = ?", arguments: [moved, h, rel])
             }
-            removeEmptyFolders(url.deletingLastPathComponent(), f)
         }
     }
 
