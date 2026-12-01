@@ -80,7 +80,9 @@ def _excepthook(exc_type, exc, tb):
 
 def self_test() -> int:
     """`DiBeKho --self-test`: check a packaged build can start (data files, Qt plugins, database)."""
+    import atexit
     import os
+    import shutil
     import tempfile
 
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
@@ -88,6 +90,7 @@ def self_test() -> int:
 
     # Never touch the real config.json: closing the test window saves its geometry (and the build runs this).
     config_home = Path(tempfile.mkdtemp(prefix="dibekho-selftest-"))
+    atexit.register(shutil.rmtree, config_home, ignore_errors=True)
     workspace_module.config_dir = lambda: config_home
     app = QApplication(sys.argv)
     from dibekho.ui.common import AppContext

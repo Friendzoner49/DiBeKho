@@ -4,6 +4,7 @@ invented demo data - never customer data.
 Run from the repo root:  PYTHONPATH=. uv run python scripts/readme_screenshots.py [vi|en|zh]   (default: all)
 """
 
+import atexit
 import os
 import shutil
 import sys
@@ -24,6 +25,7 @@ from dibekho.core import workspace as _workspace  # noqa: E402
 from dibekho.core.workspace import Config, Workspace  # noqa: E402
 
 _config_home = tempfile.mkdtemp(prefix="dibekho-shots-config-")
+atexit.register(shutil.rmtree, _config_home, ignore_errors=True)
 _workspace.config_dir = lambda: __import__("pathlib").Path(_config_home)  # never the real config.json
 from tests.conftest import make_note  # noqa: E402
 
@@ -34,6 +36,7 @@ if LANG is None:  # one Qt application per process: run once per language
         subprocess.run([sys.executable, __file__, lang], check=True)
     sys.exit(0)
 out, tmp = Path({"en": "docs/images/en", "zh": "docs/images/zh"}.get(LANG, "docs/images")), Path(tempfile.mkdtemp())
+atexit.register(shutil.rmtree, tmp, ignore_errors=True)
 out.mkdir(parents=True, exist_ok=True)
 root = tmp / "demo"
 shutil.rmtree(root, ignore_errors=True)
