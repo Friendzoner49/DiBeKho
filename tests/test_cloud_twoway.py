@@ -181,6 +181,27 @@ def test_a_note_read_again_elsewhere_keeps_its_old_version_everywhere(tmp_path, 
     assert _intact(twoway.fetch(cloud, OWNER, 0)["tables"]) == []
 
 
+def test_an_old_version_written_again_after_the_new_one_still_lands(tmp_path, cloud):
+    """A machine that still holds the old version as active pulls the new active one BEFORE the old one's close (the old
+    one was written again later, e.g. restored): the closed version is applied first, no 'UNIQUE code_norm' error."""
+    a, b = _two(tmp_path, cloud)
+    with db.transaction(a):
+        old = stock.insert_document(a, "delivery", date(2026, 11, 3), [stock.Line(_pid(a, "SP001"), 10)], code="150",
+                                    code_norm="150", source_hash="h150", source_file="phieu 150.xlsx")
+    _sync(a, cloud, "A")
+    _sync(b, cloud, "B")
+    with db.transaction(a):
+        stock.close_document(a, old, "replaced")
+        stock.insert_document(a, "delivery", date(2026, 11, 3), [stock.Line(_pid(a, "SP001"), 10)], code="150",
+                              code_norm="150", source_hash="h150", source_file="phieu 150.xlsx")
+    _sync(a, cloud, "A")
+    a.execute("UPDATE documents SET note = 'ghi lai' WHERE id = ?", (old,))  # the old version written again, later
+    _sync(a, cloud, "A")
+    _settle(a, b, cloud)
+    assert _codes(b, "delivery") == ["150"]
+    assert _by_code(b)[("SP001", stock.MAIN)] == 40
+
+
 def test_another_note_with_the_same_order_code_becomes_a_separate_order(tmp_path, cloud):
     a, b = _two(tmp_path, cloud)
     for conn, h in ((a, "ha"), (b, "hb")):

@@ -157,9 +157,14 @@ def apply(conn, rows: dict[str, list[dict]]) -> None:
                 if r.get("deleted"):
                     _delete(conn, t, r)
         for t in SYNCED:
-            for r in rows.get(t.name, []):
-                if not r.get("deleted"):
-                    _upsert(conn, t, r)
+            live = [r for r in rows.get(t.name, []) if not r.get("deleted")]
+            if t.name == "documents":
+                # closed versions first: a note read again elsewhere has a new active version with the same order code,
+                # and the old one may come after it in the pull (written again later): while it is still active here the
+                # new one breaks the one-active-note-per-order rule (ux_documents_active_delivery; 04/12/2026)
+                live.sort(key=lambda r: r.get("status") == "active")
+            for r in live:
+                _upsert(conn, t, r)
         conn.execute("UPDATE sync_flags SET value = '0' WHERE key = 'applying'")
 
 
