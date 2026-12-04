@@ -9,10 +9,11 @@ struct PinTicks: View {
     private static let choices: [(key: String, column: Int, label: String)] = [
         ("code", 0, "col.code"), ("name", 1, "stock.pin_name"), ("zh", 2, "col.name_zh")]
 
-    /// the columns of the table the ticks stand for
-    static func columns(_ pins: String) -> [Int] {
+    /// the columns of the table the ticks stand for; at: where each one is when not the first three in this order
+    /// (Kiểm kê: the two names first, Mã near the end, 04/12/2026)
+    static func columns(_ pins: String, at: [String: Int] = [:]) -> [Int] {
         let chosen = pins.split(separator: ",").map(String.init)
-        return choices.filter { chosen.contains($0.key) }.map(\.column)
+        return choices.filter { chosen.contains($0.key) }.map { at[$0.key] ?? $0.column }.sorted()
     }
 
     var body: some View {

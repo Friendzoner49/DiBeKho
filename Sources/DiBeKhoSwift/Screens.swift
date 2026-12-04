@@ -585,7 +585,11 @@ struct CountPage: View {
     /// the columns pinned here, kept on this Mac (count_page: pinned_count)
     @AppStorage("countPins") private var pins = ""
 
-    static let countCol = 7, diffCol = 8, noteCol = 9
+    /// The two names, then the numbers (customer, 04/12/2026: the counts matter most, the names are what users read,
+    /// nobody remembers the codes, spec and variant are little used): Mặt hàng, Tên Trung, Đơn vị, Theo app, Đếm được,
+    /// Chênh lệch, then Quy cách, Loại/màu, Mã, Ghi chú tồn kho (count_page.py).
+    static let countCol = 4, diffCol = 5, noteCol = 9
+    static let pinAt = ["name": 0, "zh": 1, "code": 8]
 
     /// Another place: the numbers typed for the place before are dropped (asked first), as count_page._place_changed.
     private var placeBinding: Binding<Int64> {
@@ -618,7 +622,7 @@ struct CountPage: View {
                 if abs(diff) > 1e-9 { red.insert([i, Self.diffCol]) }
                 diffText = (diff > 0 ? "+" : "") + Format.quantity(diff)
             }
-            return [p.code, p.nameVi, p.nameZh, p.spec, p.variant, p.unit, Format.quantity(had), typed, diffText, p.stockNote]
+            return [p.nameVi, p.nameZh, p.unit, Format.quantity(had), typed, diffText, p.spec, p.variant, p.code, p.stockNote]
         }
         let typedCount = counted.values.filter { parseNumber($0) != nil }.count
         let name = UI.locationName(place)
@@ -645,14 +649,14 @@ struct CountPage: View {
             }
             PinTicks(pins: $pins)
             DataTable(
-                columns: [Column(title: t("col.code"), width: 70),
-                          // capped: a very long name pinned would leave no room for the numbers beside it
+                columns: [// capped: a very long name pinned would leave no room for the numbers beside it
                           Column(title: t("col.product"), width: 200, cap: 260),
-                          Column(title: t("col.name_zh"), width: 130, cap: 180), Column(title: t("col.spec"), width: 100),
-                          Column(title: t("col.variant"), width: 90), Column(title: t("col.unit"), width: 60),
+                          Column(title: t("col.name_zh"), width: 130, cap: 180), Column(title: t("col.unit"), width: 60),
                           Column(title: t("count.in_app_at", ["place": name]).replacingOccurrences(of: "\n", with: " "), width: 150, numeric: true),
                           Column(title: t("count.counted_at", ["place": name]).replacingOccurrences(of: "\n", with: " "), width: 160, numeric: true, editable: true),
                           Column(title: t("col.difference"), width: 90, numeric: true),
+                          Column(title: t("col.spec"), width: 100), Column(title: t("col.variant"), width: 90),
+                          Column(title: t("col.code"), width: 70),
                           Column(title: t("col.stock_note"), width: 180, editable: true, tip: t("note.edit_tip"))],
                 rows: rows,
                 onEdit: { row, col, text in
@@ -669,7 +673,8 @@ struct CountPage: View {
                 // sideways (no squeezed columns there, unlike Dùng thử)
                 fitWidth: false,
                 sortable: false,
-                pinned: PinTicks.columns(pins))
+                stretch: 0,  // Mặt hàng takes the room left
+                pinned: PinTicks.columns(pins, at: Self.pinAt))
             HStack {
                 Text(t("count.summary", ["counted": String(typedCount), "total": String(products.count)]))
                 Spacer()

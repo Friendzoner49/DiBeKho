@@ -152,6 +152,7 @@ struct DataTable: NSViewRepresentable {
         coordinator.onTick = onTick
         coordinator.rowMenu = rowMenu
         coordinator.selectsFirst = selectsFirst
+        coordinator.retitle(columns)
         if coordinator.rows != rows || coordinator.ids != ids || coordinator.tones != tones || coordinator.redCells != redCells
             || coordinator.cellTips != cellTips {
             let selectedId = coordinator.selectedId
@@ -346,6 +347,31 @@ struct DataTable: NSViewRepresentable {
                 column.minWidth = 20
                 column.width = floor(base * factor)
             }
+        }
+
+        /// Titles that changed since the table was made (Kiểm kê: «Theo app Kho tổng» → «Theo app Văn phòng Hà Nội»
+        /// when another place is picked; count_page: setHorizontalHeaderLabels). Before, the titles were only set in
+        /// makeNSView, so the header kept the first place (customer, 04/12/2026). A column narrower than its new
+        /// title grows to fit it; the others keep the width they have.
+        func retitle(_ columns: [Column]) {
+            guard let table else { return }
+            let bold = UI.font(bold: true)
+            var changed = false
+            for (i, column) in columns.enumerated() where i < table.tableColumns.count {
+                let tableColumn = table.tableColumns[i]
+                guard tableColumn.title != column.title else { continue }
+                tableColumn.title = column.title
+                let need = ceil((column.title as NSString).size(withAttributes: [.font: bold]).width + 26)
+                if !column.narrow && !column.fixed && baseWidths.isEmpty && tableColumn.width < need {
+                    tableColumn.width = need
+                    if i < natural.count { natural[i] = max(natural[i], need) }
+                }
+                panes.retitle(i, column.title)
+                changed = true
+            }
+            guard changed else { return }
+            table.headerView?.needsDisplay = true
+            if stretch != nil && baseWidths.isEmpty { fillSpare() }
         }
 
         /// Every column as wide as its title and cells (at most 520, as MAX_COLUMN_WIDTH), then fillSpare.

@@ -78,6 +78,14 @@ final class PinnedPanes: NSObject {
         reload()
     }
 
+    /// a column's title changed in the table (DataTable.Coordinator.retitle): its pinned copy says the same
+    func retitle(_ index: Int, _ title: String) {
+        guard let pane = panes[index], let column = pane.table.tableColumns.first else { return }
+        column.title = title
+        pane.table.headerView?.needsDisplay = true
+        place()
+    }
+
     /// after the table's rows changed or were sorted
     func reload() {
         for pane in panes.values { pane.table.reloadData() }
