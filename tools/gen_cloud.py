@@ -276,7 +276,7 @@ for name, sql, p, resolve, op, probes in SCENARIOS:
     lines += [f"conflict: {c.table}|{c.uid}|{crow(c.local)}|{crow(c.cloud)}" for c in twoway.conflicts(conn)]
     lines += [f"meta: {r[0]}={r[1]}" for r in conn.execute(
         "SELECT key, value FROM meta WHERE key NOT IN ('last_change_at', 'sync_conflicts') ORDER BY key")]
-    lines += [f"probe: {conn.execute(q).fetchone()[0]}" for q in probes]
+    lines += [f"probe: {cj(conn.execute(q).fetchone()[0])}" for q in probes]  # numbers as the Swift side writes them
     lines += dump(conn)
     blocks.append((name, sql, json.dumps(p, ensure_ascii=False, sort_keys=True) if p is not None else "", resolve, op,
                    probes, lines))
