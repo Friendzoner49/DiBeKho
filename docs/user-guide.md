@@ -279,22 +279,20 @@ A stock count = count the real goods and record them. The app records only the *
 ![Stock count](images/en/kiem-ke.png)
 
 1. Open **Stock count**. Pick the **Count date** (the day you counted).
-2. In the **Count at:** box, pick the place being counted: **Main warehouse**, **Hanoi office** or **Bac Ninh office**. Each place is counted on its own.
-3. The table is in the order people use most: **Product** (Vietnamese name), **Chinese name**, **Unit**, then the number columns straight away. **Packing**, **Variant** and **Code** come after them. For each product there is:
-   - A **Chinese name** column next to the Vietnamese name, to tell apart products that share a name when you do not remember the product code.
-   - **In app: <place counted>**: what the app has at that place.
-   - A yellow column **Counted: <place counted>**: type what you counted.
-4. Fill only the products you counted. **An empty cell leaves that product as it is.**
-5. The **Difference** column updates at once; red means a difference.
+2. The table shows **all three places at once**: **Main**, **Hanoi**, **Bac Ninh**. Scroll sideways to see each place. Each place has 3 columns:
+   - **App**: what the app has at that place.
+   - A yellow **Count** column: type what you counted.
+   - **Diff**: the difference, shown at once; red means a difference.
+3. Column titles are short to save room. **Hover over a column title** for its full name (e.g. "Counted Bac Ninh office"). Only **Product** and **Chinese name** are left as columns; **hover over a product name** (Vietnamese or Chinese) to see its **Code**, **Unit**, **Packing** and **Variant**.
+4. The **Search product or code…** box: type part of a name (accents not needed) or a code to show only those products. Clear the box to see them all again. Numbers typed in rows that are hidden **are still saved**.
+5. Fill only the cells of the places and products you counted. **An empty cell leaves that place as it is.** Counting the main warehouse? Type only in its **Count** column; Hanoi and Bac Ninh do not change.
 6. (Optional) type a **Note** for the count, e.g. "end of month".
-7. Click **Save count** and agree.
+7. Click **Save count**. The question lists each place and how many products will be saved; agree to save.
 
-Changing **Count at:** while numbers are typed but not saved? The app asks whether to clear them (the question names the place). If you agree, those numbers are cleared.
-
-**Example:** the app has Main warehouse 25. Pick **Count at:** Main warehouse, type 20, save. The app records −5 at the main warehouse; the new stock is 20. Then pick **Count at:** Bac Ninh office to count that place.
+**Example:** the app has Main warehouse 25. Type 20 in the main warehouse's **Count** column and save. The app records −5 at the main warehouse; the new stock is 20. Hanoi and Bac Ninh were left empty, so they stay as they are.
 
 - The **Stock note** column at the end is the same as on the Stock page: double-click to note damaged or expired boxes while counting. It is saved at once and does **not** clear the numbers you are typing.
-- A wide table: tick **Pin columns:** to keep **Code**, **Vietnamese name (Product)** or **Chinese name** in place while scrolling sideways (see [4.5](#45-pin-columns-to-read-a-name-across-to-its-numbers)).
+- A wide table: tick **Pin columns:** to keep **Vietnamese name (Product)** or **Chinese name** in place while scrolling sideways (see [4.5](#45-pin-columns-to-read-a-name-across-to-its-numbers)).
 - The app scans delivery notes before showing the numbers, so no note is counted twice.
 - Two buttons at the top, **Transfers…** and **Stock counts…**, open a list of past ones (double-click to view).
 

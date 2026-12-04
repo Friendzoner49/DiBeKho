@@ -496,7 +496,7 @@ def test_screens_places_notes_and_alarm(app, ws, monkeypatch):
     app.processEvents()
     r = next(r for r in range(count.table.rowCount()) if count.table.item(r, 0).data(count_mod.Qt.UserRole) == paint)
     assert count.table.item(r, count_mod.NOTE_COL).text() == "2 thùng in lệch"  # the same note
-    count.table.item(r, count_mod.COUNT_COL).setText("39")  # 'Đếm ở' starts at Kho tổng
+    count.table.item(r, count_mod.COUNT_COL).setText("39")  # Kho tổng's count column
     count.table.item(r, count_mod.NOTE_COL).setText("1 thùng hết hạn")
     assert count.table.item(r, count_mod.COUNT_COL).text() == "39"  # the note did not wipe the counts typed
     count.save()

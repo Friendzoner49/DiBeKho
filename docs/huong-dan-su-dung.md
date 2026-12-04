@@ -279,22 +279,20 @@ Kiểm kê = đếm hàng thật rồi ghi vào app. App chỉ ghi **phần chê
 ![Kiểm kê](images/kiem-ke.png)
 
 1. Vào **Kiểm kê**. Chọn **Ngày kiểm kê** (ngày bạn đếm).
-2. Ở ô **Đếm ở:** chọn nơi đang đếm: **Kho tổng**, **Văn phòng Hà Nội** hoặc **Văn phòng Bắc Ninh**. Mỗi nơi đếm riêng.
-3. Bảng xếp theo thứ tự hay dùng: **Mặt hàng** (tên Việt), **Tên Trung**, **Đơn vị**, rồi ngay đến các cột số. **Quy cách**, **Loại / màu** và **Mã** nằm phía sau. Mỗi mặt hàng có:
-   - Cột **Tên Trung** cạnh tên Việt, để phân biệt các mặt hàng trùng tên mà không nhớ mã SP.
-   - **Theo app: <nơi đang đếm>**: số app đang tính ở nơi đó.
-   - Cột vàng **Đếm được: <nơi đang đếm>**: gõ số bạn đếm được.
-4. Chỉ gõ những mặt hàng đã đếm. **Ô để trống thì mặt hàng đó giữ nguyên.**
-5. Cột **Chênh lệch** hiện ngay: đỏ là lệch.
+2. Bảng hiện **cả ba nơi cùng lúc**: **Kho tổng**, **Hà Nội**, **Bắc Ninh**. Kéo ngang (hoặc lăn chuột) để xem từng nơi. Mỗi nơi có 3 cột:
+   - **App**: số app đang tính ở nơi đó.
+   - Cột vàng **Đếm**: gõ số bạn đếm được.
+   - **Lệch**: chênh lệch, hiện ngay; đỏ là lệch.
+3. Tên cột viết gọn cho đỡ chật. **Rê chuột vào tên cột** để xem tên đầy đủ (ví dụ «Đếm được Văn phòng Bắc Ninh»). Bảng chỉ còn **Mặt hàng** và **Tên Trung**; **rê chuột vào tên mặt hàng** (Việt hoặc Trung) để xem **Mã**, **Đơn vị**, **Quy cách**, **Loại / màu**.
+4. Ô **Tìm mặt hàng hoặc mã…**: gõ vài chữ của tên (không dấu cũng được) hoặc mã để chỉ hiện các mặt hàng đó. Xoá chữ trong ô thì hiện lại đủ. Số đã gõ ở các dòng đang ẩn **vẫn được lưu**.
+5. Chỉ gõ ô của nơi và mặt hàng đã đếm. **Ô để trống thì nơi đó giữ nguyên.** Đếm Kho tổng thì chỉ gõ cột **Đếm** của Kho tổng; Hà Nội, Bắc Ninh không đổi.
 6. (Tuỳ chọn) gõ **Ghi chú** cho lần kiểm kê, ví dụ "kiểm kê cuối tháng".
-7. Bấm **Lưu kiểm kê** và đồng ý.
+7. Bấm **Lưu kiểm kê**. Hộp hỏi ghi từng nơi và số mặt hàng sẽ lưu; đồng ý để lưu.
 
-Đổi **Đếm ở** khi đã gõ số mà chưa lưu? App hỏi có bỏ các số đó không (hộp hỏi ghi tên nơi). Bấm đồng ý thì các số đã gõ bị xoá.
-
-**Ví dụ:** app đang ghi Kho tổng 25. Chọn **Đếm ở:** Kho tổng, gõ 20, lưu. App ghi −5 ở Kho tổng; tồn Kho tổng mới là 20. Sau đó chọn **Đếm ở:** Văn phòng Bắc Ninh để đếm nơi đó.
+**Ví dụ:** app đang ghi Kho tổng 25. Gõ 20 vào cột **Đếm** của Kho tổng, lưu. App ghi −5 ở Kho tổng; tồn Kho tổng mới là 20. Hà Nội và Bắc Ninh để trống nên giữ nguyên.
 
 - Cột **Ghi chú tồn kho** ở cuối bảng giống hệt cột ở trang Tồn kho: nháy đúp để ghi thùng lỗi, hết hạn… trong lúc đếm. Ghi chú lưu ngay và **không** làm mất các số bạn đang gõ.
-- Bảng rộng: tick ở dòng **Ghim cột:** để giữ **Mã**, **Tên Việt (Mặt hàng)**, **Tên Trung** đứng yên khi kéo sang ngang (xem [mục 4.5](#45-ghim-cột-để-dóng-tên-sang-số)).
+- Bảng rộng: tick ở dòng **Ghim cột:** để giữ **Tên Việt (Mặt hàng)**, **Tên Trung** đứng yên khi kéo sang ngang (xem [mục 4.5](#45-ghim-cột-để-dóng-tên-sang-số)).
 - App tự quét phiếu giao hàng trước khi hiện số, để phiếu đã có không bị tính hai lần.
 - 2 nút **Phiếu chuyển hàng…** và **Phiếu kiểm kê…** ở đầu trang mở danh sách các lần đã làm trước đó (nháy đúp để xem lại).
 

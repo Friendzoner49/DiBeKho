@@ -72,12 +72,13 @@ def test_kiem_ke_pins_names_and_keeps_what_was_counted(app, ws):
     r = 2
     page.table.setCurrentCell(r, cp.COUNT_COL)  # AllEditTriggers: opens the editor
     QTest.keyClicks(page.table.viewport().findChild(QLineEdit), "7")
-    page.pin_boxes["code"].setChecked(True)
+    assert set(page.pin_boxes) == {"name", "zh"}  # no Mã column any more (04/12/2026)
+    page.pin_boxes["name"].setChecked(True)
     page.pin_boxes["zh"].setChecked(True)
-    assert Config.load().pinned_count == "code,zh" and Config.load().pinned_columns == ""
+    assert Config.load().pinned_count == "name,zh" and Config.load().pinned_columns == ""
     at = _scroll_right(app, page)
-    code, zh = page.pins[cp.CODE_COL], page.pins[cp.ZH_COL]
-    assert code.isVisible() and zh.isVisible() and code.x() == zh.x() + zh.width()  # Tên Trung is 2nd, Mã 9th
+    code, zh = page.pins[cp.NAME_COL], page.pins[cp.ZH_COL]
+    assert code.isVisible() and zh.isVisible() and zh.x() == code.x() + code.width()  # Mặt hàng 1st, Tên Trung 2nd
     _click(app, zh, cp.ZH_COL, r + 1)
     assert page.table.horizontalScrollBar().value() == at
     assert page.table.item(r, cp.COUNT_COL).text() == "7"

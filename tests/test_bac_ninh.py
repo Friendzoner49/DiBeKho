@@ -198,7 +198,9 @@ def app():
     return QApplication.instance() or QApplication([])
 
 
-def test_the_count_page_counts_the_place_picked_and_asks_before_dropping_numbers(app, ws, monkeypatch):
+def test_the_count_page_shows_the_three_places_and_saves_only_the_cells_typed(app, ws, monkeypatch):
+    """Customer, 04/12/2026: no 'Đếm ở' picker, the three places side by side; short titles, the full text on hover;
+    Mã, Đơn vị, Quy cách, Loại/màu on hover over the names; a search box that only hides rows."""
     import dibekho.ui.count_page as count_mod
     from tests.test_locations import window
 
@@ -208,24 +210,35 @@ def test_the_count_page_counts_the_place_picked_and_asks_before_dropping_numbers
     ctx, win = window(ws)
     with db.transaction(ctx.conn):
         paint = catalog.create_product(ctx.conn, "Sơn chống thấm", "防水涂料", "20KG/thùng", "thùng", "Sơn")
-        stock_count(ctx.conn, date(2026, 11, 20), {(paint, MAIN): 50, (paint, BAC_NINH): 6})
+        glue = catalog.create_product(ctx.conn, "Keo dán gạch", "瓷砖胶", "25KG/bao", "bao", "Keo")
+        stock_count(ctx.conn, date(2026, 11, 20), {(paint, MAIN): 50, (paint, BAC_NINH): 6, (glue, OFFICE): 9})
     count = win.stack.widget(4)
     win.nav.setCurrentRow(win.stack.indexOf(count))
     app.processEvents()
     count.refresh()
-    assert [count.place.itemData(i) for i in range(count.place.count())] == list(LOCATIONS)
-    row = lambda: next(r for r in range(count.table.rowCount())  # noqa: E731
-                       if count.table.item(r, 0).data(count_mod.Qt.UserRole) == paint)
-    assert count.table.horizontalHeaderItem(count_mod.COUNT_COL).text().endswith("Kho tổng")
-    assert count.table.item(row(), count_mod.APP_COL).key == 50
-    count.table.item(row(), count_mod.COUNT_COL).setText("48")
-    count.place.setCurrentIndex(count.place.findData(BAC_NINH))  # numbers typed: asked first, then dropped
-    assert asked and "Kho tổng" in asked[-1]
-    assert "Bắc Ninh" in count.table.horizontalHeaderItem(count_mod.APP_COL).text().replace("\n", " ")
-    assert count.table.item(row(), count_mod.APP_COL).key == 6 and count.table.item(row(), count_mod.COUNT_COL).text() == ""
-    count.table.item(row(), count_mod.COUNT_COL).setText("4")
-    assert count.table.item(row(), count_mod.DIFF_COL).text() == "-2"
+    assert not hasattr(count, "place")
+    tab = count.table
+    row = lambda pid: next(r for r in range(tab.rowCount()) if tab.item(r, 0).data(count_mod.Qt.UserRole) == pid)  # noqa: E731
+    assert tab.columnCount() == 12  # 2 names, 3 places x (app, counted, diff), the note
+    main_app, main_count, main_diff = count_mod.PLACE_COLS[MAIN]
+    bn_app, bn_count, bn_diff = count_mod.PLACE_COLS[BAC_NINH]
+    assert tab.horizontalHeaderItem(bn_count).text() == "Bắc Ninh\nĐếm"
+    assert "Văn phòng Bắc Ninh" in tab.horizontalHeaderItem(bn_count).toolTip()
+    tip = tab.item(row(paint), count_mod.NAME_COL).toolTip()
+    assert "20KG/thùng" in tip and "thùng" in tip and tab.item(row(paint), count_mod.ZH_COL).toolTip() == tip
+    code = ctx.conn.execute("SELECT code FROM products WHERE id = ?", (paint,)).fetchone()["code"]
+    assert code in tip
+    assert tab.item(row(paint), main_app).key == 50 and tab.item(row(paint), bn_app).key == 6
+    tab.item(row(paint), main_count).setText("48")
+    tab.item(row(paint), bn_count).setText("4")
+    assert tab.item(row(paint), bn_diff).text() == "-2" and tab.item(row(paint), main_diff).text() == "-2"
+    count.search.setText("ke dan")  # without accents
+    assert tab.isRowHidden(row(paint)) and not tab.isRowHidden(row(glue))
+    count.search.setText(code)
+    assert not tab.isRowHidden(row(paint)) and tab.isRowHidden(row(glue))
+    count.search.setText("keo")  # the row typed in is hidden now, its numbers are still saved
     count.save()
-    assert "Văn phòng Bắc Ninh" in asked[-1]
-    assert places(ctx.conn, paint) == (50, 0, 4)
+    assert "Kho tổng" in asked[-1] and "Văn phòng Bắc Ninh" in asked[-1] and "Hà Nội" not in asked[-1]
+    assert places(ctx.conn, paint) == (48, 0, 4)
+    assert places(ctx.conn, glue) == (0, 9, 0)  # nothing typed: left as it is
     win.close()

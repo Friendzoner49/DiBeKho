@@ -66,12 +66,13 @@
       if (!box.checked) box.click();
       await wait(); await wait();
       const cell = (n) => document.querySelector(`#${into} tbody tr td:nth-child(${n})`);
-      // Kiểm kê: the two names first, Mã 10th (the numbers right after the names, 04/12/2026)
-      const [c, n, z] = pageName === "stock" ? [1, 2, 3] : [10, 1, 2];
-      out.checks.pins[pageName] = { code: cell(c).classList.contains("pinned"), name: cell(n).classList.contains("pinned"),
+      // Kiểm kê: the two names first, no Mã column (it shows on hover over the names, 04/12/2026)
+      const [c, n, z] = pageName === "stock" ? [1, 2, 3] : [null, 1, 2];
+      out.checks.pins[pageName] = { code: c ? cell(c).classList.contains("pinned") : false,
+                                    codeBox: !!$(bar).querySelector('input[value="code"]'), name: cell(n).classList.contains("pinned"),
                                     nameLeft: parseFloat(cell(n).style.left || "0"), zh: cell(z).classList.contains("pinned"),
                                     total: pageName === "stock" ? cell(8).classList.contains("pinned") : null,
-                                    codeWidth: cell(c).offsetWidth };
+                                    codeWidth: c ? cell(c).offsetWidth : 0 };
     }
     $("app").classList.toggle("hidden", appHidden);
     showPage("dashboard");

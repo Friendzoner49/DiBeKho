@@ -177,7 +177,7 @@ function buildTable(into, cols, items, opts = {}) {
   const alive = new Set(items.map(keyOf));
   for (const k of [...st.sel]) if (!alive.has(k)) st.sel.delete(k);
   const head = cols.map((c, i) =>
-    `<th data-i="${i}" class="sortable ${c.num ? "num" : ""} ${c.narrow ? "narrow" : ""} ${st.i === i ? (st.dir > 0 ? "asc" : "desc") : ""}">${esc(c.label)}</th>`).join("");
+    `<th data-i="${i}" class="sortable ${c.num ? "num" : ""} ${c.narrow ? "narrow" : ""} ${st.i === i ? (st.dir > 0 ? "asc" : "desc") : ""}"${c.title ? ` title="${esc(c.title)}"` : ""}>${esc(c.label)}</th>`).join("");
   const body = rows.map((item) => {
     const k = keyOf(item);
     return `<tr data-k="${esc(k)}" class="${opts.rowClass ? opts.rowClass(item) : ""} ${st.sel.has(k) ? "sel" : ""}">` +
@@ -555,11 +555,11 @@ const isLow = (p) => lowDefault && stockOf(p.id).total < lowDefault;
    while the table is scrolled sideways, so a name can be read across to its numbers. Tồn kho and Kiểm kê; kept per
    browser. On Tồn kho the Tồn column (the 8th) stays too, as in the app. */
 const PIN_LABELS = [["code", "col.code"], ["name", "stock.pin_name"], ["zh", "col.other_name"]];
-/* cols: where each ticked column is in that table. Kiểm kê has the two names first, then the numbers, Mã near the end
-   (customer, 04/12/2026), so its pinned Mã only sticks once the table is scrolled past it. */
+/* cols: where each ticked column is in that table; a key the table does not have gets no box (Kiểm kê has no Mã
+   column since 04/12/2026: the code shows on hover over the names). */
 const PIN_TABLES = {
   "stock-table": { bar: "stock-pins", store: "dibekho.stockPins", always: [7], cols: { code: 0, name: 1, zh: 2 }, first: ["code"] },
-  "count-table": { bar: "count-pins", store: "dibekho.countPins", always: [], cols: { name: 0, zh: 1, code: 9 }, first: [] },
+  "count-table": { bar: "count-pins", store: "dibekho.countPins", always: [], cols: { name: 0, zh: 1 }, first: [] },
 };
 const pinned = {}, pinWatch = {};
 
@@ -576,7 +576,7 @@ function pinsOf(into) {
 function pinBar(into) {
   const bar = $(PIN_TABLES[into].bar);
   if (bar.querySelector("input")) return;
-  for (const [key, label] of PIN_LABELS) {
+  for (const [key, label] of PIN_LABELS.filter(([k]) => k in PIN_TABLES[into].cols)) {
     const box = document.createElement("label");
     box.className = "check";
     box.title = tr("stock.pin_tip");
@@ -599,7 +599,8 @@ function pinBar(into) {
 function applyPins(table, pins, spec) {
   const room = table.parentElement.clientWidth;
   let left = 0;
-  const order = [...PIN_LABELS.map(([key]) => [spec.cols[key], key]), ...spec.always.map((i) => [i, null])]
+  const order = [...PIN_LABELS.filter(([key]) => key in spec.cols).map(([key]) => [spec.cols[key], key]),
+    ...spec.always.map((i) => [i, null])]
     .sort((a, b) => a[0] - b[0]);
   for (const [i, key] of order) {
     const cells = table.querySelectorAll(`tr > :nth-child(${i + 1})`);
@@ -890,17 +891,21 @@ function renderReceipts() {
 /* ---------------------------------------------------------------- Kiểm kê (look only: counting is done in the app) */
 
 function renderCount() {
+  // the two names (hover: Mã, Đơn vị, Quy cách, Loại/màu), the stock at the three places and in all, the note; short
+  // titles, the full text on hover (customer, 04/12/2026, as in the app)
+  const f = $("count-filter").value;
+  const details = (p) => [["col.code", p.code], ["col.unit", p.unit], ["col.spec", p.spec], ["col.variant", p.variant]]
+    .filter(([, v]) => v).map(([k, v]) => `${tr(k)}: ${v}`).join("\n");
+  const place = (loc, label, title) => ({ label: tr(label), title: tr(title), get: (p) => stockOf(p.id)[loc],
+    num: true, cls: "num", html: (p) => fmtQty(stockOf(p.id)[loc]) });
+  const items = activeProducts().filter((p) => !f || matches(f, `${p.code} ${p.name_vi} ${p.name_zh} ${p.spec} ${p.variant}`));
   buildTable("count-table", [
-    // the two names, then the numbers; spec, variant and Mã after them (customer, 04/12/2026), as in the app
-    { label: tr("col.product"), get: pn }, { label: tr("col.other_name"), get: pnOther }, { label: tr("col.unit"), get: (p) => p.unit },
-    { label: tr("count.app_main"), get: (p) => stockOf(p.id)[1], num: true, cls: "num", html: (p) => fmtQty(stockOf(p.id)[1]) },
-    { label: tr("count.app_office"), get: (p) => stockOf(p.id)[2], num: true, cls: "num", html: (p) => fmtQty(stockOf(p.id)[2]) },
-    { label: tr("count.app_bn"), get: (p) => stockOf(p.id)[3], num: true, cls: "num", html: (p) => fmtQty(stockOf(p.id)[3]) },
-    { label: tr("count.app_total"), get: (p) => stockOf(p.id).total, num: true, cls: "num strong", html: (p) => fmtQty(stockOf(p.id).total) },
-    { label: tr("col.spec"), get: (p) => p.spec }, { label: tr("col.variant"), get: (p) => p.variant },
-    { label: tr("col.code"), get: (p) => p.code },
-    { label: tr("col.stock_note"), get: (p) => p.stock_note },
-  ], activeProducts(), { select: "one", open: (p) => showProduct(p.id), after: watchPins });
+    { label: tr("col.product"), get: pn, tip: details }, { label: tr("col.other_name"), get: pnOther, tip: details },
+    place(1, "count.short_main", "count.app_main"), place(2, "count.short_office", "count.app_office"),
+    place(3, "count.short_bn", "count.app_bn"),
+    { label: tr("count.short_total"), title: tr("count.app_total"), get: (p) => stockOf(p.id).total, num: true, cls: "num strong", html: (p) => fmtQty(stockOf(p.id).total) },
+    { label: tr("count.short_note"), title: tr("col.stock_note"), get: (p) => p.stock_note },
+  ], items, { select: "one", open: (p) => showProduct(p.id), after: watchPins });
 }
 
 /* ---------------------------------------------------------------- Tra cứu → Danh mục mặt hàng, Cài đặt */
@@ -1010,6 +1015,7 @@ $("orders-closed").addEventListener("change", renderOrders);
 $("orders-currency").addEventListener("change", renderOrders);
 $("customers-filter").addEventListener("input", renderCustomers);
 $("catalog-filter").addEventListener("input", renderCatalog);
+$("count-filter").addEventListener("input", renderCount);
 $("login-btn").addEventListener("click", signIn);
 $("password").addEventListener("keydown", (e) => e.key === "Enter" && signIn());
 $("reload").addEventListener("click", loadAll);

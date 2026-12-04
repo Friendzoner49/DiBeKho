@@ -175,9 +175,10 @@ app.processEvents()
 for r in range(count.table.rowCount()):
     pid = count.table.item(r, 0).data(Qt.UserRole)
     if pid == ids[0]:
-        count.table.item(r, count_page.COUNT_COL).setText("20")  # 'Đếm ở: Kho tổng'
+        count.table.item(r, count_page.COUNT_COL).setText("20")  # Kho tổng
     elif pid == ids[2]:
         count.table.item(r, count_page.COUNT_COL).setText("18")
+        count.table.item(r, count_page.PLACE_COLS[BAC_NINH][1]).setText("3")  # and Bắc Ninh, side by side
 shot(win, "kiem-ke.png")
 dlg = count_page.TransferDialog(ctx, win)
 dlg.resize(980, 560)

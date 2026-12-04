@@ -162,11 +162,11 @@ File hàng về dạng cũ (file mẫu đã điền) vẫn nhập được bằn
 
 ### 3. Kiểm kê
 
-Vào **Kiểm kê**, chọn ngày và nơi đang đếm ở ô **Đếm ở:**, gõ số đếm thực tế vào cột vàng **Đếm được: <nơi đó>**, bấm **Lưu kiểm kê**. Mỗi nơi đếm riêng; mặt hàng để trống thì giữ nguyên. App chỉ ghi phần chênh lệch giữa số đếm và số trên app, nên lịch sử vẫn rõ ràng. Có cột **Tên Trung** để phân biệt mặt hàng trùng tên mà không nhớ mã SP.
+Vào **Kiểm kê**, chọn ngày, gõ số đếm thực tế vào cột vàng **Đếm** của nơi đang đếm (bảng hiện cả **Kho tổng**, **Hà Nội**, **Bắc Ninh** cùng lúc, kéo ngang để xem), bấm **Lưu kiểm kê**. Ô để trống thì nơi đó giữ nguyên. App chỉ ghi phần chênh lệch giữa số đếm và số trên app, nên lịch sử vẫn rõ ràng. Rê chuột vào tên cột để xem tên đầy đủ, vào tên mặt hàng để xem mã, đơn vị, quy cách, loại/màu. Ô **Tìm mặt hàng hoặc mã…** giúp tìm nhanh dòng cần gõ.
 
 - **Chuyển hàng…**: mang hàng giữa các nơi (Kho tổng, Văn phòng Hà Nội, Văn phòng Bắc Ninh). Chọn nơi chuyển đi, nơi nhận; mỗi dòng bấm ô **Mặt hàng** để tìm và chọn, gõ số lượng rồi bấm **Lưu phiếu chuyển**. Tổng tồn không đổi, chỉ đổi số ở từng nơi (phiếu CH001, CH002…).
 - Cột **Ghi chú tồn kho** (giống ở trang Tồn kho): nháy đúp để ghi, ví dụ "3 thùng in lệch, 2 thùng hết hạn 12/2026". Ghi chú được lưu ngay, đi theo gói dữ liệu sang máy khác và có trong file Excel.
-- Dòng **Ghim cột:** (như ở Tồn kho) giữ **Mã**, **Tên Việt**, **Tên Trung** đứng yên bên trái khi kéo bảng sang ngang.
+- Dòng **Ghim cột:** (như ở Tồn kho) giữ **Tên Việt**, **Tên Trung** đứng yên bên trái khi kéo bảng sang ngang.
 - Nút **Phiếu chuyển hàng…** và **Phiếu kiểm kê…** liệt kê các lần đã làm trước đó; nháy đúp để xem, phiếu chuyển hàng còn **Sửa…** được (mở lại để sửa mặt hàng/số lượng, phiếu cũ vẫn giữ trong lịch sử).
 
 ### 4. Tra cứu

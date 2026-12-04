@@ -1,5 +1,6 @@
-"""'Kiểm kê': enter physical counts of one place at a time (Kho tổng, Văn phòng Hà Nội or Văn phòng Bắc Ninh, picked
-in 'Đếm ở'; user's choice 25/11/2026: each office counts its own goods), the app records the differences.
+"""'Kiểm kê': enter physical counts for Kho tổng, Văn phòng Hà Nội and Văn phòng Bắc Ninh side by side (customer,
+04/12/2026: no 'Đếm ở' picker any more, the three places are scrolled through with the mouse); a cell left empty is not
+counted, so each office still counts only its own goods. The app records the differences.
 'Chuyển hàng…' moves goods from one place to another."""
 
 from datetime import date
@@ -21,8 +22,18 @@ from PySide6.QtWidgets import (
 
 from dibekho import db
 from dibekho.core import catalog, changes, queries
-from dibekho.core.stock import LOCATIONS, MAIN, OFFICE, Line, record_trial_use, stock_count, stock_levels, transfer
-from dibekho.core.text import clean, fmt_qty, parse_number
+from dibekho.core.stock import (
+    LOCATION_CODES,
+    LOCATIONS,
+    MAIN,
+    OFFICE,
+    Line,
+    record_trial_use,
+    stock_count,
+    stock_levels,
+    transfer,
+)
+from dibekho.core.text import clean, fmt_qty, matches_words, parse_number
 from dibekho.i18n import t
 from dibekho.ui.common import (
     date_edit,
@@ -52,17 +63,40 @@ from dibekho.ui.common import (
 )
 from dibekho.ui.page import Page
 
-# The two names, then the numbers (customer, 04/12/2026: the counts matter most, the names are what users read,
-# nobody remembers the codes, spec and variant are little used): Mặt hàng, Tên Trung, Đơn vị, in app at the place
-# counted, counted there, difference; then Quy cách, Loại/màu, Mã and the stock note (as on Tồn kho). The product id
-# stays on column 0 (fill_table).
-NAME_COL, ZH_COL, APP_COL, COUNT_COL, DIFF_COL, CODE_COL, NOTE_COL = 0, 1, 3, 4, 5, 8, 9
+# The two names, then for each place (Kho tổng, Hà Nội, Bắc Ninh) in app / counted / difference, then the stock note
+# (customer, 04/12/2026: the three places at once, short column titles with the full text on hover; no Mã, Đơn vị,
+# Quy cách or Loại/màu columns: they show on hover over either name, to leave the room to the numbers).
+# The product id stays on column 0.
+NAME_COL, ZH_COL = 0, 1
+PLACE_COLS = {loc: (2 + 3 * i, 3 + 3 * i, 4 + 3 * i) for i, loc in enumerate(LOCATIONS)}  # loc: (app, counted, diff)
+APP_COL, COUNT_COL, DIFF_COL = PLACE_COLS[MAIN]
+NOTE_COL = 2 + 3 * len(LOCATIONS)
+COUNT_COLS = {cols[1]: loc for loc, cols in PLACE_COLS.items()}  # counted column: its place
+NUM_WIDTH = 72
 
 
 def _parse(text: str):
     if not text.strip():
         return None
     return parse_number(text)
+
+
+def _headers() -> list[tuple[str, str]]:
+    """(short title, full text shown on hover) of every column."""
+    cols = [(t("col.product"), t("col.product")), (t("col.name_zh"), t("col.name_zh"))]
+    for loc in LOCATIONS:
+        place, short = location_name(loc), t(f"count.short_{LOCATION_CODES[loc]}")
+        cols += [(f"{short}\n{t('count.h_app')}", t("count.in_app_at", place=place).replace("\n", " ")),
+                 (f"{short}\n{t('count.h_counted')}", t("count.counted_at", place=place).replace("\n", " ")),
+                 (f"{short}\n{t('count.h_diff')}", t("count.diff_at", place=place))]
+    return cols + [(t("count.h_note"), t("col.stock_note"))]
+
+
+def _details(p) -> str:
+    """Hover text of the two names: Mã, Đơn vị, Quy cách, Loại/màu (the columns the page no longer shows)."""
+    return "\n".join(f"{t(key)}: {p[field]}" for key, field in
+                     (("col.code", "code"), ("col.unit", "unit"), ("col.spec", "spec"), ("col.variant", "variant"))
+                     if p[field])
 
 
 class CountPage(Page):
@@ -88,12 +122,13 @@ class CountPage(Page):
         self.layout_.addLayout(bar)
 
         history = QHBoxLayout()
-        # the place counted: first on its own row, so the note box keeps its room on a small screen
-        history.addWidget(QLabel(t("count.place")))
-        self.place = location_combo(MAIN)
-        self.place.currentIndexChanged.connect(self._place_changed)
-        self._place_shown = MAIN
-        history.addWidget(self.place)
+        # the search first on its own row, so the note box keeps its room on a small screen
+        self.search = QLineEdit()
+        self.search.setPlaceholderText(t("count.search"))
+        self.search.setClearButtonEnabled(True)
+        self.search.setMinimumWidth(260)
+        self.search.textChanged.connect(self._filter)
+        history.addWidget(self.search)
         history.addSpacing(16)
         transfers_btn = QPushButton(t("count.transfers_btn"))
         transfers_btn.clicked.connect(lambda: self.open_history("transfer"))
@@ -109,16 +144,18 @@ class CountPage(Page):
         self._history_windows: dict[str, PageWindow] = {}
         pin_at = self.layout_.count()  # the tick boxes go here once the table they pin exists
 
-        self.table = make_table(self._headers(MAIN), stretch=NAME_COL)
+        headers = _headers()
+        self.table = make_table([short for short, _full in headers], stretch=NAME_COL)
+        self._set_header_tips()
         self.table.setEditTriggers(self.table.EditTrigger.AllEditTriggers)
         self.table.setSelectionBehavior(self.table.SelectionBehavior.SelectItems)
         self.table.itemChanged.connect(self._on_edit)
-        numeric_cell_delegate(self.table, COUNT_COL)
+        for col in COUNT_COLS:
+            numeric_cell_delegate(self.table, col)
         self.layout_.addWidget(self.table)
         # names kept in view while the table is scrolled sideways, as on Tồn kho
         self.pin_bar = PinBar(ctx, self.table, "pinned_count",
-                              [("code", CODE_COL, "col.code", None), ("name", NAME_COL, "stock.pin_name", 260),
-                               ("zh", ZH_COL, "col.name_zh", 180)])
+                              [("name", NAME_COL, "stock.pin_name", 260), ("zh", ZH_COL, "col.name_zh", 180)])
         self.pins, self.pin_boxes = self.pin_bar.panes, self.pin_bar.boxes
         self.layout_.insertWidget(pin_at, self.pin_bar)
 
@@ -136,51 +173,59 @@ class CountPage(Page):
             self._notes_changed = False
             self.ctx.notify()
 
-    @staticmethod
-    def _headers(loc: int) -> list[str]:
-        place = location_name(loc)
-        return [t("col.product"), t("col.name_zh"), t("col.unit"),
-                t("count.in_app_at", place=place), t("count.counted_at", place=place), t("col.difference"),
-                t("col.spec"), t("col.variant"), t("col.code"), t("col.stock_note")]
-
-    def _place_changed(self):
-        """Another place to count: its stock in the app; the numbers typed for the place before are dropped (asked)."""
-        loc = self.place.currentData()
-        if loc == self._place_shown:
-            return
-        if self._counted() and not ask(self, t("count.place_change", place=location_name(self._place_shown))):
-            self.place.blockSignals(True)
-            self.place.setCurrentIndex(max(self.place.findData(self._place_shown), 0))
-            self.place.blockSignals(False)
-            return
-        self.refresh()
+    def _set_header_tips(self):
+        for c, (_short, full) in enumerate(_headers()):
+            self.table.horizontalHeaderItem(c).setToolTip(full)
 
     def refresh(self):
+        """The stock of the day picked at every place. Numbers typed and not saved are dropped (a new day)."""
         self.rescan(quiet=True)  # notes dated before the count must be in first
-        loc = self.place.currentData()
-        self._place_shown = loc
-        self.table.setHorizontalHeaderLabels(self._headers(loc))
         on_hand = stock_levels(self.ctx.conn, as_of=from_qdate(self.date.date()), by_location=True)
         self.products = catalog.products(self.ctx.conn)
         self.table.blockSignals(True)
         rows = []
         for p in self.products:
-            rows.append([p["name_vi"], p["name_zh"], p["unit"], num_item(on_hand.get((p["id"], loc), 0)), "", "",
-                         p["spec"], p["variant"], p["code"], p["stock_note"]])
+            row = [p["name_vi"], p["name_zh"]]
+            for loc in LOCATIONS:
+                row += [num_item(on_hand.get((p["id"], loc), 0)), "", ""]
+            rows.append(row + [p["stock_note"]])
         fill_table(self.table, rows, ids=[p["id"] for p in self.products])
+        tips = {p["id"]: _details(p) for p in self.products}
         for r in range(self.table.rowCount()):
+            pid = self.table.item(r, 0).data(Qt.UserRole)
             for c in range(self.table.columnCount()):
                 item = self.table.item(r, c)
-                if c == COUNT_COL:
+                if c in COUNT_COLS:
                     item.setBackground(YELLOW)
                 elif c == NOTE_COL:
                     item.setToolTip(t("note.edit_tip"))
                 else:
                     item.setFlags(item.flags() & ~Qt.ItemIsEditable)
+                    if c in (NAME_COL, ZH_COL):
+                        item.setToolTip(tips[pid])
         self.table.setSortingEnabled(False)
         self.table.blockSignals(False)
+        for cols in PLACE_COLS.values():  # narrow: the three places fit side by side, the titles are short
+            for c in cols:
+                self.table.setColumnWidth(c, NUM_WIDTH)
+        self._filter()
         self.pin_bar.apply()
         self._update_summary()
+
+    def _by_id(self) -> dict:
+        return {p["id"]: p for p in getattr(self, "products", [])}
+
+    def _filter(self, *_):
+        """Only the rows matching the search; the numbers typed in the others stay and are saved too."""
+        needle = self.search.text().strip()
+        by_id = self._by_id()
+        views = [self.table] + list(self.table._frozen)
+        for r in range(self.table.rowCount()):
+            p = by_id.get(self.table.item(r, 0).data(Qt.UserRole))
+            hay = f"{p['code']} {p['name_vi']} {p['name_zh']} {p['spec']} {p['variant']}" if p else ""
+            hidden = bool(needle) and not matches_words(needle, hay)
+            for view in views:
+                view.setRowHidden(r, hidden)
 
     def _on_edit(self, item: QTableWidgetItem):
         if item.column() == NOTE_COL:
@@ -188,17 +233,19 @@ class CountPage(Page):
             save_stock_note(self.ctx, self.table.item(item.row(), 0).data(Qt.UserRole), item.text(), notify=False)
             self._notes_changed = True
             return
-        if item.column() != COUNT_COL:
+        loc = COUNT_COLS.get(item.column())
+        if loc is None:
             return
+        app_col, count_col, diff_col = PLACE_COLS[loc]
         self.table.blockSignals(True)
         try:
             _parse(item.text())
         except ValueError:
             item.setText("")
         r = item.row()
-        counted = _parse(self.table.item(r, COUNT_COL).text())
-        diff = 0.0 if counted is None else counted - self.table.item(r, APP_COL).key
-        diff_item = self.table.item(r, DIFF_COL)
+        counted = _parse(self.table.item(r, count_col).text())
+        diff = 0.0 if counted is None else counted - self.table.item(r, app_col).key
+        diff_item = self.table.item(r, diff_col)
         if counted is None:
             diff_item.setText("")
             diff_item.setBackground(Qt.transparent)
@@ -209,15 +256,18 @@ class CountPage(Page):
         self._update_summary()
 
     def _counted(self) -> dict[tuple[int, int], float]:
-        """{(product_id, location_id): counted} at the place shown; a row left empty is not counted."""
+        """{(product_id, location_id): counted}, every row (also those the search hides); an empty cell is not
+        counted: that place keeps its stock."""
         result = {}
         for r in range(self.table.rowCount()):
-            try:
-                value = _parse(self.table.item(r, COUNT_COL).text())
-            except ValueError:
-                continue
-            if value is not None:
-                result[(self.table.item(r, 0).data(Qt.UserRole), self._place_shown)] = value
+            pid = self.table.item(r, 0).data(Qt.UserRole)
+            for col, loc in COUNT_COLS.items():
+                try:
+                    value = _parse(self.table.item(r, col).text())
+                except ValueError:
+                    continue
+                if value is not None:
+                    result[(pid, loc)] = value
         return result
 
     def _update_summary(self):
@@ -230,9 +280,10 @@ class CountPage(Page):
             error(self, t("count.nothing"))
             return
         d = from_qdate(self.date.date())
-        products = {pid for pid, _ in counted}
-        if not ask(self, t("count.confirm_at", count=len(products), date=d.strftime("%d/%m/%Y"),
-                           place=location_name(self._place_shown))):
+        lines = "\n".join(t("count.confirm_line", place=location_name(loc),
+                             count=sum(1 for _pid, at in counted if at == loc))
+                          for loc in LOCATIONS if any(at == loc for _pid, at in counted))
+        if not ask(self, t("count.confirm_places", date=d.strftime("%d/%m/%Y"), lines=lines)):
             return
         self.ctx.log_action("stock_count")
         with db.transaction(self.ctx.conn):

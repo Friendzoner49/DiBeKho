@@ -164,11 +164,11 @@ Goods-in files of the old kind (a filled template) can still be imported with **
 
 ### 3. Stock count
 
-Open **Stock count**, pick the date and the place in the **Count at:** box, type what you counted in the yellow column **Counted: <place>**, and click **Save count**. Each place is counted on its own; a product left empty stays as it is. The app only records the difference between your count and its own number, so the history stays clear. A **Chinese name** column helps tell apart products that share a name when you do not remember the product code.
+Open **Stock count**, pick the date, type what you counted in the yellow **Count** column of the place being counted (the table shows **Main**, **Hanoi** and **Bac Ninh** at once; scroll sideways), and click **Save count**. An empty cell leaves that place as it is. The app only records the difference between your count and its own number, so the history stays clear. Hover over a column title for its full name, over a product name for its code, unit, packing and variant. The **Search product or code…** box finds the row to type in quickly.
 
 - **Transfer…**: goods carried between the main warehouse and the offices (any two of the three places). Choose from and to; on each row click the **Product** box to search and choose, type the quantity, then click **Save transfer**. The total does not change, only each place (transfers CH001, CH002…).
 - **Stock note** column (the same as on the Stock page): double-click to write, e.g. "3 boxes misprinted, 2 expire 12/2026". It is saved at once, goes with the data package to another computer and is in the Excel files.
-- **Pin columns:** (as on the Stock page) keeps **Code**, the **Vietnamese name** or the **Chinese name** on the left while the table is scrolled sideways.
+- **Pin columns:** (as on the Stock page) keeps the **Vietnamese name** or the **Chinese name** on the left while the table is scrolled sideways.
 - Buttons **Transfers…** and **Stock counts…** list the past ones; double-click to view, and a transfer can be **Edit…**ed (reopens it to change products/quantities, the old one stays in the history).
 
 ### 4. Looking things up
