@@ -18,6 +18,7 @@ Muốn thử lại từ đầu như máy mới: xoá file cấu hình rồi mở
 powershell -ExecutionPolicy Bypass -File packaging\build_windows.ps1
 ```
 
+- Script chạy toàn bộ test trước (~9 phút). Vừa chạy test xong, chỉ cần bản để thử: thêm `-SkipTests` (khoảng 1 phút; app đóng gói vẫn tự kiểm `--self-test`). Bản phát hành trên GitHub luôn chạy test.
 - Có Inno Setup 6 → ra `dist\DiBeKho-<phiên bản>-windows-setup.exe` (bộ cài có trình gỡ).
 - Chưa có Inno Setup → ra `dist\DiBeKho-<phiên bản>-windows-portable.zip` (giải nén, chạy `DiBeKho.exe`).
 

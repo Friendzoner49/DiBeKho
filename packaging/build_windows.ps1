@@ -1,13 +1,21 @@
 # Build DiBeKho for Windows. Run in PowerShell from the repo root:
 #   powershell -ExecutionPolicy Bypass -File packaging\build_windows.ps1
+#   ... build_windows.ps1 -SkipTests   # a test build right after the tests passed: no second full pytest
+#                                      # (~1-2 min instead of ~9); the packaged app's --self-test still runs.
+#                                      # The release build on GitHub (tag v*) always runs the tests.
 # Output: dist\DiBeKho\ (portable folder) and, if Inno Setup 6 is installed,
 #         dist\DiBeKho-<version>-windows-setup.exe
+param([switch]$SkipTests)
 $ErrorActionPreference = "Stop"
 Set-Location (Split-Path $PSScriptRoot -Parent)
 
 uv sync
-uv run pytest -q
-if ($LASTEXITCODE -ne 0) { throw "Tests failed" }
+if ($SkipTests) {
+    Write-Host "Tests skipped (-SkipTests): run them before a release"
+} else {
+    uv run pytest -q
+    if ($LASTEXITCODE -ne 0) { throw "Tests failed" }
+}
 if (Test-Path build) { Remove-Item -Recurse -Force build }
 if (Test-Path dist) { Remove-Item -Recurse -Force dist }
 uv run python scripts\make_cloud_builtin.py
