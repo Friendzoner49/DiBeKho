@@ -573,59 +573,76 @@ struct StatsPeriodRow: View {
 
 // ---- Kiểm kê (ui/count_page.CountPage)
 
-/// One place at a time (user, 25/11/2026: each office counts its own goods): «Đếm ở» picks Kho tổng, Văn phòng Hà Nội
-/// or Văn phòng Bắc Ninh; one 'in the app' column and one yellow 'counted' column for that place.
+/// The three places side by side (customer, 04/12/2026: no «Đếm ở» picker, scrolled through with the mouse): for
+/// Kho tổng, Hà Nội and Bắc Ninh an 'in the app', a yellow 'counted' and a difference column. A cell left empty is
+/// not counted, so each office still counts only its own goods (count_page.py).
 struct CountPage: View {
     @ObservedObject var model: AppModel
     @State private var date = Dates.today
     @State private var note = ""
-    @State private var place = Ledger.main
-    /// typed counts at the place shown, by product
-    @State private var counted: [Int64: String] = [:]
+    /// typed counts, by product and place
+    @State private var counted: [Ledger.PlaceKey: String] = [:]
+    /// the search box: only hides rows, the numbers typed in the others stay and are saved too
+    @State private var search = ""
     /// the columns pinned here, kept on this Mac (count_page: pinned_count)
     @AppStorage("countPins") private var pins = ""
 
-    /// The two names, then the numbers (customer, 04/12/2026: the counts matter most, the names are what users read,
-    /// nobody remembers the codes, spec and variant are little used): Mặt hàng, Tên Trung, Đơn vị, Theo app, Đếm được,
-    /// Chênh lệch, then Quy cách, Loại/màu, Mã, Ghi chú tồn kho (count_page.py).
-    static let countCol = 4, diffCol = 5, noteCol = 9
-    static let pinAt = ["name": 0, "zh": 1, "code": 8]
+    /// The two names, then for each place in app / counted / difference, then the stock note; no Mã, Đơn vị, Quy
+    /// cách or Loại/màu columns: they show on hover over either name (count_page.py).
+    static let places = Ledger.locations
+    static func appCol(_ i: Int) -> Int { 2 + 3 * i }
+    static let noteCol = 2 + 3 * places.count
+    static let pinAt = ["name": 0, "zh": 1]
 
-    /// Another place: the numbers typed for the place before are dropped (asked first), as count_page._place_changed.
-    private var placeBinding: Binding<Int64> {
-        Binding(get: { place }, set: { value in
-            guard value != place else { return }
-            UI.endTyping()  // a number still in its cell belongs to the place shown now
-            let apply = {
-                counted = [:]
-                place = value
-                model.rescan(quiet: true)
-            }
-            guard counted.values.contains(where: { parseNumber($0) != nil }) else { return apply() }
-            // asked after the picker has finished with the click (a modal opened inside it misbehaves, notes 22/11)
-            let shown = UI.locationName(place)
-            UI.later { if UI.ask(t("count.place_change", ["place": shown])) { apply() } }
-        })
+    /// hover text of the two names (count_page._details)
+    static func details(_ p: Product) -> String {
+        [("col.code", p.code), ("col.unit", p.unit), ("col.spec", p.spec), ("col.variant", p.variant)]
+            .filter { !$0.1.isEmpty }.map { "\(t($0.0)): \($0.1)" }.joined(separator: "\n")
+    }
+
+    /// (short title, full text on hover) of every column (count_page._headers)
+    static func columns() -> [Column] {
+        var cols = [Column(title: t("col.product"), width: 200, cap: 260, headerTip: t("col.product")),
+                    Column(title: t("col.name_zh"), width: 130, cap: 180, headerTip: t("col.name_zh"))]
+        for loc in places {
+            let place = UI.locationName(loc), short = t("count.short_\(Ledger.locationCodes[loc] ?? "main")")
+            cols += [Column(title: "\(short) \(t("count.h_app"))", width: 72, numeric: true,
+                            headerTip: t("count.in_app_at", ["place": place]).replacingOccurrences(of: "\n", with: " ")),
+                     Column(title: "\(short) \(t("count.h_counted"))", width: 72, numeric: true, editable: true,
+                            headerTip: t("count.counted_at", ["place": place]).replacingOccurrences(of: "\n", with: " ")),
+                     Column(title: "\(short) \(t("count.h_diff"))", width: 72, numeric: true,
+                            headerTip: t("count.diff_at", ["place": place]))]
+        }
+        return cols + [Column(title: t("count.h_note"), width: 180, editable: true, tip: t("note.edit_tip"),
+                              headerTip: t("col.stock_note"))]
     }
 
     var body: some View {
         _ = model.version
-        let products = model.read { try Catalog.products($0) } ?? []
+        let all = model.read { try Catalog.products($0) } ?? []
+        let products = all.filter { search.isEmpty || TextRules.matchesWords(search, "\($0.code) \($0.nameVi) \($0.nameZh) \($0.spec) \($0.variant)") }
         let levels = model.read { try Ledger.levelsByPlace($0, asOf: date) } ?? [:]
         var red: Set<[Int]> = []
+        var tips: [[Int]: String] = [:]
         let rows: [[String]] = products.enumerated().map { i, p in
-            let had = levels[.init(p.id, place)] ?? 0
-            let typed = counted[p.id] ?? ""
-            var diffText = ""
-            if let v = parseNumber(typed) {
-                let diff = v - had
-                if abs(diff) > 1e-9 { red.insert([i, Self.diffCol]) }
-                diffText = (diff > 0 ? "+" : "") + Format.quantity(diff)
+            var row = [p.nameVi, p.nameZh]
+            for (k, loc) in Self.places.enumerated() {
+                let key = Ledger.PlaceKey(p.id, loc)
+                let had = levels[key] ?? 0
+                let typed = counted[key] ?? ""
+                var diffText = ""
+                if let v = parseNumber(typed) {
+                    let diff = v - had
+                    if abs(diff) > 1e-9 { red.insert([i, Self.appCol(k) + 2]) }
+                    diffText = (diff > 0 ? "+" : "") + Format.quantity(diff)
+                }
+                row += [Format.quantity(had), typed, diffText]
             }
-            return [p.nameVi, p.nameZh, p.unit, Format.quantity(had), typed, diffText, p.spec, p.variant, p.code, p.stockNote]
+            let tip = Self.details(p)
+            if !tip.isEmpty { tips[[i, 0]] = tip; tips[[i, 1]] = tip }
+            return row + [p.stockNote]
         }
-        let typedCount = counted.values.filter { parseNumber($0) != nil }.count
-        let name = UI.locationName(place)
+        let typedCount = Set(counted.filter { parseNumber($0.value) != nil }.keys.map(\.productId)).count
         return VStack(alignment: .leading, spacing: 6) {
             PageHeader(title: t("nav.count"), hint: t("count.hint"))
                 .onAppear { model.rescan(quiet: true) }  // notes dated before the count must be in first
@@ -638,37 +655,34 @@ struct CountPage: View {
                 Button(t("trial.button")) { UI.later { _ = Forms.trial(model) } }.help(t("trial.tip"))
             }
             HStack {
-                // the place counted: first on its own row, so the note box keeps its room (count_page.py)
-                Text(t("count.place"))
-                LocationPicker(selection: placeBinding)
+                // the search first on its own row, so the note box keeps its room (count_page.py)
+                TextField(t("count.search"), text: $search)
+                    .textFieldStyle(.roundedBorder)
+                    .frame(width: 260)
                 Spacer().frame(width: 16)
                 Button(t("count.transfers_btn")) { Screens.history("transfer", model) }
                 Button(t("count.trials_btn")) { Screens.history("trial", model) }
                 Button(t("count.counts_btn")) { Screens.history("stock_count", model) }
                 Spacer()
             }
-            PinTicks(pins: $pins)
+            PinTicks(pins: $pins, only: ["name", "zh"])
             DataTable(
-                columns: [// capped: a very long name pinned would leave no room for the numbers beside it
-                          Column(title: t("col.product"), width: 200, cap: 260),
-                          Column(title: t("col.name_zh"), width: 130, cap: 180), Column(title: t("col.unit"), width: 60),
-                          Column(title: t("count.in_app_at", ["place": name]).replacingOccurrences(of: "\n", with: " "), width: 150, numeric: true),
-                          Column(title: t("count.counted_at", ["place": name]).replacingOccurrences(of: "\n", with: " "), width: 160, numeric: true, editable: true),
-                          Column(title: t("col.difference"), width: 90, numeric: true),
-                          Column(title: t("col.spec"), width: 100), Column(title: t("col.variant"), width: 90),
-                          Column(title: t("col.code"), width: 70),
-                          Column(title: t("col.stock_note"), width: 180, editable: true, tip: t("note.edit_tip"))],
+                columns: Self.columns(),
                 rows: rows,
                 onEdit: { row, col, text in
+                    guard row < products.count else { return }
                     let p = products[row]
                     if col == Self.noteCol {
                         model.write("stock_note") { try Catalog.saveStockNote($0, productId: p.id, text: text) }
                         return
                     }
+                    guard col >= 2, (col - 2) % 3 == 1, (col - 2) / 3 < Self.places.count else { return }
+                    let key = Ledger.PlaceKey(p.id, Self.places[(col - 2) / 3])
                     let clean = text.trimmingCharacters(in: .whitespaces)
-                    counted[p.id] = clean.isEmpty || parseNumber(clean) != nil ? clean : ""
+                    counted[key] = clean.isEmpty || parseNumber(clean) != nil ? clean : ""
                 },
                 redCells: red,
+                cellTips: tips,
                 // count_page.py: columns as wide as their contents, Mặt hàng takes the room left, the table scrolls
                 // sideways (no squeezed columns there, unlike Dùng thử)
                 fitWidth: false,
@@ -676,22 +690,25 @@ struct CountPage: View {
                 stretch: 0,  // Mặt hàng takes the room left
                 pinned: PinTicks.columns(pins, at: Self.pinAt))
             HStack {
-                Text(t("count.summary", ["counted": String(typedCount), "total": String(products.count)]))
+                Text(t("count.summary", ["counted": String(typedCount), "total": String(all.count)]))
                 Spacer()
-                Button(t("count.save")) { UI.afterTyping { save(products) } }
+                Button(t("count.save")) { UI.afterTyping { save() } }
             }
         }
     }
 
-    private func save(_ products: [Product]) {
+    /// every product and place typed (also rows the search hides); an empty cell is not counted
+    private func save() {
         var lines: [Ledger.Counted] = []
-        for p in products {
-            if let v = counted[p.id].flatMap(parseNumber) { lines.append(.init(p.id, place, v)) }
+        for (key, text) in counted.sorted(by: { $0.key < $1.key }) {
+            if let v = parseNumber(text) { lines.append(.init(key.productId, key.locationId, v)) }
         }
         if lines.isEmpty { return UI.error(t("count.nothing")) }
-        let count = Set(lines.map(\.productId)).count
-        let name = UI.locationName(place)
-        guard UI.ask(t("count.confirm_at", ["count": String(count), "date": dmy(date), "place": name])) else { return }
+        let perPlace = Self.places.compactMap { loc -> String? in
+            let n = lines.filter { $0.locationId == loc }.count
+            return n == 0 ? nil : t("count.confirm_line", ["place": UI.locationName(loc), "count": String(n)])
+        }
+        guard UI.ask(t("count.confirm_places", ["date": dmy(date), "lines": perPlace.joined(separator: "\n")])) else { return }
         let day = date, text = note.trimmingCharacters(in: .whitespaces)
         if model.write("stock_count", { try Ledger.stockCount($0, date: day, counted: lines, note: text) }) != nil {
             counted = [:]

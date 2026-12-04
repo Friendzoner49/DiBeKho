@@ -21,6 +21,8 @@ struct Column {
     var tip: String? = nil
     /// a tick box: the cell's text is "☑ …" or "☐ …", a click goes to onTick
     var tick = false
+    /// what hovering the column title says (Kiểm kê: short titles, the full text on hover; count_page._headers)
+    var headerTip: String? = nil
 }
 
 /// header: a row in bold (an order over its lines in the customer window, the goods used most in the product window)
@@ -101,6 +103,7 @@ struct DataTable: NSViewRepresentable {
             tableColumn.minWidth = 40
             tableColumn.headerCell.alignment = .center
             tableColumn.headerCell.font = UI.font(bold: true)
+            tableColumn.headerToolTip = column.headerTip
             if sortable {
                 tableColumn.sortDescriptorPrototype = NSSortDescriptor(key: "c\(i)", ascending: true)
             }

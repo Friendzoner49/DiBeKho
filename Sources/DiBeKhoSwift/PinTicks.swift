@@ -5,6 +5,8 @@ import SwiftUI
 /// string ("code,name,zh") each screen keeps on this Mac.
 struct PinTicks: View {
     @Binding var pins: String
+    /// the boxes shown; nil: all three (Kiểm kê has no Mã column since 04/12/2026: only the two names)
+    var only: [String]? = nil
 
     private static let choices: [(key: String, column: Int, label: String)] = [
         ("code", 0, "col.code"), ("name", 1, "stock.pin_name"), ("zh", 2, "col.name_zh")]
@@ -19,7 +21,7 @@ struct PinTicks: View {
     var body: some View {
         HStack {
             Text(t("stock.pin"))
-            ForEach(Self.choices, id: \.key) { choice in Toggle(t(choice.label), isOn: binding(choice.key)) }
+            ForEach(Self.choices.filter { only?.contains($0.key) ?? true }, id: \.key) { choice in Toggle(t(choice.label), isOn: binding(choice.key)) }
         }
         .help(t("stock.pin_tip"))
     }

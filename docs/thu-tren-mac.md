@@ -280,7 +280,7 @@ Cần thử trên Mac:
 
 ## 25. Văn phòng Bắc Ninh — nơi thứ ba (viết 25/11/2026 theo yêu cầu khách; ⚠ chưa biên dịch)
 1. **Tồn kho**: có thêm cột **Văn phòng Bắc Ninh**; cột Văn phòng cũ giờ tên **Văn phòng Hà Nội**, số giữ nguyên.
-2. **Kiểm kê**: hàng nút thứ hai có ô **Đếm ở:** (Kho tổng / Văn phòng Hà Nội / Văn phòng Bắc Ninh). Bảng chỉ còn một cột «Theo app» và một cột vàng «Đếm được» của nơi đã chọn. Gõ vài số rồi đổi **Đếm ở**: app phải hỏi, đồng ý thì các số biến mất; bấm Không thì ô chọn quay lại nơi cũ. Lưu: hộp xác nhận ghi đúng tên nơi; hai nơi còn lại không đổi.
+2. **Kiểm kê** (từ 04/12/2026): bảng hiện cả ba nơi cùng lúc (Kho tổng, Hà Nội, Bắc Ninh; mỗi nơi App / Đếm / Lệch), kéo ngang để xem. Rê chuột vào tên cột: hiện tên đầy đủ; rê chuột vào tên mặt hàng: hiện mã, đơn vị, quy cách, loại/màu. Gõ chữ vào ô **Tìm mặt hàng hoặc mã…**: chỉ còn các dòng khớp. Gõ số ở Kho tổng và Bắc Ninh rồi lưu: hộp xác nhận ghi hai nơi; Hà Nội không đổi; số ở dòng đang bị ô tìm ẩn vẫn được lưu.
 3. **Phiếu xuất kho**: mỗi dòng có Đang có / Lấy ở cho cả ba nơi; chữ «Văn phòng Bắc Ninh» trên tiêu đề cột không bị cắt. Lưu phiếu lấy ở Bắc Ninh rồi mở chi tiết đơn: ghi đúng nơi; đơn lấy nhiều nơi hiện «Nhiều nơi» trong danh sách đơn.
 4. **Chuyển hàng** Văn phòng Hà Nội → Văn phòng Bắc Ninh; **Hàng về** «Nhập vào» Bắc Ninh; **Dùng thử** ở Bắc Ninh: số từng nơi đổi đúng.
 5. Mở dữ liệu đang dùng của bản Python 0.6.6 (schema 12): app nâng lên schema 13, hàng ở Văn phòng cũ nằm ở Văn phòng Hà Nội.
@@ -297,7 +297,7 @@ Khách báo: Chuyển hàng đã gõ số mà vẫn báo «Chưa nhập số lư
 1. **Chuyển hàng…**: gõ số vào một ô vàng → bấm **Lưu phiếu chuyển**: phải hỏi xác nhận, đúng số vừa gõ. Làm lại với **Xuất dùng thử…**.
 2. **Kiểm kê**: gõ số đếm cho 2 mặt hàng → bấm **Lưu kiểm kê**: hộp xác nhận ghi **2** mặt hàng (trước đây số cuối bị bỏ sót mà không báo).
 3. Nhập danh mục từ Excel: sửa số tồn ở một ô → bấm nút nhập ngay: số vừa sửa được dùng.
-4. Đang gõ dở trong ô vàng rồi đổi «Chuyển từ» (hoặc «Đếm ở»): số không bị mất ngầm / không nhảy sang nơi khác.
+4. Đang gõ dở trong ô vàng rồi đổi «Chuyển từ»: số không bị mất ngầm / không nhảy sang nơi khác.
 
 ## 28. Rời ô ghi chú khi đổi trang (viết 28/11/2026)
 1. Đang gõ **Ghi chú tồn kho** rồi bấm sang trang khác ở cột trái (không bấm Enter): quay lại thì ghi chú còn.
