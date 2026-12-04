@@ -98,8 +98,9 @@ def test_the_forget_buttons_are_made_when_an_order_is_opened(app, ws, monkeypatc
     page.refresh()  # an open order stays open, with its buttons
     assert tree.topLevelItem(0).isExpanded() and button(0) is not None and button(2) is None
     asked = []
-    monkeypatch.setattr(page, "forget", lambda line: asked.append(line.label))
+    monkeypatch.setattr(page, "forget", lambda line, doc_id: asked.append((line.label, doc_id)))
     button(0).click()
-    assert asked == [tree.topLevelItem(0).child(0).text(0)]
+    # the order the line is listed under goes along: only that order is read again (customer, 04/12/2026)
+    assert asked == [(tree.topLevelItem(0).child(0).text(0), tree.topLevelItem(0).data(0, Qt.UserRole) or None)]
     page.close()
     ctx.close()
