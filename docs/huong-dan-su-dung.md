@@ -227,7 +227,7 @@ Bảng rộng, kéo sang phải để xem số ở từng nơi thì tên mặt h
 - Bấm hoặc nháy đúp vào cột đang ghim vẫn chọn và mở đúng mặt hàng đó.
 - Cửa sổ hẹp quá thì app không ghim hết, để còn chỗ cho các cột số: phóng to cửa sổ, hoặc bỏ bớt một ô.
 - App nhớ lựa chọn trên từng máy. Trang **Kiểm kê** cũng có dòng này và nhớ riêng.
-- Trên trang web (máy tính, iPad) cũng có dòng **Ghim cột:** ở Tồn kho và Kiểm kê, **Mã** được tick sẵn. Điện thoại hiện mỗi mặt hàng một ô nên không cần ghim.
+- Trên trang web (máy tính, iPad) cũng có dòng **Ghim cột:** ở Tồn kho (**Mã** được tick sẵn) và Kiểm kê (không tick sẵn cột nào). Điện thoại hiện mỗi mặt hàng một ô nên không cần ghim.
 
 ---
 
@@ -280,7 +280,7 @@ Kiểm kê = đếm hàng thật rồi ghi vào app. App chỉ ghi **phần chê
 
 1. Vào **Kiểm kê**. Chọn **Ngày kiểm kê** (ngày bạn đếm).
 2. Ở ô **Đếm ở:** chọn nơi đang đếm: **Kho tổng**, **Văn phòng Hà Nội** hoặc **Văn phòng Bắc Ninh**. Mỗi nơi đếm riêng.
-3. Mỗi mặt hàng có:
+3. Bảng xếp theo thứ tự hay dùng: **Mặt hàng** (tên Việt), **Tên Trung**, **Đơn vị**, rồi ngay đến các cột số. **Quy cách**, **Loại / màu** và **Mã** nằm phía sau. Mỗi mặt hàng có:
    - Cột **Tên Trung** cạnh tên Việt, để phân biệt các mặt hàng trùng tên mà không nhớ mã SP.
    - **Theo app: <nơi đang đếm>**: số app đang tính ở nơi đó.
    - Cột vàng **Đếm được: <nơi đang đếm>**: gõ số bạn đếm được.

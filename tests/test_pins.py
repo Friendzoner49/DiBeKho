@@ -76,9 +76,9 @@ def test_kiem_ke_pins_names_and_keeps_what_was_counted(app, ws):
     page.pin_boxes["zh"].setChecked(True)
     assert Config.load().pinned_count == "code,zh" and Config.load().pinned_columns == ""
     at = _scroll_right(app, page)
-    code, zh = page.pins[0], page.pins[2]
-    assert code.isVisible() and zh.isVisible() and zh.x() == code.x() + code.width()
-    _click(app, zh, 2, r + 1)
+    code, zh = page.pins[cp.CODE_COL], page.pins[cp.ZH_COL]
+    assert code.isVisible() and zh.isVisible() and code.x() == zh.x() + zh.width()  # Tên Trung is 2nd, Mã 9th
+    _click(app, zh, cp.ZH_COL, r + 1)
     assert page.table.horizontalScrollBar().value() == at
     assert page.table.item(r, cp.COUNT_COL).text() == "7"
     assert not code.viewport().findChildren(QLineEdit) and not zh.viewport().findChildren(QLineEdit)

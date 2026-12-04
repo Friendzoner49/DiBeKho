@@ -66,10 +66,12 @@
       if (!box.checked) box.click();
       await wait(); await wait();
       const cell = (n) => document.querySelector(`#${into} tbody tr td:nth-child(${n})`);
-      out.checks.pins[pageName] = { code: cell(1).classList.contains("pinned"), name: cell(2).classList.contains("pinned"),
-                                    nameLeft: parseFloat(cell(2).style.left || "0"), zh: cell(3).classList.contains("pinned"),
+      // Kiểm kê: the two names first, Mã 10th (the numbers right after the names, 04/12/2026)
+      const [c, n, z] = pageName === "stock" ? [1, 2, 3] : [10, 1, 2];
+      out.checks.pins[pageName] = { code: cell(c).classList.contains("pinned"), name: cell(n).classList.contains("pinned"),
+                                    nameLeft: parseFloat(cell(n).style.left || "0"), zh: cell(z).classList.contains("pinned"),
                                     total: pageName === "stock" ? cell(8).classList.contains("pinned") : null,
-                                    codeWidth: cell(1).offsetWidth };
+                                    codeWidth: cell(c).offsetWidth };
     }
     $("app").classList.toggle("hidden", appHidden);
     showPage("dashboard");

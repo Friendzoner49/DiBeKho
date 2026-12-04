@@ -227,7 +227,7 @@ The table is wide: scrolling right to the stock at each place pushes the product
 - Clicking or double-clicking a pinned cell selects and opens that product.
 - In a narrow window not every column is pinned, so that the numbers keep some room: make the window wider or untick one.
 - The app remembers the choice on each computer. **Stock count** has the same row and remembers its own.
-- The web page (computer, iPad) has the row on Stock and Stock count, with **Code** ticked at first. A phone shows one card per product, so nothing needs pinning.
+- The web page (computer, iPad) has the row on Stock (**Code** ticked at first) and Stock count (nothing ticked at first). A phone shows one card per product, so nothing needs pinning.
 
 ---
 
@@ -280,7 +280,7 @@ A stock count = count the real goods and record them. The app records only the *
 
 1. Open **Stock count**. Pick the **Count date** (the day you counted).
 2. In the **Count at:** box, pick the place being counted: **Main warehouse**, **Hanoi office** or **Bac Ninh office**. Each place is counted on its own.
-3. For each product there is:
+3. The table is in the order people use most: **Product** (Vietnamese name), **Chinese name**, **Unit**, then the number columns straight away. **Packing**, **Variant** and **Code** come after them. For each product there is:
    - A **Chinese name** column next to the Vietnamese name, to tell apart products that share a name when you do not remember the product code.
    - **In app: <place counted>**: what the app has at that place.
    - A yellow column **Counted: <place counted>**: type what you counted.

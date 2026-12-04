@@ -52,8 +52,11 @@ from dibekho.ui.common import (
 )
 from dibekho.ui.page import Page
 
-# in app at the place counted; counted there; difference; the stock note (as on Tồn kho)
-APP_COL, COUNT_COL, DIFF_COL, NOTE_COL = range(6, 10)
+# The two names, then the numbers (customer, 04/12/2026: the counts matter most, the names are what users read,
+# nobody remembers the codes, spec and variant are little used): Mặt hàng, Tên Trung, Đơn vị, in app at the place
+# counted, counted there, difference; then Quy cách, Loại/màu, Mã and the stock note (as on Tồn kho). The product id
+# stays on column 0 (fill_table).
+NAME_COL, ZH_COL, APP_COL, COUNT_COL, DIFF_COL, CODE_COL, NOTE_COL = 0, 1, 3, 4, 5, 8, 9
 
 
 def _parse(text: str):
@@ -106,7 +109,7 @@ class CountPage(Page):
         self._history_windows: dict[str, PageWindow] = {}
         pin_at = self.layout_.count()  # the tick boxes go here once the table they pin exists
 
-        self.table = make_table(self._headers(MAIN), stretch=1)
+        self.table = make_table(self._headers(MAIN), stretch=NAME_COL)
         self.table.setEditTriggers(self.table.EditTrigger.AllEditTriggers)
         self.table.setSelectionBehavior(self.table.SelectionBehavior.SelectItems)
         self.table.itemChanged.connect(self._on_edit)
@@ -114,8 +117,8 @@ class CountPage(Page):
         self.layout_.addWidget(self.table)
         # names kept in view while the table is scrolled sideways, as on Tồn kho
         self.pin_bar = PinBar(ctx, self.table, "pinned_count",
-                              [("code", 0, "col.code", None), ("name", 1, "stock.pin_name", 260),
-                               ("zh", 2, "col.name_zh", 180)])
+                              [("code", CODE_COL, "col.code", None), ("name", NAME_COL, "stock.pin_name", 260),
+                               ("zh", ZH_COL, "col.name_zh", 180)])
         self.pins, self.pin_boxes = self.pin_bar.panes, self.pin_bar.boxes
         self.layout_.insertWidget(pin_at, self.pin_bar)
 
@@ -136,9 +139,9 @@ class CountPage(Page):
     @staticmethod
     def _headers(loc: int) -> list[str]:
         place = location_name(loc)
-        return [t("col.code"), t("col.product"), t("col.name_zh"), t("col.spec"), t("col.variant"), t("col.unit"),
+        return [t("col.product"), t("col.name_zh"), t("col.unit"),
                 t("count.in_app_at", place=place), t("count.counted_at", place=place), t("col.difference"),
-                t("col.stock_note")]
+                t("col.spec"), t("col.variant"), t("col.code"), t("col.stock_note")]
 
     def _place_changed(self):
         """Another place to count: its stock in the app; the numbers typed for the place before are dropped (asked)."""
@@ -162,8 +165,8 @@ class CountPage(Page):
         self.table.blockSignals(True)
         rows = []
         for p in self.products:
-            rows.append([p["code"], p["name_vi"], p["name_zh"], p["spec"], p["variant"], p["unit"],
-                         num_item(on_hand.get((p["id"], loc), 0)), "", "", p["stock_note"]])
+            rows.append([p["name_vi"], p["name_zh"], p["unit"], num_item(on_hand.get((p["id"], loc), 0)), "", "",
+                         p["spec"], p["variant"], p["code"], p["stock_note"]])
         fill_table(self.table, rows, ids=[p["id"] for p in self.products])
         for r in range(self.table.rowCount()):
             for c in range(self.table.columnCount()):

@@ -166,10 +166,12 @@ def test_the_page_only_looks_and_makes_a_stock_issue_note_the_app_takes(cloud_sh
     assert checks["gone"] == []
 
     # who sees what: the overview only for the main machine's role, the issue note for it and staff
-    for name, got in out["checks"]["pins"].items():  # Mã (ticked at first) then the name, side by side
-        assert got["code"] and got["name"] and not got["zh"], (name, got)
-        assert got["codeWidth"] > 0 and abs(got["nameLeft"] - got["codeWidth"]) < 2, (name, got)
-    assert out["checks"]["pins"]["stock"]["total"] is True  # Tồn stays too
+    got = out["checks"]["pins"]["stock"]  # Mã (ticked at first) then the name, side by side
+    assert got["code"] and got["name"] and not got["zh"], got
+    assert got["codeWidth"] > 0 and abs(got["nameLeft"] - got["codeWidth"]) < 2, got
+    assert got["total"] is True  # Tồn stays too
+    got = out["checks"]["pins"]["count"]  # Kiểm kê: only what was ticked, the name first at the left edge
+    assert got["name"] and not got["code"] and not got["zh"] and got["nameLeft"] < 2, got
     assert checks["staff"] == {"dashboard": False, "openedOn": "stock", "issue": True, "accounts": False, "backup": False}
     assert checks["viewer"] == {"issue": False, "dashboard": False}
     owner = checks["owner"]

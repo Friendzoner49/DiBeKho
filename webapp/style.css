@@ -175,6 +175,8 @@ tbody tr:hover td { background: var(--surface-hover); }
 .pins td.pinned { position: sticky; z-index: 1; background: var(--surface); }
 .pins tbody tr:hover td.pinned { background: var(--surface-hover); }
 .pins td.pinned:nth-child(2), .pins td.pinned:nth-child(3) { white-space: normal; min-width: 160px; max-width: 240px; }
+/* Kiểm kê: the two names are the first two columns (04/12/2026) */
+#count-table.pins td.pinned:nth-child(1) { white-space: normal; min-width: 160px; max-width: 240px; }
 .pins th.unpinned { left: auto; }
 .pins td.unpinned { position: static; }
 .pinbar { flex-wrap: wrap; align-items: center; gap: 16px; }
