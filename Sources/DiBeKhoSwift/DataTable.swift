@@ -53,6 +53,38 @@ final class CopyTable: NSTableView {
     }
 }
 
+/// A yellow cell: white with a blue frame while it has the keyboard, from the click on (customer, 04/12/2026: a
+/// click left no sign of the cell chosen).
+final class TypingField: NSTextField {
+    private var restColor: NSColor?
+
+    override func becomeFirstResponder() -> Bool {
+        let ok = super.becomeFirstResponder()
+        if ok && restColor == nil {
+            restColor = backgroundColor
+            backgroundColor = .white
+            textColor = .black
+            wantsLayer = true
+            layer?.borderWidth = 2
+            layer?.borderColor = NSColor.controlAccentColor.cgColor
+        }
+        return ok
+    }
+
+    override func textDidEndEditing(_ notification: Notification) {
+        plain()
+        super.textDidEndEditing(notification)
+    }
+
+    /// back to the cell's own colour (also when a reused cell is drawn for another row)
+    func plain() {
+        layer?.borderWidth = 0
+        if let restColor { backgroundColor = restColor }
+        restColor = nil
+        textColor = .labelColor
+    }
+}
+
 /// An AppKit NSTableView (fast with thousands of rows, columns the user can drag wider) inside SwiftUI.
 /// Editable cells: typed text is handed to onEdit(row, column, text) when the cell is left; Enter goes on to the
 /// same cell of the next row (as Enter moves down the quantities in the Python app).
@@ -167,19 +199,34 @@ struct DataTable: NSViewRepresentable {
         if coordinator.rows != rows || coordinator.ids != ids || coordinator.tones != tones || coordinator.redCells != redCells
             || coordinator.cellTips != cellTips {
             let selectedId = coordinator.selectedId
+            let sameIdsBefore = coordinator.ids == ids
             coordinator.ids = ids
             let sameShape = coordinator.rows.count == rows.count
             // widths follow the contents when data first arrives, not at each letter typed in a filter box (the
             // Python pages hide rows there, so their columns keep their widths)
             let measure = coordinator.rows.isEmpty || coordinator.natural.isEmpty
-            let changed = sameShape ? IndexSet(rows.indices.filter { coordinator.rows[$0] != rows[$0] }) : IndexSet()
+            // a row is drawn again when its text, colour, red cells or hover texts changed
+            func looks(_ tones: [RowTone], _ red: Set<[Int]>, _ tips: [[Int]: String]) -> [Int: String] {
+                var out: [Int: String] = [:]
+                for (i, tone) in tones.enumerated() where tone != .normal { out[i, default: ""] += "t\(tone)" }
+                for cell in red.sorted(by: { $0.lexicographicallyPrecedes($1) }) where cell.count == 2 { out[cell[0], default: ""] += "r\(cell[1])" }
+                for (cell, tip) in tips.sorted(by: { $0.key.lexicographicallyPrecedes($1.key) }) where cell.count == 2 {
+                    out[cell[0], default: ""] += "h\(cell[1])=\(tip)"
+                }
+                return out
+            }
+            let (before, after) = (looks(coordinator.tones, coordinator.redCells, coordinator.cellTips), looks(tones, redCells, cellTips))
+            let changed = sameShape ? IndexSet(rows.indices.filter { coordinator.rows[$0] != rows[$0] || before[$0] != after[$0] })
+                : IndexSet()
+            let sameIds = sameIdsBefore
             coordinator.rows = rows
             coordinator.tones = tones
             coordinator.redCells = redCells
             coordinator.cellTips = cellTips
-            if sameShape && coordinator.table?.currentEditor() != nil {
-                // typing in a cell: the order stays and only the rows that changed are drawn again, so the cell being
-                // typed in keeps the keyboard
+            if sameShape && sameIds && columns.contains(where: \.editable) {
+                // the same rows with other contents (a number typed, a note saved): only the rows that changed are drawn
+                // again, so a cell being typed in, or one just clicked to type in, keeps the keyboard (drawing the whole
+                // table threw away the cell clicked while leaving another: Kiểm kê, CI 04/12/2026)
                 let shown = changed.compactMap { coordinator.order.isEmpty ? $0 : coordinator.order.firstIndex(of: $0) }
                 coordinator.table?.reloadData(forRowIndexes: IndexSet(shown), columnIndexes: IndexSet(columns.indices))
                 coordinator.panes.reload()
@@ -499,7 +546,7 @@ struct DataTable: NSViewRepresentable {
             if let reused = tableView.makeView(withIdentifier: identifier, owner: self) as? NSTextField {
                 field = reused
             } else {
-                field = column.editable ? NSTextField(string: "") : NSTextField(labelWithString: "")
+                field = column.editable ? TypingField(string: "") : NSTextField(labelWithString: "")
                 field.identifier = identifier
                 field.lineBreakMode = .byTruncatingTail
                 field.font = UI.font()
@@ -523,7 +570,7 @@ struct DataTable: NSViewRepresentable {
                 field.toolTip = !text.isEmpty && (text.count > 18 || column.cap != nil || column.narrow) ? text : nil
             }
             field.alignment = column.numeric ? .right : .left
-            if field.currentEditor() == nil { field.layer?.borderWidth = 0 }  // a reused cell drops the typing frame
+            if field.currentEditor() == nil { (field as? TypingField)?.plain() }  // a reused cell drops the typing frame
             if column.editable {
                 // a note cell in a low / negative row takes the row's colour (Python: the whole row), else yellow
                 let tone = shown < tones.count ? tones[shown] : .normal
@@ -553,27 +600,8 @@ struct DataTable: NSViewRepresentable {
 
         // ---- typing in a yellow cell
 
-        /// the colour of the cell being typed in, given back when it is left
-        private var typingColor: NSColor?
-
-        /// The cell being typed in turns white with a blue frame, so the user sees where the numbers go (customer,
-        /// 04/12/2026: a click left no sign of the cell chosen).
-        func controlTextDidBeginEditing(_ notification: Notification) {
-            guard let field = notification.object as? NSTextField else { return }
-            typingColor = field.backgroundColor
-            field.backgroundColor = .white
-            field.textColor = .black
-            field.wantsLayer = true
-            field.layer?.borderWidth = 2
-            field.layer?.borderColor = NSColor.controlAccentColor.cgColor
-        }
-
         func controlTextDidEndEditing(_ notification: Notification) {
             guard let field = notification.object as? NSTextField, let table else { return }
-            field.layer?.borderWidth = 0
-            if let typingColor { field.backgroundColor = typingColor }
-            field.textColor = .labelColor
-            typingColor = nil
             let row = table.row(for: field)
             let column = table.column(for: field)
             guard row >= 0, column >= 0, row < rows.count else { return }
