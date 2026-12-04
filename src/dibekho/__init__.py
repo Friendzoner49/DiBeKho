@@ -1,4 +1,4 @@
 """DiBeKho - theo dõi tồn kho từ các file phiếu giao hàng Excel."""
 
-__version__ = "0.7.6"
+__version__ = "0.7.7"
 APP_NAME = "DiBeKho"
