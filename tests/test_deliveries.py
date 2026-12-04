@@ -258,6 +258,37 @@ def test_forget_wrong_mapping_and_choose_again(conn, ws):
     assert stock_of(conn, "vữa") == -(3 + 2 + 2)
 
 
+def test_forget_a_name_in_one_order_reads_only_that_order(conn, ws):
+    """Customer, 04/12/2026: forgetting a line listed under one order read every order with it again, and the others
+    changed too. Only that order is read again; the other keeps what was recorded; new notes ask again."""
+    make_note(ws.deliveries / "a.xlsx", code="1", lines=[LINE_A, LINE_B])
+    make_note(ws.deliveries / "b.xlsx", code="2", lines=[LINE_B])
+    map_everything(conn, ws)
+    b = next(n for n in deliveries.learned_names(conn, ws) if "cố định cát" in n.label)
+    doc_a = conn.execute("SELECT id FROM documents WHERE code = '1' AND status = 'active'").fetchone()[0]
+    doc_b = conn.execute("SELECT id FROM documents WHERE code = '2' AND status = 'active'").fetchone()[0]
+    before_b = conn.execute("SELECT product_id, qty FROM document_lines WHERE document_id = ?", (doc_b,)).fetchall()
+    assert deliveries.forget_name_in(conn, ws, b.key, doc_a) == 1
+    deliveries.scan(conn, ws)
+    [u] = deliveries.unknown_lines(conn, ws)
+    assert u.files == ["a.xlsx"]  # order 2 is not read again
+    assert conn.execute("SELECT status FROM documents WHERE id = ?", (doc_b,)).fetchone()[0] == "active"
+    assert conn.execute("SELECT product_id, qty FROM document_lines WHERE document_id = ?", (doc_b,)).fetchall() == before_b
+    a_product = conn.execute("SELECT product_id FROM product_aliases WHERE label LIKE 'vữa%'").fetchone()[0]
+    deliveries.map_line(conn, u.key, a_product, deliveries.line_label(u))
+    assert deliveries.scan(conn, ws).imported == ["a.xlsx"]
+    assert stock_of(conn, "vữa") == -(3 + 2)  # order 2 keeps its old product
+
+
+def test_forget_a_name_in_no_order_only_forgets(conn, ws):
+    make_note(ws.deliveries / "a.xlsx", code="1", lines=[LINE_A, LINE_B])
+    map_everything(conn, ws)
+    b = next(n for n in deliveries.learned_names(conn, ws) if "cố định cát" in n.label)
+    assert deliveries.forget_name_in(conn, ws, b.key, None) == 0
+    assert deliveries.scan(conn, ws).imported == []
+    assert not any("cố định cát" in n.label for n in deliveries.learned_names(conn, ws))
+
+
 def test_forget_a_dropped_line(conn, ws):
     fee = ("运费\nPhí vận chuyển", "", 1, "")
     make_note(ws.deliveries / "a.xlsx", code="1", lines=[LINE_A, fee])

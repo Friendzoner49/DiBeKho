@@ -367,11 +367,11 @@
   "doc.reread_done": "Đã đọc lại phiếu.",
   "doc.reread_pending": "Phiếu đang chờ bạn chọn mặt hàng ở mục Cần xử lý.",
   "settings.learned_title": "Tên trên phiếu đã học",
-  "settings.learned_hint": "Những lựa chọn bạn đã làm ở Cần xử lý, nhóm theo đơn (mới nhất trước). Bấm vào một đơn để xem các dòng; dòng nào chọn nhầm thì bấm 'Quên và đọc lại…': app quên lựa chọn đó, đọc lại mọi phiếu có dòng này và đưa chúng về Cần xử lý để bạn chọn lại. Dòng đúng thì để nguyên. Muốn chọn lại cả phiếu một lần? Nhấn chuột phải vào tên đơn rồi chọn 'Đọc lại cả phiếu'.",
+  "settings.learned_hint": "Những lựa chọn bạn đã làm ở Cần xử lý, nhóm theo đơn (mới nhất trước). Bấm vào một đơn để xem các dòng; dòng nào chọn nhầm thì bấm 'Quên và đọc lại…': app quên lựa chọn đó và đọc lại riêng đơn này, đưa về Cần xử lý để bạn chọn lại. Các đơn khác giữ nguyên. Dòng đúng thì để nguyên. Muốn chọn lại cả phiếu một lần? Nhấn chuột phải vào tên đơn rồi chọn 'Đọc lại cả phiếu'.",
   "settings.learned_as": "Đã xử lý thành",
   "settings.forget": "Quên và đọc lại…",
   "settings.pick_first": "Hãy chọn một dòng trước.",
-  "settings.confirm_forget": "Quên lựa chọn cho:\n“{name}”\n\nApp sẽ đọc lại {docs} phiếu có dòng này (đơn {orders}). Các phiếu đó sẽ hiện trong Cần xử lý để bạn chọn lại; lịch sử cũ vẫn được giữ. Chỉ muốn sửa một đơn? Mở đơn đó và bấm Đọc lại cả phiếu.\n\nTiếp tục?",
+  "settings.confirm_forget": "Quên lựa chọn cho:\n“{name}”\n\nApp sẽ đọc lại riêng đơn {order}; đơn này hiện trong Cần xử lý để bạn chọn lại. Các đơn khác giữ nguyên như đã ghi; phiếu mới sau này sẽ hỏi lại tên này. Lịch sử cũ vẫn được giữ.\n\nTiếp tục?",
   "settings.forgotten": "Đã quên. {docs} phiếu đang chờ bạn chọn lại ở mục Cần xử lý.",
   "settings.uninstall_done_mac_auto": "Đã gỡ xong. DiBeKho sẽ tự xoá khỏi máy ({path}) ngay sau khi bạn bấm OK.",
   "master.title": "Dữ liệu gốc (Excel)",
@@ -910,5 +910,7 @@
   "count.short_office_bn": "Bắc Ninh",
   "count.diff_at": "Chênh lệch ở {place} (đếm được trừ theo app)",
   "count.confirm_places": "Lưu kiểm kê ngày {date}?\n{lines}\nTồn ở các nơi này sẽ được chỉnh theo số đếm. Ô để trống thì giữ nguyên.",
-  "count.confirm_line": "• {place}: {count} mặt hàng"
+  "count.confirm_line": "• {place}: {count} mặt hàng",
+  "settings.confirm_forget_only": "Quên lựa chọn cho:\n“{name}”\n\nKhông đơn nào bị đọc lại; phiếu mới sau này sẽ hỏi lại tên này.\n\nTiếp tục?",
+  "settings.forgotten_only": "Đã quên. Phiếu mới sau này sẽ hỏi lại tên này."
 }

@@ -367,11 +367,11 @@
   "doc.reread_done": "送货单已重新读取。",
   "doc.reread_pending": "该送货单正在“待处理”中等待您的选择。",
   "settings.learned_title": "已学习的单据名称",
-  "settings.learned_hint": "您在待处理中做过的选择，按订单分组（最新的在前）。点击订单查看其中的行；选错的行请按“忘记并重新读取…”：应用会忘记该选择，重新读取所有含此行的送货单，并放回待处理中让您重新选择。正确的行保持不变即可。想一次性重新选择整张单？在订单名称上点右键，选择“整张重新读取”。",
+  "settings.learned_hint": "您在待处理中做过的选择，按订单分组（最新在前）。点击订单查看各行；某行选错了，点击“忘记并重新读取…”：应用会忘记该选择，只重新读取这一张订单，回到待处理让您重新选择。其他订单保持不变。正确的行不用管。想一次重新选择整张单据？在订单名称上点右键，选择“整张重新读取”。",
   "settings.learned_as": "处理为",
   "settings.forget": "忘记并重新读取…",
   "settings.pick_first": "请先选择一行。",
-  "settings.confirm_forget": "忘记以下名称的选择：\n“{name}”\n\n应用将重新读取含此行的 {docs} 张送货单（订单 {orders}）。它们会出现在待处理中让您重新选择；历史记录会保留。只想改一张订单？打开该订单，点“整张重新读取”。\n\n继续？",
+  "settings.confirm_forget": "忘记以下名称的选择：\n“{name}”\n\n应用只会重新读取订单 {order}；它会出现在待处理中让您重新选择。其他订单保持原样；以后的新单据会再次询问此名称。旧的历史记录保留。\n\n继续吗？",
   "settings.forgotten": "已忘记。{docs} 张送货单正在“待处理”中等待您的选择。",
   "settings.uninstall_done_mac_auto": "完成。点击“确定”后 DiBeKho 将自行删除（{path}）。",
   "master.title": "基础数据（Excel）",
@@ -910,5 +910,7 @@
   "count.short_office_bn": "北宁",
   "count.diff_at": "{place}的差异（实点减系统）",
   "count.confirm_places": "保存 {date} 的盘点？\n{lines}\n这些地点的库存将按点数调整。留空的单元格保持不变。",
-  "count.confirm_line": "• {place}：{count} 个商品"
+  "count.confirm_line": "• {place}：{count} 个商品",
+  "settings.confirm_forget_only": "忘记以下名称的选择：\n“{name}”\n\n不会重新读取任何订单；以后的新单据会再次询问此名称。\n\n继续吗？",
+  "settings.forgotten_only": "已忘记。以后的新单据会再次询问此名称。"
 }

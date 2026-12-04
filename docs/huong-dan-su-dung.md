@@ -469,9 +469,8 @@ File của bạn (phiếu giao hàng, `input/`, `output/`, sao lưu) **không ba
 - **Gộp mặt hàng trùng…**: nếu một mặt hàng lỡ gõ thành hai dòng, bấm chọn một dòng, bấm nút này rồi chọn dòng còn lại trong danh sách. Mọi phiếu, số tồn và tên đã học chuyển sang mặt hàng có mã nhỏ hơn, mặt hàng kia biến mất. Gộp rồi không tách lại được.
 - **Xoá mặt hàng**: chỉ xoá được mặt hàng chưa có trong phiếu nào. Mặt hàng đã dùng thì chuyển sang *Ngừng dùng* (ẩn khỏi danh sách, phiếu cũ giữ nguyên). Mã của mặt hàng đã xoá không bao giờ cấp lại.
 - **Nhập danh mục từ Excel…**: nạp thêm mặt hàng từ file thống kê tháng.
-- **Cài đặt → Tên trên phiếu đã học** (tab thứ hai của Cài đặt): danh sách tên hàng app đã học, nhóm theo đơn. Bấm vào đơn để xem; **Quên và đọc lại…** để chọn lại mặt hàng cho **một tên**.
-- **Đọc lại cả phiếu**: muốn chọn lại **mọi dòng hàng** trong một đơn (không phải từng dòng một)? Nhấn **chuột phải vào tên đơn** — ở đây, hoặc ở Danh sách đơn hàng (mục 9), hoặc bấm nút cùng tên khi mở chi tiết đơn. App quên cách ghép tên cho mọi dòng trong đơn đó rồi đọc lại **riêng đơn đó** từ đầu; đơn hiện lại ở **Cần xử lý** để chọn lại, các đơn khác giữ nguyên. Lịch sử cũ vẫn giữ. (Còn **Quên và đọc lại…** ở một tên thì đọc lại **mọi** đơn có tên đó.)
-
+- **Cài đặt → Tên trên phiếu đã học** (tab thứ hai của Cài đặt): danh sách tên hàng app đã học, nhóm theo đơn. Bấm vào đơn để xem; **Quên và đọc lại…** để chọn lại mặt hàng cho **một tên**: app đọc lại **riêng đơn đó**, các đơn khác giữ nguyên.
+- **Đọc lại cả phiếu**: muốn chọn lại **mọi dòng hàng** trong một đơn (không phải từng dòng một)? Nhấn **chuột phải vào tên đơn** — ở đây, hoặc ở Danh sách đơn hàng (mục 9), hoặc bấm nút cùng tên khi mở chi tiết đơn. App quên cách ghép tên cho mọi dòng trong đơn đó rồi đọc lại **riêng đơn đó** từ đầu; đơn hiện lại ở **Cần xử lý** để chọn lại, các đơn khác giữ nguyên. Lịch sử cũ vẫn giữ.
 ---
 
 ## 13. Chuyển sang máy khác

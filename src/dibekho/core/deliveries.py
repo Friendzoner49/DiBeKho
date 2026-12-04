@@ -938,6 +938,21 @@ def forget_name(conn, ws: Workspace, key: str) -> int:
     return len(docs)
 
 
+def forget_name_in(conn, ws: Workspace, key: str, doc_id: int | None) -> int:
+    """Forget a learned name and read again only the note it is listed under (customer's request 04/12/2026: forgetting
+    a line in one order read again every order with that line, and the others changed too). The other notes stay as
+    they were recorded; notes read from now on ask for that name again. doc_id None (a name in no active note): only
+    forget. Returns the number of notes read again (0 or 1)."""
+    backfill_skipped_lines(conn, ws)
+    docs = [d for d in documents_with_key(conn, key) if d == doc_id]
+    _check_rereadable(conn, ws, docs)
+    catalog.forget_alias(conn, key)
+    catalog.unignore_line(conn, key)
+    for d in docs:
+        reread_document(conn, ws, d)
+    return len(docs)
+
+
 # ---- edited files ----------------------------------------------------------
 
 def replace_changed(conn, ws: Workspace, h: str) -> None:

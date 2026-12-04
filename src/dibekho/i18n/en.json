@@ -367,11 +367,11 @@
   "doc.reread_done": "The note was read again.",
   "doc.reread_pending": "The note is waiting for your choice under Needs attention.",
   "settings.learned_title": "Learned names on notes",
-  "settings.learned_hint": "The choices you made in To do, grouped by order (newest first). Click an order to see its lines; for a wrong one press 'Forget and read again…': the app forgets that choice, reads again every note with this line and puts them back in To do so you choose again. Leave the right ones as they are. To redo a whole order at once, right-click its name and choose 'Reread the whole note'.",
+  "settings.learned_hint": "The choices you made in To do, grouped by order (newest first). Click an order to see its lines; for a line matched wrongly, click 'Forget and read again…': the app forgets that choice and reads this order again, alone, back in To do for you to choose again. Other orders stay as they are. Leave correct lines alone. Want to choose again for a whole note at once? Right-click the order and pick 'Read the whole note again'.",
   "settings.learned_as": "Handled as",
   "settings.forget": "Forget and read again…",
   "settings.pick_first": "Select a row first.",
-  "settings.confirm_forget": "Forget the choice for:\n“{name}”\n\nThe app will read again {docs} notes with this line (orders {orders}). They will show in To do so you choose again; the history is kept. Only one order to fix? Open it and press Read the whole note again.\n\nContinue?",
+  "settings.confirm_forget": "Forget the choice for:\n“{name}”\n\nThe app will read order {order} again, alone; it shows in To do for you to choose again. Other orders stay as they were recorded; new notes will ask for this name again. The old history is kept.\n\nContinue?",
   "settings.forgotten": "Forgotten. {docs} notes are waiting for your choice under Needs attention.",
   "settings.uninstall_done_mac_auto": "Done. DiBeKho will remove itself ({path}) as soon as you click OK.",
   "master.title": "Master data (Excel)",
@@ -910,5 +910,7 @@
   "count.short_office_bn": "Bac Ninh",
   "count.diff_at": "Difference at {place} (counted minus in app)",
   "count.confirm_places": "Save the count of {date}?\n{lines}\nThe stock at these places will be set to the counted numbers. Empty cells stay as they are.",
-  "count.confirm_line": "• {place}: {count} products"
+  "count.confirm_line": "• {place}: {count} products",
+  "settings.confirm_forget_only": "Forget the choice for:\n“{name}”\n\nNo order is read again; new notes will ask for this name again.\n\nContinue?",
+  "settings.forgotten_only": "Forgotten. New notes will ask for this name again."
 }

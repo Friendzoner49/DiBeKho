@@ -252,7 +252,8 @@ class SettingsPage(Page):
             if line is None or self.learned.itemWidget(item, 3) is not None:
                 continue
             button = QPushButton(t("settings.forget"))
-            button.clicked.connect(lambda _=False, line=line: self.forget(line))
+            doc_id = head.data(0, Qt.UserRole) or None
+            button.clicked.connect(lambda _=False, line=line, doc_id=doc_id: self.forget(line, doc_id))
             self.learned.setItemWidget(item, 3, button)
 
     def _learned_context_menu(self, pos):
@@ -270,23 +271,24 @@ class SettingsPage(Page):
         if reread_whole_note(self.ctx, self, doc_id):
             self.refresh()
 
-    def forget(self, line):
-        orders = [r[0] for r in self.ctx.conn.execute(
-            f"SELECT code FROM documents WHERE id IN ({','.join('?' * len(line.documents))}) ORDER BY doc_date",
-            line.documents)] if line.documents else []
-        if not ask(self, t("settings.confirm_forget", name=line.label, docs=len(orders),
-                           orders=", ".join(orders) or "—")):
+    def forget(self, line, doc_id=None):
+        """Only the order the line is listed under is read again (customer's request 04/12/2026)."""
+        order = self.ctx.conn.execute("SELECT code FROM documents WHERE id = ?", (doc_id,)).fetchone() \
+            if doc_id and doc_id in line.documents else None
+        question = t("settings.confirm_forget", name=line.label, order=order[0]) if order \
+            else t("settings.confirm_forget_only", name=line.label)
+        if not ask(self, question):
             return
         activity.log("forget", line.label)
         self.ctx.log_action("forget")
         try:
-            count = deliveries.forget_name(self.ctx.conn, self.ctx.ws, line.key)
+            count = deliveries.forget_name_in(self.ctx.conn, self.ctx.ws, line.key, doc_id if order else None)
             deliveries.scan(self.ctx.conn, self.ctx.ws)
         except Exception as exc:
             error(self, str(exc))
             return
         self.ctx.notify()
-        info(self, t("settings.forgotten", docs=count))
+        info(self, t("settings.forgotten", docs=count) if count else t("settings.forgotten_only"))
 
     def change_language(self):
         self.ctx.cfg.language = self.language.currentData()

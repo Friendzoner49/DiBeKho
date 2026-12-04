@@ -469,9 +469,8 @@ Your own files (delivery notes, `input/`, `output/`, backups) are **never** dele
 - **Merge duplicate products…**: if one product was typed twice, select one row, click this, then pick the other in the list. Every document, stock figure and learned name goes to the one with the smaller code; the other disappears. A merge cannot be split again.
 - **Delete product**: only for products in no document. A product already used can be set *inactive* (hidden, old documents unchanged). Codes of deleted products are never given again.
 - **Import catalog from Excel…**: add products from the monthly sheet.
-- **Learned names on notes**: names the app has learned, grouped by order. Click an order to see them; **Forget and read again…** to choose the product for **one name** again.
-- **Reread the whole note**: want to redo **every line** of an order at once instead of one at a time? Right-click its name here, in the Order list (section 9), or press the same button when an order is open. The app forgets the product match for every line of that order and reads **that order only** again from scratch; it shows up in To do to choose again, other orders stay as they are. Old history stays. (**Forget and reread…** on one name reads **every** order with that name again.)
-
+- **Learned names on notes**: names the app has learned, grouped by order. Click an order to see them; **Forget and read again…** to choose the product for **one name** again: the app reads **that order alone** again, other orders stay as they are.
+- **Reread the whole note**: want to redo **every line** of an order at once instead of one at a time? Right-click its name here, in the Order list (section 9), or press the same button when an order is open. The app forgets the product match for every line of that order and reads **that order only** again from scratch; it shows up in To do to choose again, other orders stay as they are. Old history stays.
 ---
 
 ## 13. Moving to another computer
