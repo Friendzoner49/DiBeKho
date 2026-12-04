@@ -346,3 +346,8 @@ Khách báo: Chuyển hàng đã gõ số mà vẫn báo «Chưa nhập số lư
 5. **Hàng về:** có dòng chữ nhỏ «Nên nhập sớm…» và tối đa 2 mặt hàng gấp nhất (không có gì cần nhập thì không hiện). So với bản Windows cùng dữ liệu: giống nhau.
 6. **Sửa phiếu** xuất kho (A…/W…), hàng về, chuyển hàng: hộp hỏi có **PHẦN THAY ĐỔI (cũ → mới)** ở trên cùng. Không sửa gì: ghi «Chưa có gì thay đổi…». Tài khoản nhân viên sửa phiếu hàng về: không thấy giá nhập.
 7. **Tồn kho** (tài khoản chủ): không còn cột Đơn giá nhập; rê chuột vào số ở **Giá trị tồn** thì hiện giá nhập. Cột **Nhóm hàng** chỉ rộng bằng tiêu đề, rê chuột để đọc đủ. Ghim cột và sắp xếp vẫn đúng.
+
+## 33. Bấm một lần vào ô vàng là gõ được; đồng bộ sau «Quên và đọc lại» (viết 04/12/2026; ⚠ chưa biên dịch)
+1. Kiểm kê: bấm **một lần** vào ô vàng «Đếm» của một dòng chưa chọn → ô chuyển trắng, viền xanh, có con trỏ; gõ số → số vào đúng ô. Bấm đúp cũng vậy (con trỏ ở cuối chữ). Enter xuống ô dưới.
+2. Thử như trên ở cột Ghi chú (Tồn kho, Kiểm kê), Dùng thử, Nhập danh mục: một lần bấm là gõ được; bấm đúp vào ô không vàng vẫn mở cửa sổ như cũ.
+3. Đồng bộ (cần 2 máy cùng Cloud thử): máy A «Quên và đọc lại» một đơn → máy B đồng bộ → cả hai máy và web cùng số tồn; bản cũ của đơn vẫn có dòng hàng (đơn trước đây bị mất trên Cloud: 136, 143, 150).

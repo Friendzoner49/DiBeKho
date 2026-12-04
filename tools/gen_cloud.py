@@ -206,6 +206,14 @@ scenario("delivery_same_file", [DELIVERY.format(h="h1"),
          lambda c: pulled(documents=[clone(c, "documents", 4, id="00000000-0000-0000-0000-00000000f005", code="080",
                                           code_norm="80", source_hash="h1", doc_date="2026-11-10")]))
 
+# 6b. the note read again on another machine («Quên và đọc lại»): the pull holds our own copy, now replaced, and the
+# new active one from the same file. Ours is not a second copy: nothing is deleted, no deletion is sent (04/12/2026)
+scenario("delivery_read_again_elsewhere", [],
+         lambda c: pulled(documents=[clone(c, "documents", 4, status="replaced", closed_at="2026-12-04T16:42:26"),
+                                     clone(c, "documents", 4, id="00000000-0000-0000-0000-00000000f007")]),
+         probes=["SELECT COUNT(*) FROM stock_movements WHERE document_id = 4",
+                 "SELECT COUNT(*) FROM sync_outbox WHERE op = 'D'"])
+
 # 7. a different note with the same order code: ours becomes a separate order (code_norm 80#2)
 scenario("delivery_other_file", [DELIVERY.format(h="h1")],
          lambda c: pulled(documents=[clone(c, "documents", 4, id="00000000-0000-0000-0000-00000000f006", code="080",

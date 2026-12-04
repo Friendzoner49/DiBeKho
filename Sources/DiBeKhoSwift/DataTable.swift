@@ -37,6 +37,14 @@ final class CopyTable: NSTableView {
         super.mouseDown(with: event)
     }
 
+    /// One click on a yellow cell starts typing in it, whether its row was selected or not (AppKit's default lets
+    /// only a cell of the selected row take the keyboard, so the first click on another row only selected it and
+    /// the numbers typed then went nowhere: Kiểm kê on the customer's Mac, 04/12/2026).
+    override func validateProposedFirstResponder(_ responder: NSResponder, for event: NSEvent?) -> Bool {
+        if let field = responder as? NSTextField, field.isEditable { return true }
+        return super.validateProposedFirstResponder(responder, for: event)
+    }
+
     @objc func copy(_ sender: Any?) {
         guard selectedRow >= 0, lastColumn < numberOfColumns,
               let cell = view(atColumn: lastColumn, row: selectedRow, makeIfNecessary: true) as? NSTextField else { return }
@@ -451,7 +459,15 @@ struct DataTable: NSViewRepresentable {
             let row = sender.clickedRow
             // a pinned column's table has one column, never an editable one
             let column = sender === table ? sender.clickedColumn : -1
-            if column >= 0 && column < columns.count && columns[column].editable { return }
+            if column >= 0 && column < columns.count && columns[column].editable {
+                // a double click on a yellow cell: typing there, the cursor at the end of its text
+                if row >= 0, let field = sender.view(atColumn: column, row: row, makeIfNecessary: true) as? NSTextField,
+                   field.isEditable {
+                    if field.currentEditor() == nil { sender.window?.makeFirstResponder(field) }
+                    field.currentEditor()?.moveToEndOfDocument(nil)
+                }
+                return
+            }
             if row >= 0 && row < rows.count { onOpen?(dataRow(row)) }
         }
 
@@ -507,6 +523,7 @@ struct DataTable: NSViewRepresentable {
                 field.toolTip = !text.isEmpty && (text.count > 18 || column.cap != nil || column.narrow) ? text : nil
             }
             field.alignment = column.numeric ? .right : .left
+            if field.currentEditor() == nil { field.layer?.borderWidth = 0 }  // a reused cell drops the typing frame
             if column.editable {
                 // a note cell in a low / negative row takes the row's colour (Python: the whole row), else yellow
                 let tone = shown < tones.count ? tones[shown] : .normal
@@ -536,8 +553,27 @@ struct DataTable: NSViewRepresentable {
 
         // ---- typing in a yellow cell
 
+        /// the colour of the cell being typed in, given back when it is left
+        private var typingColor: NSColor?
+
+        /// The cell being typed in turns white with a blue frame, so the user sees where the numbers go (customer,
+        /// 04/12/2026: a click left no sign of the cell chosen).
+        func controlTextDidBeginEditing(_ notification: Notification) {
+            guard let field = notification.object as? NSTextField else { return }
+            typingColor = field.backgroundColor
+            field.backgroundColor = .white
+            field.textColor = .black
+            field.wantsLayer = true
+            field.layer?.borderWidth = 2
+            field.layer?.borderColor = NSColor.controlAccentColor.cgColor
+        }
+
         func controlTextDidEndEditing(_ notification: Notification) {
             guard let field = notification.object as? NSTextField, let table else { return }
+            field.layer?.borderWidth = 0
+            if let typingColor { field.backgroundColor = typingColor }
+            field.textColor = .labelColor
+            typingColor = nil
             let row = table.row(for: field)
             let column = table.column(for: field)
             guard row >= 0, column >= 0, row < rows.count else { return }

@@ -156,6 +156,10 @@ jobs:
           # (only matching rows), then scrolled sideways to Hà Nội / Bắc Ninh.
           PAGE=count bash tools/ci_dialogs.sh - count-search wait 1 shot 0 click 360 287 wait 1 paste son wait 2 shot 1 \
             wheel 600 480 -300 wait 1 shot 2 wheel 600 480 -600 wait 1 shot 3
+          # Kiểm kê: ONE click on a yellow cell of a row not selected yet types there (it only selected the row: the
+          # customer's numbers went nowhere, 04/12/2026), the cell white with a blue frame; a double click as well
+          PAGE=count bash tools/ci_dialogs.sh - count-type wait 1 click 800 397 wait 1 shot 1 paste 5 wait 1 \
+            click 800 433 wait 1 paste 7 wait 1 shot 2 dclick 800 469 wait 1 paste 9 wait 1 shot 3 return wait 1 shot 4
           bash tools/ci_dialogs.sh trial trial-qty-then-save wait 1 shot 0 click 908 295 wait 1 click 908 295 wait 1 \
             paste 3 wait 1 shot 1 click 819 658 wait 2 shot 2
           # a dialog opened by a button of a page (Kiểm kê → Chuyển…): its list and buttons alive

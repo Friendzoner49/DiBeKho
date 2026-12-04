@@ -263,12 +263,19 @@ public enum TwoWay {
 
     private static func deliveries(_ db: Database, _ tables: [String: [CloudRow]], _ out: inout Merged) throws -> [String] {
         var dupHashes: [String] = []
+        // documents this pull changes: their state here is the old one until Replica.apply (a note read again elsewhere
+        // comes as its old version, now replaced, plus a new active one with the same file)
+        let pulledUIDs = Set((tables["documents"] ?? []).compactMap { $0["id"]?.string })
         for r in live(tables["documents"] ?? []) where r["kind"]?.string == "delivery" && r["status"]?.string == "active" {
             let codeNorm = r["code_norm"]?.string ?? ""
             guard let mine = try Row.fetchOne(db, sql: "SELECT id, source_hash FROM documents WHERE kind = 'delivery' AND status = 'active' AND code_norm = ?", arguments: [codeNorm])
             else { continue }
             let mineId: Int64 = mine["id"]
-            if try Replica.uidFor(db, "documents", String(mineId), create: false) == r["id"]?.string { continue }
+            let mineUID = try Replica.uidFor(db, "documents", String(mineId), create: false)
+            if mineUID == r["id"]?.string { continue }
+            // ours is in this pull too (replaced or cancelled elsewhere): not a second copy of the note. Deleting it here
+            // sent its deletion to the cloud: orders 136, 143, 150 read again on the Mac were lost (twoway.py, 04/12/2026)
+            if let mineUID, pulledUIDs.contains(mineUID) { continue }
             let mineHash: String = mine["source_hash"] ?? ""
             if !mineHash.isEmpty, mineHash == (r["source_hash"]?.string ?? "") {
                 // the same note read here too and not pushed yet: the cloud's copy stays, ours goes (never pushed)
