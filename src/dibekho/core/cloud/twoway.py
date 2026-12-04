@@ -262,12 +262,20 @@ def _renumber_documents(conn, tables: dict, out: Merged) -> None:
 
 def _deliveries(conn, tables: dict, out: Merged) -> list[str]:
     dup_hashes = []
+    # documents this pull changes: their state here is the old one until replica.apply (a note read again elsewhere
+    # comes as its old version, now replaced, plus a new active one with the same file)
+    pulled_uids = {r["id"] for r in tables["documents"]}
     for r in _live(tables["documents"]):
         if r["kind"] != "delivery" or r["status"] != "active":
             continue
         mine = conn.execute("SELECT id, source_hash FROM documents WHERE kind = 'delivery' AND status = 'active' "
                             "AND code_norm = ?", (r["code_norm"],)).fetchone()
-        if mine is None or replica.uid_for(conn, "documents", mine["id"], create=False) == r["id"]:
+        mine_uid = None if mine is None else replica.uid_for(conn, "documents", mine["id"], create=False)
+        if mine is None or mine_uid == r["id"]:
+            continue
+        if mine_uid in pulled_uids:
+            # ours is in this pull too (replaced or cancelled elsewhere): not a second copy of the note. Deleting it
+            # here sent its deletion to the cloud: «Quên và đọc lại» on the Mac lost orders 136, 143, 150 (04/12/2026)
             continue
         if mine["source_hash"] and mine["source_hash"] == r["source_hash"]:
             # the same note read here too and not pushed yet: the cloud's copy stays, ours goes (never pushed)

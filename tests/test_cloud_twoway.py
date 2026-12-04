@@ -82,6 +82,7 @@ def _settle(a, b, cloud):
         _sync(conn, cloud, dev)
     assert _by_code(a) == _by_code(b)
     assert replica.pending(a)[0] == replica.pending(b)[0] == {t: [] for t in replica.BY_NAME}
+    assert _intact(_local_tables(a)) == _intact(_local_tables(b)) == _intact(twoway.fetch(cloud, OWNER, 0)["tables"]) == []
 
 
 def test_a_new_machine_gets_everything(tmp_path, cloud):
@@ -131,6 +132,53 @@ def test_the_same_delivery_note_read_on_two_machines_counts_once(tmp_path, cloud
     assert _by_code(a)[("SP001", stock.MAIN)] == 50 - 4
     scan = b.execute("SELECT document_id FROM scanned_files WHERE hash = 'h7'").fetchone()[0]
     assert b.execute("SELECT source_hash FROM documents WHERE id = ?", (scan,)).fetchone()[0] == "h7"
+
+
+def _intact(tables: dict) -> list:
+    """What must hold everywhere: no live row of a deleted document, and a replaced or cancelled document nets to zero
+    for every product and place (cloud rows: uuids; local rows: ids)."""
+    alive = lambda r: not r.get("deleted")  # noqa: E731
+    docs = {r["id"]: r for r in tables["documents"]}
+    bad = [("orphan", t, r["id"]) for t in ("stock_movements", "document_lines") for r in tables[t]
+           if alive(r) and not alive(docs.get(r["document_id"], {"deleted": True}))]
+    net: dict = {}
+    for m in tables["stock_movements"]:
+        if alive(m) and docs.get(m["document_id"], {}).get("status") in ("replaced", "cancelled"):
+            key = (m["document_id"], m["product_id"], m["location_id"])
+            net[key] = net.get(key, 0) + m["qty"]
+    return bad + [("not zero", k, v) for k, v in net.items() if abs(v) > 1e-9]
+
+
+def _local_tables(conn) -> dict:
+    return {t: [dict(r) for r in conn.execute(f"SELECT * FROM {t}")] for t in ("documents", "stock_movements",
+                                                                               "document_lines")}
+
+
+def test_a_note_read_again_elsewhere_keeps_its_old_version_everywhere(tmp_path, cloud):
+    """Forget and read again on one machine (the old version replaced, a new active one from the same file): the other
+    machine, still holding the old version as active, must not take it for a second copy of the note and delete it -
+    that deletion went to the cloud and the other machines (orders 136, 143, 150; 04/12/2026)."""
+    a, b = _two(tmp_path, cloud)
+    with db.transaction(a):
+        old = stock.insert_document(a, "delivery", date(2026, 11, 3), [stock.Line(_pid(a, "SP001"), 10)], code="150",
+                                    code_norm="150", source_hash="h150", source_file="phieu 150.xlsx")
+    _sync(a, cloud, "A")
+    _sync(b, cloud, "B")
+    assert _by_code(b)[("SP001", stock.MAIN)] == 40
+    with db.transaction(a):  # deliveries.reread_document, then the next scan records the note again
+        stock.close_document(a, old, "replaced")
+        stock.insert_document(a, "delivery", date(2026, 11, 3), [stock.Line(_pid(a, "SP001"), 10)], code="150",
+                              code_norm="150", source_hash="h150", source_file="phieu 150.xlsx")
+    _sync(a, cloud, "A")
+    r = _sync(b, cloud, "B")
+    assert r.merged[0].duplicates == 0 and r.merged[0].separated == []
+    _settle(a, b, cloud)
+    for conn in (a, b):
+        assert _by_code(conn)[("SP001", stock.MAIN)] == 40
+        assert conn.execute("SELECT COUNT(*) FROM document_lines l JOIN documents d ON d.id = l.document_id "
+                            "WHERE d.code = '150'").fetchone()[0] == 2
+        assert _intact(_local_tables(conn)) == []
+    assert _intact(twoway.fetch(cloud, OWNER, 0)["tables"]) == []
 
 
 def test_another_note_with_the_same_order_code_becomes_a_separate_order(tmp_path, cloud):
