@@ -314,7 +314,14 @@ public enum Replica {
             for r in rows[t.name] ?? [] where r["deleted"]?.isTrue ?? false { try delete(db, t, r) }
         }
         for t in SyncSchema.tables {
-            for r in rows[t.name] ?? [] where !(r["deleted"]?.isTrue ?? false) { try upsert(db, t, r) }
+            var live = (rows[t.name] ?? []).filter { !($0["deleted"]?.isTrue ?? false) }
+            if t.name == "documents" {
+                // closed versions first (replica.apply): a new active version of an order must not land while the old one
+                // is still active here (ux_documents_active_delivery; 04/12/2026). Stable, as Python's sort.
+                let closed = live.filter { $0["status"]?.string != "active" }
+                live = closed + live.filter { $0["status"]?.string == "active" }
+            }
+            for r in live { try upsert(db, t, r) }
         }
         try db.execute(sql: "UPDATE sync_flags SET value = '0' WHERE key = 'applying'")
     }

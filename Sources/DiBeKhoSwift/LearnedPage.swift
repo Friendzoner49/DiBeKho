@@ -6,21 +6,20 @@ import SwiftUI
 /// delivery note (newest first), each line with «Quên và đọc lại…»; right click on a note: «Đọc lại cả phiếu».
 @MainActor
 enum LearnedScreen {
-    /// Forget one learned name and read again the notes that have it (settings_page.forget)
-    static func forget(_ model: AppModel, _ line: Deliveries.LearnedLine, then: @escaping () -> Void) {
+    /// Forget one learned name and read again only the order it is listed under (settings_page.forget; customer,
+    /// 04/12/2026); a name in no order is only forgotten
+    static func forget(_ model: AppModel, _ line: Deliveries.LearnedLine, docId: Int64?, then: @escaping () -> Void) {
         guard let folders = model.folders else { return UI.error(Texts.notOpen) }
-        let orders = model.read { db -> [String] in
-            guard !line.documents.isEmpty else { return [] }
-            let marks = line.documents.map { _ in "?" }.joined(separator: ",")
-            return try String.fetchAll(db, sql: "SELECT code FROM documents WHERE id IN (\(marks)) ORDER BY doc_date",
-                                       arguments: StatementArguments(line.documents))
-        } ?? []
-        guard UI.ask(t("settings.confirm_forget", ["name": line.label, "docs": String(orders.count),
-                                                   "orders": orders.isEmpty ? "—" : orders.joined(separator: ", ")])) else { return }
+        let doc = docId.flatMap { id in line.documents.contains(id) ? id : nil }
+        let order = doc.flatMap { id in model.read { try String.fetchOne($0, sql: "SELECT code FROM documents WHERE id = ?", arguments: [id]) } ?? nil }
+        let question = order.map { t("settings.confirm_forget", ["name": line.label, "order": $0]) }
+            ?? t("settings.confirm_forget_only", ["name": line.label])
+        guard UI.ask(question) else { return }
         ActivityLog.write("forget", line.label)
-        guard let count = model.write("forget", { try Deliveries.forgetName($0, folders, key: line.key) }) else { return }
+        let target = order == nil ? nil : doc
+        guard let count = model.write("forget", { try Deliveries.forgetNameIn($0, folders, key: line.key, docId: target) }) else { return }
         model.rescan { _ in
-            UI.info(t("settings.forgotten", ["docs": String(count)]))
+            UI.info(count > 0 ? t("settings.forgotten", ["docs": String(count)]) : t("settings.forgotten_only"))
             then()
         }
     }
@@ -62,7 +61,7 @@ struct LearnedPage: View {
                     ForEach(items, id: \.id) { item in
                         switch item.kind {
                         case .order(let order): header(order)
-                        case .line(let line): row(line)
+                        case .line(let line, let docId): row(line, docId: docId)
                         }
                     }
                 }
@@ -72,7 +71,7 @@ struct LearnedPage: View {
         .onChange(of: model.version) { _ in load() }
     }
 
-    private enum ItemKind { case order(Deliveries.LearnedOrder), line(Deliveries.LearnedLine) }
+    private enum ItemKind { case order(Deliveries.LearnedOrder), line(Deliveries.LearnedLine, Int64?) }
     private struct Item { let id: String; let kind: ItemKind }
 
     private var items: [Item] {
@@ -82,7 +81,7 @@ struct LearnedPage: View {
             out.append(Item(id: "o" + group, kind: .order(order)))
             guard open.contains(order.docId ?? 0) else { continue }
             for (i, line) in order.lines.enumerated() {
-                out.append(Item(id: "l" + group + "-" + String(i) + "-" + line.key, kind: .line(line)))
+                out.append(Item(id: "l" + group + "-" + String(i) + "-" + line.key, kind: .line(line, order.docId)))
             }
         }
         return out
@@ -112,7 +111,7 @@ struct LearnedPage: View {
         }
     }
 
-    private func row(_ line: Deliveries.LearnedLine) -> some View {
+    private func row(_ line: Deliveries.LearnedLine, docId: Int64?) -> some View {
         let learned = line.productId.flatMap { products[$0] } ?? (line.productId == nil ? t("pending.skip_short") : "")
         return VStack(spacing: 0) {
             HStack(spacing: 8) {
@@ -120,7 +119,7 @@ struct LearnedPage: View {
                     .help(line.label)
                 Text(line.qty != 0 ? Format.quantity(line.qty) : "").frame(width: 70, alignment: .trailing)
                 Text(learned).lineLimit(1).truncationMode(.tail).frame(width: 320, alignment: .leading).help(learned)
-                Button(t("settings.forget")) { LearnedScreen.forget(model, line) { load() } }
+                Button(t("settings.forget")) { LearnedScreen.forget(model, line, docId: docId) { load() } }
                     .frame(width: 170)
                     .disabled(!model.writable)
             }

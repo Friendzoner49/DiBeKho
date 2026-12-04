@@ -278,6 +278,14 @@ final class ScanTests: XCTestCase {
         run("reread_cancelled") { try write { try Deliveries.rereadDocument($0, folders, docId: 5) }; return "None" }
         run("forget_cancelled") { try write { try Deliveries.forgetOrder($0, folders, docId: 5) }; return "1" }
         try learned("after_order")
+        let named = try q.read { try Deliveries.learnedNames($0, folders) }.first { $0.productId != nil && !$0.documents.isEmpty }
+        run("forget_name_in") {
+            guard let named else { return "0" }
+            return String(try write { try Deliveries.forgetNameIn($0, folders, key: named.key, docId: named.documents[0]) })
+        }
+        run("forget_name_in_none") { String(try write { try Deliveries.forgetNameIn($0, folders, key: "khong-co-ten-nay", docId: nil) }) }
+        try scan("name_in_forgotten")
+        try learned("after_name_in")
         let first = try q.read { try Deliveries.learnedNames($0, folders) }.first { $0.productId != nil && !$0.documents.isEmpty }?.key ?? "none"
         run("forget_name") { String(try write { try Deliveries.forgetName($0, folders, key: first) }) }
         run("forget_name_nothing") { String(try write { try Deliveries.forgetName($0, folders, key: "khong-co-ten-nay") }) }

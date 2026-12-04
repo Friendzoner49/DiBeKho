@@ -134,4 +134,17 @@ extension Deliveries {
         for id in docs { try rereadDocument(db, f, docId: id) }
         return docs.count
     }
+
+    /// Forget a learned name and read again only the note it is listed under (deliveries.forget_name_in; customer,
+    /// 04/12/2026: the other orders with that line changed too). docId nil: only forget. Returns 0 or 1.
+    @discardableResult
+    public static func forgetNameIn(_ db: Database, _ f: ShopFolders, key: String, docId: Int64?) throws -> Int {
+        try backfillSkippedLines(db, f)
+        let docs = try documentsWithKey(db, key: key).filter { $0 == docId }
+        try checkRereadable(db, f, docs)
+        try Catalog.forgetAlias(db, key: key)
+        try Catalog.unignoreLine(db, key: key)
+        for id in docs { try rereadDocument(db, f, docId: id) }
+        return docs.count
+    }
 }
