@@ -587,23 +587,26 @@ struct CountPage: View {
     /// the columns pinned here, kept on this Mac (count_page: pinned_count)
     @AppStorage("countPins") private var pins = ""
 
-    /// The two names, then for each place in app / counted / difference, then the stock note; no Mã, Đơn vị, Quy
-    /// cách or Loại/màu columns: they show on hover over either name (count_page.py).
+    /// The two names, Quy cách, then for each place in app / counted / difference, then the stock note; no Mã, Đơn vị
+    /// or Loại/màu columns: they show on hover over either name, with Nhóm hàng (count_page.py; Quy cách back as a
+    /// column 08/12/2026, to tell apart products of the same name). Code order until a title is clicked.
     static let places = Ledger.locations
-    static func appCol(_ i: Int) -> Int { 2 + 3 * i }
-    static let noteCol = 2 + 3 * places.count
+    static let firstPlaceCol = 3
+    static func appCol(_ i: Int) -> Int { firstPlaceCol + 3 * i }
+    static let noteCol = firstPlaceCol + 3 * places.count
     static let pinAt = ["name": 0, "zh": 1]
 
     /// hover text of the two names (count_page._details)
     static func details(_ p: Product) -> String {
-        [("col.code", p.code), ("col.unit", p.unit), ("col.spec", p.spec), ("col.variant", p.variant)]
+        [("col.code", p.code), ("col.unit", p.unit), ("col.variant", p.variant), ("col.category", p.category)]
             .filter { !$0.1.isEmpty }.map { "\(t($0.0)): \($0.1)" }.joined(separator: "\n")
     }
 
     /// (short title, full text on hover) of every column (count_page._headers)
     static func columns() -> [Column] {
         var cols = [Column(title: t("col.product"), width: 200, cap: 260, headerTip: t("col.product")),
-                    Column(title: t("col.name_zh"), width: 130, cap: 180, headerTip: t("col.name_zh"))]
+                    Column(title: t("col.name_zh"), width: 130, cap: 180, headerTip: t("col.name_zh")),
+                    Column(title: t("col.spec"), width: 100, headerTip: t("col.spec"))]
         for loc in places {
             let place = UI.locationName(loc), short = t("count.short_\(Ledger.locationCodes[loc] ?? "main")")
             cols += [Column(title: "\(short) \(t("count.h_app"))", width: 72, numeric: true,
@@ -619,13 +622,15 @@ struct CountPage: View {
 
     var body: some View {
         _ = model.version
-        let all = model.read { try Catalog.products($0) } ?? []
+        // code order (count_page.code_key): SP9 before SP10
+        let all = (model.read { try Catalog.products($0) } ?? [])
+            .sorted { $0.code.localizedStandardCompare($1.code) == .orderedAscending }
         let products = all.filter { search.isEmpty || TextRules.matchesWords(search, "\($0.code) \($0.nameVi) \($0.nameZh) \($0.spec) \($0.variant)") }
         let levels = model.read { try Ledger.levelsByPlace($0, asOf: date) } ?? [:]
         var red: Set<[Int]> = []
         var tips: [[Int]: String] = [:]
         let rows: [[String]] = products.enumerated().map { i, p in
-            var row = [p.nameVi, p.nameZh]
+            var row = [p.nameVi, p.nameZh, p.spec]
             for (k, loc) in Self.places.enumerated() {
                 let key = Ledger.PlaceKey(p.id, loc)
                 let had = levels[key] ?? 0
@@ -676,8 +681,9 @@ struct CountPage: View {
                         model.write("stock_note") { try Catalog.saveStockNote($0, productId: p.id, text: text) }
                         return
                     }
-                    guard col >= 2, (col - 2) % 3 == 1, (col - 2) / 3 < Self.places.count else { return }
-                    let key = Ledger.PlaceKey(p.id, Self.places[(col - 2) / 3])
+                    let at = col - Self.firstPlaceCol
+                    guard at >= 0, at % 3 == 1, at / 3 < Self.places.count else { return }
+                    let key = Ledger.PlaceKey(p.id, Self.places[at / 3])
                     let clean = text.trimmingCharacters(in: .whitespaces)
                     counted[key] = clean.isEmpty || parseNumber(clean) != nil ? clean : ""
                 },
@@ -686,7 +692,9 @@ struct CountPage: View {
                 // count_page.py: columns as wide as their contents, Mặt hàng takes the room left, the table scrolls
                 // sideways (no squeezed columns there, unlike Dùng thử)
                 fitWidth: false,
-                sortable: false,
+                // a click on a title sorts by it (customer, 08/12/2026); a count typed redraws only its row, which
+                // stays where it is (DataTable: no sort again while typing)
+                sortable: true,
                 stretch: 0,  // Mặt hàng takes the room left
                 pinned: PinTicks.columns(pins, at: Self.pinAt))
             HStack {
