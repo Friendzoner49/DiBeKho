@@ -891,16 +891,19 @@ function renderReceipts() {
 /* ---------------------------------------------------------------- Kiểm kê (look only: counting is done in the app) */
 
 function renderCount() {
-  // the two names (hover: Mã, Đơn vị, Quy cách, Loại/màu), the stock at the three places and in all, the note; short
-  // titles, the full text on hover (customer, 04/12/2026, as in the app)
+  // the two names (hover: Mã, Đơn vị, Loại/màu, Nhóm hàng), Quy cách, the stock at the three places and in all, the
+  // note; short titles, the full text on hover (customer, 04/12/2026, as in the app); in code order until a title is
+  // clicked (08/12/2026)
   const f = $("count-filter").value;
-  const details = (p) => [["col.code", p.code], ["col.unit", p.unit], ["col.spec", p.spec], ["col.variant", p.variant]]
+  const details = (p) => [["col.code", p.code], ["col.unit", p.unit], ["col.variant", p.variant], ["col.category", p.category]]
     .filter(([, v]) => v).map(([k, v]) => `${tr(k)}: ${v}`).join("\n");
   const place = (loc, label, title) => ({ label: tr(label), title: tr(title), get: (p) => stockOf(p.id)[loc],
     num: true, cls: "num", html: (p) => fmtQty(stockOf(p.id)[loc]) });
-  const items = activeProducts().filter((p) => !f || matches(f, `${p.code} ${p.name_vi} ${p.name_zh} ${p.spec} ${p.variant}`));
+  const items = activeProducts().filter((p) => !f || matches(f, `${p.code} ${p.name_vi} ${p.name_zh} ${p.spec} ${p.variant}`))
+    .sort((a, b) => a.code.localeCompare(b.code, "vi", { numeric: true }));
   buildTable("count-table", [
     { label: tr("col.product"), get: pn, tip: details }, { label: tr("col.other_name"), get: pnOther, tip: details },
+    { label: tr("col.spec"), get: (p) => p.spec },
     place(1, "count.short_main", "count.app_main"), place(2, "count.short_office", "count.app_office"),
     place(3, "count.short_bn", "count.app_bn"),
     { label: tr("count.short_total"), title: tr("count.app_total"), get: (p) => stockOf(p.id).total, num: true, cls: "num strong", html: (p) => fmtQty(stockOf(p.id).total) },

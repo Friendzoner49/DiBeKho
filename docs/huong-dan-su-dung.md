@@ -283,7 +283,7 @@ Kiểm kê = đếm hàng thật rồi ghi vào app. App chỉ ghi **phần chê
    - **App**: số app đang tính ở nơi đó.
    - Cột vàng **Đếm**: gõ số bạn đếm được.
    - **Lệch**: chênh lệch, hiện ngay; đỏ là lệch.
-3. Tên cột viết gọn cho đỡ chật. **Rê chuột vào tên cột** để xem tên đầy đủ (ví dụ «Đếm được Văn phòng Bắc Ninh»). Bảng chỉ còn **Mặt hàng** và **Tên Trung**; **rê chuột vào tên mặt hàng** (Việt hoặc Trung) để xem **Mã**, **Đơn vị**, **Quy cách**, **Loại / màu**.
+3. Tên cột viết gọn cho đỡ chật. **Rê chuột vào tên cột** để xem tên đầy đủ (ví dụ «Đếm được Văn phòng Bắc Ninh»). Bảng chỉ còn **Mặt hàng**, **Tên Trung** và **Quy cách** (để phân biệt các mặt hàng trùng tên); **rê chuột vào tên mặt hàng** (Việt hoặc Trung) để xem **Mã**, **Đơn vị**, **Loại / màu**, **Nhóm hàng**. Bảng xếp theo mã mặt hàng; **bấm vào tên cột** để xếp theo cột đó, bấm lần nữa để xếp ngược lại.
 4. Ô **Tìm mặt hàng hoặc mã…**: gõ vài chữ của tên (không dấu cũng được) hoặc mã để chỉ hiện các mặt hàng đó. Xoá chữ trong ô thì hiện lại đủ. Số đã gõ ở các dòng đang ẩn **vẫn được lưu**.
 5. Chỉ gõ ô của nơi và mặt hàng đã đếm. **Ô để trống thì nơi đó giữ nguyên.** Đếm Kho tổng thì chỉ gõ cột **Đếm** của Kho tổng; Hà Nội, Bắc Ninh không đổi.
 6. (Tuỳ chọn) gõ **Ghi chú** cho lần kiểm kê, ví dụ "kiểm kê cuối tháng".

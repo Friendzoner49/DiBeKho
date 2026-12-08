@@ -275,7 +275,7 @@ const WEB_TEXT = {
     "stock.cost_tip": "Đơn giá nhập: {price}",
     "issue.frequent": "Ô mặt hàng: đầu danh sách là mặt hàng khách này hay mua, rồi đến mặt hàng hay xuất (90 ngày qua).",
 
-    "count.hint": "Tồn theo app ở từng nơi. Rê chuột vào tên cột để xem tên đầy đủ, vào tên mặt hàng để xem mã, đơn vị, quy cách, loại/màu. Kiểm kê, chuyển hàng và xuất dùng thử làm trên app.",
+    "count.hint": "Tồn theo app ở từng nơi. Rê chuột vào tên cột để xem tên đầy đủ, vào tên mặt hàng để xem mã, đơn vị, loại/màu, nhóm hàng. Bấm vào tên cột để xếp theo cột đó. Kiểm kê, chuyển hàng và xuất dùng thử làm trên app.",
     "count.transfers": "Phiếu chuyển hàng…",
     "count.trials": "Phiếu dùng thử…",
     "count.counts": "Phiếu kiểm kê…",
@@ -780,7 +780,7 @@ const WEB_TEXT = {
     "stock.cost_tip": "进货单价：{price}",
     "issue.frequent": "商品框：列表最前面是该客户最常购买的商品，然后是最常出库的商品（最近 90 天）。",
 
-    "count.hint": "应用中各地点的库存。鼠标移到列名上查看全名，移到商品名上查看编码、单位、规格、类型/颜色。盘点、调拨和试用出库在应用中进行。",
+    "count.hint": "应用中各地点的库存。鼠标移到列名上查看全名，移到商品名上查看编码、单位、类型/颜色、类别。点击列名可按该列排序。盘点、调拨和试用出库在应用中进行。",
     "count.transfers": "调拨单…",
     "count.trials": "试用单…",
     "count.counts": "盘点单…",

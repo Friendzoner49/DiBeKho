@@ -211,7 +211,7 @@
   "receipts.open_input": "Open input folder",
   "receipts.check_input": "Check input folder",
   "receipts.history": "Goods in so far:",
-  "count.hint": "The three places show at once: scroll sideways to see Main warehouse, Hanoi and Bac Ninh. Type the numbers counted in the yellow «Count» column of the place being counted; an empty cell leaves that place as it is. Hover over a column title for its full name, over a product name for its code, unit, packing and variant. The search only hides rows: numbers already typed are still saved. The Note column is saved at once and shared with the Stock page.",
+  "count.hint": "The three places show at once: scroll sideways to see Main warehouse, Hanoi and Bac Ninh. Type the numbers counted in the yellow «Count» column of the place being counted; an empty cell leaves that place as it is. Hover over a column title for its full name, over a product name for its code, unit, variant and category. Click a column title to sort by it. The search only hides rows: numbers already typed are still saved. The Note column is saved at once and shared with the Stock page.",
   "count.date": "Count date:",
   "count.counted": "Counted",
   "count.summary": "{counted}/{total} products entered",

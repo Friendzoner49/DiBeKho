@@ -283,7 +283,7 @@ A stock count = count the real goods and record them. The app records only the *
    - **App**: what the app has at that place.
    - A yellow **Count** column: type what you counted.
    - **Diff**: the difference, shown at once; red means a difference.
-3. Column titles are short to save room. **Hover over a column title** for its full name (e.g. "Counted Bac Ninh office"). Only **Product** and **Chinese name** are left as columns; **hover over a product name** (Vietnamese or Chinese) to see its **Code**, **Unit**, **Packing** and **Variant**.
+3. Column titles are short to save room. **Hover over a column title** for its full name (e.g. "Counted Bac Ninh office"). Only **Product**, **Chinese name** and **Packing** (to tell apart products of the same name) are left as columns; **hover over a product name** (Vietnamese or Chinese) to see its **Code**, **Unit**, **Variant** and **Category**. The rows are in product code order; **click a column title** to sort by that column, click again for the reverse order.
 4. The **Search product or code…** box: type part of a name (accents not needed) or a code to show only those products. Clear the box to see them all again. Numbers typed in rows that are hidden **are still saved**.
 5. Fill only the cells of the places and products you counted. **An empty cell leaves that place as it is.** Counting the main warehouse? Type only in its **Count** column; Hanoi and Bac Ninh do not change.
 6. (Optional) type a **Note** for the count, e.g. "end of month".

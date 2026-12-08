@@ -211,7 +211,7 @@
   "receipts.open_input": "Mở thư mục input",
   "receipts.check_input": "Kiểm tra thư mục input",
   "receipts.history": "Các lần hàng về:",
-  "count.hint": "Ba nơi hiện cùng lúc: kéo ngang để xem Kho tổng, Hà Nội, Bắc Ninh. Gõ số đếm được vào cột vàng «Đếm» của nơi đang đếm; ô để trống thì nơi đó giữ nguyên. Rê chuột vào tên cột để xem tên đầy đủ, vào tên mặt hàng để xem mã, đơn vị, quy cách, loại/màu. Ô tìm kiếm chỉ ẩn bớt dòng, số đã gõ vẫn được lưu. Cột Ghi chú lưu ngay và dùng chung với trang Tồn kho.",
+  "count.hint": "Ba nơi hiện cùng lúc: kéo ngang để xem Kho tổng, Hà Nội, Bắc Ninh. Gõ số đếm được vào cột vàng «Đếm» của nơi đang đếm; ô để trống thì nơi đó giữ nguyên. Rê chuột vào tên cột để xem tên đầy đủ, vào tên mặt hàng để xem mã, đơn vị, loại/màu, nhóm hàng. Bấm vào tên cột để xếp theo cột đó. Ô tìm kiếm chỉ ẩn bớt dòng, số đã gõ vẫn được lưu. Cột Ghi chú lưu ngay và dùng chung với trang Tồn kho.",
   "count.date": "Ngày kiểm kê:",
   "count.counted": "Số đếm thực tế",
   "count.summary": "Đã nhập {counted}/{total} mặt hàng",

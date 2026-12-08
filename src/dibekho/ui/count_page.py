@@ -3,6 +3,7 @@
 counted, so each office still counts only its own goods. The app records the differences.
 'Chuyển hàng…' moves goods from one place to another."""
 
+import re
 from datetime import date
 
 from PySide6.QtCore import QEvent, Qt
@@ -38,6 +39,7 @@ from dibekho.i18n import t
 from dibekho.ui.common import (
     date_edit,
     show_picked,
+    SortItem,
     enter_moves_down,
     no_default_buttons,
     NoWheelSpin,
@@ -63,14 +65,17 @@ from dibekho.ui.common import (
 )
 from dibekho.ui.page import Page
 
-# The two names, then for each place (Kho tổng, Hà Nội, Bắc Ninh) in app / counted / difference, then the stock note
-# (customer, 04/12/2026: the three places at once, short column titles with the full text on hover; no Mã, Đơn vị,
-# Quy cách or Loại/màu columns: they show on hover over either name, to leave the room to the numbers).
-# The product id stays on column 0.
-NAME_COL, ZH_COL = 0, 1
-PLACE_COLS = {loc: (2 + 3 * i, 3 + 3 * i, 4 + 3 * i) for i, loc in enumerate(LOCATIONS)}  # loc: (app, counted, diff)
+# The two names, Quy cách, then for each place (Kho tổng, Hà Nội, Bắc Ninh) in app / counted / difference, then the
+# stock note (customer, 04/12/2026: the three places at once, short column titles with the full text on hover; no Mã,
+# Đơn vị or Loại/màu columns: they show on hover over either name, to leave the room to the numbers. 08/12/2026:
+# Quy cách back as a column, to tell apart products of the same name; Nhóm hàng added to the hover text).
+# The product id stays on column 0. Rows in code order until a column title is clicked (customer, 08/12/2026).
+NAME_COL, ZH_COL, SPEC_COL = 0, 1, 2
+FIRST_PLACE_COL = 3
+PLACE_COLS = {loc: (FIRST_PLACE_COL + 3 * i, FIRST_PLACE_COL + 1 + 3 * i, FIRST_PLACE_COL + 2 + 3 * i)
+              for i, loc in enumerate(LOCATIONS)}  # loc: (app, counted, diff)
 APP_COL, COUNT_COL, DIFF_COL = PLACE_COLS[MAIN]
-NOTE_COL = 2 + 3 * len(LOCATIONS)
+NOTE_COL = FIRST_PLACE_COL + 3 * len(LOCATIONS)
 COUNT_COLS = {cols[1]: loc for loc, cols in PLACE_COLS.items()}  # counted column: its place
 NUM_WIDTH = 72
 
@@ -83,7 +88,7 @@ def _parse(text: str):
 
 def _headers() -> list[tuple[str, str]]:
     """(short title, full text shown on hover) of every column."""
-    cols = [(t("col.product"), t("col.product")), (t("col.name_zh"), t("col.name_zh"))]
+    cols = [(t("col.product"), t("col.product")), (t("col.name_zh"), t("col.name_zh")), (t("col.spec"), t("col.spec"))]
     for loc in LOCATIONS:
         place, short = location_name(loc), t(f"count.short_{LOCATION_CODES[loc]}")
         cols += [(f"{short}\n{t('count.h_app')}", t("count.in_app_at", place=place).replace("\n", " ")),
@@ -93,10 +98,17 @@ def _headers() -> list[tuple[str, str]]:
 
 
 def _details(p) -> str:
-    """Hover text of the two names: Mã, Đơn vị, Quy cách, Loại/màu (the columns the page no longer shows)."""
+    """Hover text of the two names: Mã, Đơn vị, Loại/màu, Nhóm hàng (the columns the page does not show)."""
     return "\n".join(f"{t(key)}: {p[field]}" for key, field in
-                     (("col.code", "code"), ("col.unit", "unit"), ("col.spec", "spec"), ("col.variant", "variant"))
+                     (("col.code", "code"), ("col.unit", "unit"), ("col.variant", "variant"),
+                      ("col.category", "category"))
                      if p[field])
+
+
+def code_key(code: str) -> list:
+    """'SP9' before 'SP10': the digits compared as numbers."""
+    return [(0, int(part), "") if part.isdigit() else (1, 0, part.casefold())
+            for part in re.split(r"(\d+)", code or "") if part]
 
 
 class CountPage(Page):
@@ -158,6 +170,14 @@ class CountPage(Page):
                               [("name", NAME_COL, "stock.pin_name", 260), ("zh", ZH_COL, "col.name_zh", 180)])
         self.pins, self.pin_boxes = self.pin_bar.panes, self.pin_bar.boxes
         self.layout_.insertWidget(pin_at, self.pin_bar)
+        # a click on a title sorts by it (customer, 08/12/2026); sorted by hand, see _sort
+        self._sorting = False
+        header = self.table.horizontalHeader()
+        header.setSectionsClickable(True)
+        header.setSortIndicatorShown(True)
+        header.sortIndicatorChanged.connect(self._sort)
+        for col, pane in self.pins.items():
+            pane.horizontalHeader().sectionClicked.connect(lambda _c, col=col: self._title_clicked(col))
 
         bottom = QHBoxLayout()
         self.summary = QLabel()
@@ -181,13 +201,16 @@ class CountPage(Page):
         """The stock of the day picked at every place. Numbers typed and not saved are dropped (a new day)."""
         self.rescan(quiet=True)  # notes dated before the count must be in first
         on_hand = stock_levels(self.ctx.conn, as_of=from_qdate(self.date.date()), by_location=True)
-        self.products = catalog.products(self.ctx.conn)
+        self.products = sorted(catalog.products(self.ctx.conn), key=lambda p: code_key(p["code"]))
         self.table.blockSignals(True)
+        self._sorting = True  # back to code order: no title clicked
+        self.table.horizontalHeader().setSortIndicator(-1, Qt.AscendingOrder)
+        self._sorting = False
         rows = []
         for p in self.products:
-            row = [p["name_vi"], p["name_zh"]]
-            for loc in LOCATIONS:
-                row += [num_item(on_hand.get((p["id"], loc), 0)), "", ""]
+            row = [p["name_vi"], p["name_zh"], p["spec"]]
+            for loc in LOCATIONS:  # counted and difference sorted as numbers (key set as they are typed)
+                row += [num_item(on_hand.get((p["id"], loc), 0)), SortItem("", None), SortItem("", None)]
             rows.append(row + [p["stock_note"]])
         fill_table(self.table, rows, ids=[p["id"] for p in self.products])
         tips = {p["id"]: _details(p) for p in self.products}
@@ -211,6 +234,25 @@ class CountPage(Page):
         self._filter()
         self.pin_bar.apply()
         self._update_summary()
+
+    def _title_clicked(self, col: int) -> None:
+        """A title of a pinned pane: sorts the table as its own title would (asc, then desc)."""
+        header = self.table.horizontalHeader()
+        order = Qt.DescendingOrder if header.sortIndicatorSection() == col \
+            and header.sortIndicatorOrder() == Qt.AscendingOrder else Qt.AscendingOrder
+        header.setSortIndicator(col, order)
+
+    def _sort(self, col: int, order) -> None:
+        """Sorted once when a title is clicked (customer, 08/12/2026), never again while counts are typed: with Qt's
+        own sorting a row sorted by Đếm / Chênh lệch would move away under the number being typed."""
+        if col < 0 or self._sorting:
+            return
+        self._sorting = True
+        try:
+            self.table.sortItems(col, order)
+        finally:
+            self._sorting = False
+        self._filter()  # hidden rows go by place, not by product: hide them again
 
     def _by_id(self) -> dict:
         return {p["id"]: p for p in getattr(self, "products", [])}
@@ -246,6 +288,8 @@ class CountPage(Page):
         counted = _parse(self.table.item(r, count_col).text())
         diff = 0.0 if counted is None else counted - self.table.item(r, app_col).key
         diff_item = self.table.item(r, diff_col)
+        self.table.item(r, count_col).key = counted
+        diff_item.key = None if counted is None else diff
         if counted is None:
             diff_item.setText("")
             diff_item.setBackground(Qt.transparent)

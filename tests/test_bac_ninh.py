@@ -219,13 +219,14 @@ def test_the_count_page_shows_the_three_places_and_saves_only_the_cells_typed(ap
     assert not hasattr(count, "place")
     tab = count.table
     row = lambda pid: next(r for r in range(tab.rowCount()) if tab.item(r, 0).data(count_mod.Qt.UserRole) == pid)  # noqa: E731
-    assert tab.columnCount() == 12  # 2 names, 3 places x (app, counted, diff), the note
+    assert tab.columnCount() == 13  # 2 names, Quy cách, 3 places x (app, counted, diff), the note
+    assert tab.item(row(paint), count_mod.SPEC_COL).text() == "20KG/thùng"
     main_app, main_count, main_diff = count_mod.PLACE_COLS[MAIN]
     bn_app, bn_count, bn_diff = count_mod.PLACE_COLS[BAC_NINH]
     assert tab.horizontalHeaderItem(bn_count).text() == "Bắc Ninh\nĐếm"
     assert "Văn phòng Bắc Ninh" in tab.horizontalHeaderItem(bn_count).toolTip()
     tip = tab.item(row(paint), count_mod.NAME_COL).toolTip()
-    assert "20KG/thùng" in tip and "thùng" in tip and tab.item(row(paint), count_mod.ZH_COL).toolTip() == tip
+    assert "Sơn" in tip and "thùng" in tip and tab.item(row(paint), count_mod.ZH_COL).toolTip() == tip  # Nhóm hàng
     code = ctx.conn.execute("SELECT code FROM products WHERE id = ?", (paint,)).fetchone()["code"]
     assert code in tip
     assert tab.item(row(paint), main_app).key == 50 and tab.item(row(paint), bn_app).key == 6
@@ -241,4 +242,56 @@ def test_the_count_page_shows_the_three_places_and_saves_only_the_cells_typed(ap
     assert "Kho tổng" in asked[-1] and "Văn phòng Bắc Ninh" in asked[-1] and "Hà Nội" not in asked[-1]
     assert places(ctx.conn, paint) == (48, 0, 4)
     assert places(ctx.conn, glue) == (0, 9, 0)  # nothing typed: left as it is
+    win.close()
+
+
+def test_the_count_page_starts_in_code_order_and_sorts_by_a_clicked_title(app, ws, monkeypatch):
+    """Customer, 08/12/2026: rows in code order, a click on a title sorts by it; a count typed after a sort stays with
+    its product, and the search still hides the right rows."""
+    import dibekho.ui.count_page as count_mod
+    from PySide6.QtCore import QPoint
+    from PySide6.QtTest import QTest
+    from tests.test_locations import window
+
+    monkeypatch.setattr(count_mod, "ask", lambda *a, **k: True)
+    monkeypatch.setattr(count_mod, "info", lambda *a, **k: None)
+    ctx, win = window(ws)
+    with db.transaction(ctx.conn):
+        ids = [catalog.create_product(ctx.conn, name, "", "", "thùng", group)
+               for name, group in (("Keo B", "A"), ("Sơn A", "Z"), ("Bột C", "M"))]
+        for i, code in zip(ids, ("SP10", "SP9", "SP100")):
+            ctx.conn.execute("UPDATE products SET code = ? WHERE id = ?", (code, i))
+    count = win.stack.widget(4)
+    win.nav.setCurrentRow(win.stack.indexOf(count))
+    app.processEvents()
+    count.refresh()
+    tab = count.table
+    mine = lambda: [tab.item(r, 0).text() for r in range(tab.rowCount()) if tab.item(r, 0).text() in  # noqa: E731
+                    ("Keo B", "Sơn A", "Bột C")]
+    assert mine() == ["Sơn A", "Keo B", "Bột C"]  # SP9, SP10, SP100
+    header = tab.horizontalHeader()
+
+    def click(col):
+        QTest.mouseClick(header.viewport(), count_mod.Qt.LeftButton,
+                         pos=QPoint(header.sectionViewportPosition(col) + 5, header.height() // 2))
+        app.processEvents()
+
+    click(count_mod.NAME_COL)
+    assert mine() == ["Bột C", "Keo B", "Sơn A"]
+    click(count_mod.NAME_COL)
+    assert mine() == ["Sơn A", "Keo B", "Bột C"]
+    row = lambda pid: next(r for r in range(tab.rowCount()) if tab.item(r, 0).data(count_mod.Qt.UserRole) == pid)  # noqa: E731
+    _app, counted, diff = count_mod.PLACE_COLS[MAIN]
+    click(diff)  # sorted by the difference, then a count typed: the row does not move away
+    r = row(ids[0])
+    tab.item(r, counted).setText("5")
+    assert row(ids[0]) == r and tab.item(r, diff).text() == "+5"
+    click(counted)
+    count.search.setText("son a")
+    assert not tab.isRowHidden(row(ids[1])) and tab.isRowHidden(row(ids[0])) and tab.isRowHidden(row(ids[2]))
+    count.search.setText("")
+    count.save()
+    assert places(ctx.conn, ids[0]) == (5, 0, 0) and places(ctx.conn, ids[1]) == (0, 0, 0)
+    count.refresh()  # back to code order
+    assert mine() == ["Sơn A", "Keo B", "Bột C"] and header.sortIndicatorSection() == -1
     win.close()
