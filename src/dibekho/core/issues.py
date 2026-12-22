@@ -167,9 +167,9 @@ def short_of(conn, data: IssueInput, old: IssueInput | None = None) -> list[tupl
 def last_price(conn, customer_name: str, product_id: int | None, currency: str = "VND",
                vnd_per_cny: float | None = None, online: bool = False) -> float | None:
     """The price of this product on the customer's latest order with a price, else on anyone's latest order, in
-    Online orders and shop orders keep their prices apart.
     `currency`: a price of a note in the other currency is turned at vnd_per_cny (else the note's own rate); yuan
-    to two decimals, dong whole. None when it cannot be turned."""
+    to two decimals, dong whole. None when it cannot be turned. Online orders and shop
+    orders keep their prices apart."""
     if not product_id:
         return None
     row = _latest_priced(conn, product_id, clean(customer_name), online) if clean(customer_name) else None

@@ -189,3 +189,37 @@ def test_the_windows_screens(conn, ws, paint, monkeypatch):
     edit = form_mod.IssueForm(ctx, edit_doc=form.saved_doc)
     assert edit.online and edit.ref_code.text() == "R-1" and edit.rows[0].qty_online.value() == 2
     assert not hasattr(DocumentDialog(ctx, form.saved_doc), "location")
+
+
+def test_cancel_reset_and_package_keep_online_orders_right(tmp_path, ws, conn, paint):
+    from dibekho.core import reset
+    from dibekho.core.stock import close_document
+
+    doc_id, _ = issues.save(conn, ws, online_order(paint))
+    with db.transaction(conn):
+        close_document(conn, doc_id)  # Huỷ phiếu
+    assert at(conn, paint) == (50, 20)
+
+    issues.save(conn, ws, online_order(paint, ref="R-2"))
+    reset.reset_stock(conn, ws)  # Đặt lại tồn kho: the notes are read again from their files
+    deliveries.scan(conn, ws)
+    head = "SELECT code, ref_code, location_id, location_set FROM documents WHERE status = 'active' AND code = 'S2'"
+    assert tuple(conn.execute(head).fetchone()) == ("S2", "R-2", ONLINE, 1)
+
+
+def test_a_data_package_keeps_the_online_warehouse(tmp_path):
+    from dibekho.core import transfer
+    from tests.test_chaos import two_machines
+
+    ws_a, ws_b, conn_a, cfg = two_machines(tmp_path)
+    with db.transaction(conn_a):
+        pid = catalog.create_product(conn_a, "Sơn mẫu", "", "20KG", "thùng", "Sơn")
+        stock_count(conn_a, DAY, {(pid, ONLINE): 20})
+    issues.save(conn_a, ws_a, online_order(pid))
+    package = transfer.export_package(conn_a, ws_a, cfg)
+    db.connect(ws_b.db_path).close()
+    manifest = transfer.import_package(ws_b, package)
+    conn_b = db.connect(ws_b.db_path)
+    transfer.after_import(conn_b, manifest)
+    assert stock_levels(conn_b, by_location=True) == stock_levels(conn_a, by_location=True)
+    assert conn_b.execute("SELECT ref_code FROM documents WHERE code = 'S1'").fetchone()[0] == "241222ABC"

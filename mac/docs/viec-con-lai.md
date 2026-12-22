@@ -246,7 +246,7 @@ Danh sách cũ: cửa sổ Đơn hàng / Thống kê mở thêm cửa sổ mới
 
 ## Bán online (22/12/2026)
 - Swift làm xong trước (bước 0–2 của plan; CI 159 test xanh, ảnh tab/form/chi tiết đã xem, run 51129044334; ⚠ chưa chạy trên Mac thật). Web + SQL 026 xong trong repo (chưa đưa lên Cloud). Còn lại: app Windows chép nghiệp vụ và golden (bước 4), README + ảnh (bước 5).
-- Phần dùng chung đã có ở Python: migration 015, is_online, ô «Mã đơn trên sàn» của phiếu, cột Kho sàn ở file danh mục, chuỗi i18n (kể cả *_4 chỉ Mac đang dùng).
+- Phần dùng chung đã có ở Python: migration 015, is_online, ô «Mã đơn trên sàn» của phiếu, cột Kho sàn ở file danh mục, chuỗi i18n (kể cả *_4).
 - Chuỗi online.*, gợi ý giá và quy tắc nơi Kho sàn: chép đúng từ mac/Sources (chưa có golden).
 - 22/12/2026: bản Windows đã chép xong (kể cả *_4). Golden vẫn chưa có kịch bản đơn online.
 

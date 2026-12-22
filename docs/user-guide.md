@@ -49,7 +49,7 @@ At the top are 3 buttons:
 - **Red**: negative stock (usually a goods in or a stock count is missing).
 - **Yellow**: cells for you to type in (Stock count, Transfer).
 
-**Three places:** the app splits the stock between the **Main warehouse**, the **Hanoi office** and the **Bac Ninh office**. "Stock" is the total of all three.
+**Four places:** the app splits the stock between the **Main warehouse**, the **Hanoi office**, the **Bac Ninh office** and the **Online warehouse** (marketplace goods, section 3.7). "Stock" is the total of all four.
 
 **Tips:**
 - A long name is cut off? Hover over the cell, or drag the edge of the column header.
@@ -298,7 +298,7 @@ A stock count = count the real goods and record them. The app records only the *
 ![Stock count](images/en/kiem-ke.png)
 
 1. Open **Stock count**. Pick the **Count date** (the day you counted).
-2. The table shows **all three places at once**: **Main**, **Hanoi**, **Bac Ninh**. Scroll sideways to see each place. Each place has 3 columns:
+2. The table shows **all four places at once**: **Main**, **Hanoi**, **Bac Ninh**, **Online**. Scroll sideways to see each place. Each place has 3 columns:
    - **App**: what the app has at that place.
    - A yellow **Count** column: type what you counted.
    - **Diff**: the difference, shown at once; red means a difference.
@@ -324,7 +324,7 @@ For goods carried from one place to the other, e.g. 5 boxes of paint from the ma
 ![Transfer](images/en/chuyen-hang.png)
 
 1. Open **Stock count**, click **Transfer…** (top right).
-2. Choose the **Date**, **From** and **To** (always two different places; any two of the three).
+2. Choose the **Date**, **From** and **To** (always two different places; any two of the four).
 3. On the first row click **— Click to choose a product —**. A search window opens (as on the stock issue note): type a few letters of the Vietnamese or Chinese name, the code or the packing, then **double-click** the product.
 4. Check **On hand at the source**, then type the number in the yellow **Quantity to move** box.
 5. More products go on the empty rows below; press **＋ Add row** when you run out.

@@ -49,7 +49,7 @@ Phía trên cùng có các nút dùng chung:
 - **Đỏ**: tồn âm (app tính ra số nhỏ hơn 0, thường do thiếu phiếu hàng về hoặc chưa kiểm kê).
 - **Vàng**: ô để bạn gõ số vào (ở Kiểm kê, Chuyển hàng).
 
-**Ba nơi chứa hàng:** app chia số tồn theo **Kho tổng**, **Văn phòng Hà Nội** và **Văn phòng Bắc Ninh**. Số "Tồn" là tổng của ba nơi.
+**Bốn nơi chứa hàng:** app chia số tồn theo **Kho tổng**, **Văn phòng Hà Nội**, **Văn phòng Bắc Ninh** và **Kho sàn TMĐT** (hàng bán trên sàn, mục 3.7). Số "Tồn" là tổng của bốn nơi.
 
 **Mẹo:**
 - Tên dài bị cắt? Rê chuột lên ô để xem đủ, hoặc kéo mép tiêu đề cột cho rộng ra.
@@ -298,7 +298,7 @@ Kiểm kê = đếm hàng thật rồi ghi vào app. App chỉ ghi **phần chê
 ![Kiểm kê](images/kiem-ke.png)
 
 1. Vào **Kiểm kê**. Chọn **Ngày kiểm kê** (ngày bạn đếm).
-2. Bảng hiện **cả ba nơi cùng lúc**: **Kho tổng**, **Hà Nội**, **Bắc Ninh**. Kéo ngang (hoặc lăn chuột) để xem từng nơi. Mỗi nơi có 3 cột:
+2. Bảng hiện **cả bốn nơi cùng lúc**: **Kho tổng**, **Hà Nội**, **Bắc Ninh**, **Kho sàn**. Kéo ngang (hoặc lăn chuột) để xem từng nơi. Mỗi nơi có 3 cột:
    - **App**: số app đang tính ở nơi đó.
    - Cột vàng **Đếm**: gõ số bạn đếm được.
    - **Lệch**: chênh lệch, hiện ngay; đỏ là lệch.
@@ -324,7 +324,7 @@ Dùng khi mang hàng từ nơi này sang nơi kia, ví dụ chở 5 thùng sơn 
 ![Chuyển hàng](images/chuyen-hang.png)
 
 1. Vào **Kiểm kê**, bấm **Chuyển hàng…** (góc phải).
-2. Chọn **Ngày chuyển**, **Chuyển từ** và **Chuyển đến** (hai nơi luôn khác nhau; hai trong ba nơi bất kỳ).
+2. Chọn **Ngày chuyển**, **Chuyển từ** và **Chuyển đến** (hai nơi luôn khác nhau; hai trong bốn nơi bất kỳ).
 3. Ở dòng đầu, bấm ô **— Bấm để chọn mặt hàng —**. Cửa sổ tìm hiện ra (giống **Phiếu xuất kho**): gõ vài chữ tên Việt, tên Trung, mã hoặc quy cách, không cần dấu, rồi **nháy đúp** mặt hàng cần chuyển.
 4. Xem cột **Đang có ở nơi chuyển đi**, rồi gõ số vào ô vàng **Số lượng chuyển**.
 5. Còn mặt hàng khác thì làm tiếp ở dòng trống bên dưới; hết dòng thì bấm **＋ Thêm dòng**.

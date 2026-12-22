@@ -7,8 +7,9 @@ from datetime import date
 import pytest
 
 from dibekho import db
-from dibekho.core import catalog, receipts, stock
+from dibekho.core import catalog, issues, queries, receipts, stats, stock
 from dibekho.core.cloud import replica, twoway
+from dibekho.core.workspace import Workspace
 from tests.pgdb import FakeCloud, Session, needs_pg
 
 pytestmark = needs_pg
@@ -103,6 +104,26 @@ def test_receipts_made_offline_on_both_machines_get_different_codes(tmp_path, cl
     _settle(a, b, cloud)
     assert _codes(a, "receipt") == _codes(b, "receipt") == ["HV001", "HV002", "HV003"]
     assert _by_code(a)[("SP001", stock.MAIN)] == 50 + 5 + 7
+
+
+def test_online_orders_made_offline_on_both_machines_stay_online(tmp_path, cloud):
+    """Both make 'S1': whatever the sync renames, neither becomes shop revenue or leaves Kho sàn."""
+    a, b = _two(tmp_path, cloud)
+    for conn, name, qty in ((a, "a", 1), (b, "b", 2)):
+        folder = Workspace(tmp_path / f"ws_{name}")
+        folder.ensure()
+        issues.save(conn, folder, issues.IssueInput(date(2026, 11, 2), "Shopee", online=True, lines=[
+            issues.IssueLineInput(_pid(conn, "SP001"), qty_online=qty, unit_price=1000)]))
+    _sync(a, cloud, "A")
+    _sync(b, cloud, "B")
+    _settle(a, b, cloud)
+    for conn in (a, b):
+        assert len(queries.documents(conn, online=True)) == 2
+        assert queries.documents(conn, online=False) == []
+        assert stats.money(conn, date(2026, 11, 1), date(2026, 11, 30)).orders == 0
+        assert _by_code(conn)[("SP001", stock.ONLINE)] == -3
+        self_check = conn.execute("SELECT code, code_norm, status, location_id FROM documents WHERE kind = 'delivery'")
+        assert sorted((r[1], r[2], r[3]) for r in self_check) == [("S1", "active", 4), ("S1#2", "active", 4)]
 
 
 def test_products_created_offline_on_both_machines_get_different_codes(tmp_path, cloud):
