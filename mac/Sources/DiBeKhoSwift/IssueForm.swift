@@ -116,6 +116,18 @@ struct IssueFormView: View {
 
     static let startRows = 3
 
+    private var heading: String {
+        if editDoc != nil { return t(online ? "online.edit_title" : "issue.edit_title", ["code": editCode]) }
+        if draftData != nil { return t("issue.draft_title", ["code": draftCode]) }
+        return t(online ? "online.title" : "issue.title")
+    }
+
+    private var hintText: String {
+        if editDoc != nil { return t(online ? "online.edit_hint" : "issue.edit_hint", ["code": editCode]) }
+        if draftData != nil { return t("issue.draft_hint", ["code": draftCode]) }
+        return t(online ? "online.form_hint" : "issue.hint")
+    }
+
     private var places: [Int64] { online ? [Ledger.online] : Ledger.shopLocations }
 
     /// a yuan note: new while the switch showed yuan, or an edited note recorded in yuan
@@ -153,11 +165,8 @@ struct IssueFormView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(editDoc != nil ? t(online ? "online.edit_title" : "issue.edit_title", ["code": editCode])
-                 : draftData != nil ? t("issue.draft_title", ["code": draftCode]) : t(online ? "online.title" : "issue.title"))
-                .font(.system(size: UI.baseSize + 5, weight: .bold))
-            Hint(editDoc != nil ? t(online ? "online.edit_hint" : "issue.edit_hint", ["code": editCode])
-                 : draftData != nil ? t("issue.draft_hint", ["code": draftCode]) : t(online ? "online.form_hint" : "issue.hint"))
+            Text(heading).font(.system(size: UI.baseSize + 5, weight: .bold))
+            Hint(hintText)
             Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 6) {
                 GridRow {
                     Text(t("issue.date") + ":")
@@ -239,8 +248,11 @@ struct IssueFormView: View {
         static let price: CGFloat = 120, amount: CGFloat = 110, note: CGFloat = 130, remove: CGFloat = 44
         /// the columns of the places after the first one: two for each
         static func all(_ places: Int) -> CGFloat {
-            FormTable.numberWidth + 200 * UI.scale + spec + unit + have + take + CGFloat(2 * (places - 1)) * office
-                + price + amount + note + remove + 12
+            let product: CGFloat = 200 * UI.scale
+            let first: CGFloat = FormTable.numberWidth + product + spec + unit + have + take
+            let others: CGFloat = CGFloat(2 * (places - 1)) * office
+            let rest: CGFloat = price + amount + note + remove + 12
+            return first + others + rest
         }
     }
 
