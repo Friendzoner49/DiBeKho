@@ -169,7 +169,7 @@ App tạo file Excel `output/phieu-xuat/PhieuXuat_A160.xlsx` để in hoặc g�
 
 ---
 
-### 3.7. Bán online trên sàn (tab Bán online, bản Mac và trang web; bản Windows chưa có)
+### 3.7. Bán online trên sàn (tab Bán online)
 
 Đơn trên Shopee, TikTok Shop, Lazada… được ghi riêng. Hàng lấy ở **Kho sàn TMĐT**, một nơi chứa riêng như văn phòng. Tiền của đơn online **không** cộng vào doanh thu, số đơn hay khách hàng của cửa hàng.
 
@@ -186,7 +186,7 @@ App tạo file Excel `output/phieu-xuat/PhieuXuat_A160.xlsx` để in hoặc g�
 
 **Khách trả hàng:** trả hết thì **Huỷ phiếu** của đơn đó; trả một phần thì **Sửa đơn online…** và giảm số lượng. Đừng chọn **Khách hàng trả lại** ở Hàng về, vì sẽ bị trừ vào doanh thu cửa hàng.
 
-⚠ Máy nào cũng phải lên bản mới **trước** đơn online đầu tiên. Bản Windows và trang web chưa có tab này: chúng vẫn cộng đơn online vào doanh thu và chưa hiện Kho sàn (tồn tổng vẫn đúng).
+⚠ Máy nào cũng phải lên bản mới **trước** đơn online đầu tiên: máy còn bản cũ vẫn cộng đơn online vào doanh thu và chưa hiện Kho sàn (tồn tổng vẫn đúng).
 
 ## 4. Xem tồn kho, hàng sắp hết, ghi chú
 

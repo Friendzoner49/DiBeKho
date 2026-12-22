@@ -169,7 +169,7 @@ The **₫ | ¥** switch is at the bottom left. Click **¥**: every amount in the
 
 ---
 
-### 3.7. Marketplace orders (the «Online sales» tab, Mac app and web page; not yet in the Windows app)
+### 3.7. Marketplace orders (the «Online sales» tab)
 
 Orders from Shopee, TikTok Shop, Lazada… are kept apart. Goods come from the **Online warehouse**, a place of its own like an office. Their money is **not** added to the shop's revenue, order count or customers.
 
@@ -186,7 +186,7 @@ Orders from Shopee, TikTok Shop, Lazada… are kept apart. Goods come from the *
 
 **Returns:** all returned: cancel that order; part returned: **Edit online order…** and lower the quantity. Do not use **Customer return** in Goods in: it is taken off the shop's revenue.
 
-⚠ Every computer must have the new version **before** the first online order. The Windows app and the web page do not have this tab yet: they still count online orders as revenue and do not show the Online warehouse (the total stock stays right).
+⚠ Every computer must have the new version **before** the first online order: an old version still counts online orders as revenue and does not show the Online warehouse (the total stock stays right).
 
 ## 4. Stock, low stock and notes
 
