@@ -63,7 +63,7 @@ def test_the_migration_adds_bac_ninh_and_keeps_what_was_at_the_office(tmp_path):
     conn.close()
     conn = db.connect(path)
     assert conn.execute("PRAGMA user_version").fetchone()[0] == db.schema_version() >= 13
-    assert dict(conn.execute("SELECT id, code FROM locations").fetchall()) == {1: "main", 2: "office", 3: "office_bn"}
+    assert dict(conn.execute("SELECT id, code FROM locations").fetchall()) == {1: "main", 2: "office", 3: "office_bn", 4: "online"}
     assert places(conn, pid) == (0, 7, 0)
     conn.close()
 
@@ -71,7 +71,7 @@ def test_the_migration_adds_bac_ninh_and_keeps_what_was_at_the_office(tmp_path):
 # ---- the 'Lấy từ kho' cell --------------------------------------------------------------------------------
 
 def test_the_place_cell_reads_old_and_new_names():
-    assert PLACES == {1: "Kho tổng 总仓", 2: "Văn phòng Hà Nội 河内办公室", 3: "Văn phòng Bắc Ninh 北宁办公室"}
+    assert PLACES == {1: "Kho tổng 总仓", 2: "Văn phòng Hà Nội 河内办公室", 3: "Văn phòng Bắc Ninh 北宁办公室", 4: "Kho sàn TMĐT 电商仓"}
     assert _place("Văn phòng 办公室") == OFFICE  # notes written before 25/11/2026
     assert _place("Văn phòng") == OFFICE and _place("办公室") == OFFICE
     assert _place("Văn phòng Hà Nội 河内办公室") == OFFICE
@@ -174,7 +174,7 @@ def test_master_data_shows_three_places_and_old_files_still_import(conn, goods, 
     path = master_data.export(tmp_path / "goc.xlsx", conn)
     ws3 = openpyxl.load_workbook(path).worksheets[2]
     header = [c.value for c in ws3[master_data.HEADER_ROW]]
-    assert header[5:9] == ["Kho tổng", "Văn phòng Hà Nội", "Văn phòng Bắc Ninh", "Ghi chú tồn kho"]
+    assert header[5:10] == ["Kho tổng", "Văn phòng Hà Nội", "Văn phòng Bắc Ninh", "Kho sàn TMĐT", "Ghi chú tồn kho"]
     with db.transaction(conn):
         catalog.update_product(conn, paint, stock_note="2 thùng móp")
     path = master_data.export(tmp_path / "goc2.xlsx", conn)
@@ -183,7 +183,7 @@ def test_master_data_shows_three_places_and_old_files_still_import(conn, goods, 
     # a file of 0.6.6: Kho tổng | Văn phòng | note
     wb = openpyxl.load_workbook(path)
     ws3 = wb.worksheets[2]
-    ws3.delete_cols(8)
+    ws3.delete_cols(8, 2)
     wb.save(tmp_path / "cu.xlsx")
     _, _, stock = master_data.read(tmp_path / "cu.xlsx")
     assert sorted((st.stock, st.note) for st in stock) == [(20, ""), (64, "2 thùng móp")]

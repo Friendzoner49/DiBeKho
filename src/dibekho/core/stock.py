@@ -29,7 +29,8 @@ _REVERSE = {
 # (migration 013, 25/11/2026).
 MAIN, OFFICE, BAC_NINH = 1, 2, 3
 LOCATIONS = (MAIN, OFFICE, BAC_NINH)
-LOCATION_CODES = {MAIN: "main", OFFICE: "office", BAC_NINH: "office_bn"}
+ONLINE = 4  # Kho san TMDT (migration 015); the Windows screens do not offer it yet
+LOCATION_CODES = {MAIN: "main", OFFICE: "office", BAC_NINH: "office_bn", ONLINE: "online"}
 
 
 @dataclass

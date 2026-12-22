@@ -31,6 +31,8 @@ import openpyxl
 from openpyxl.styles import Alignment, Border, Font, Side
 from openpyxl.worksheet.properties import PageSetupProperties
 
+from dibekho.core.text import is_online
+
 TITLE = "出库单 PHIẾU XUẤT KHO"
 # a draft order (customer's request 21/11/2026): the same file, nothing recorded; the scan refuses a file with this mark
 DRAFT_MARK = "(NHÁP)"
@@ -44,12 +46,13 @@ LABELS = {
     "contact": "联系人( Người liên hệ )：",
     "date": "送货日期 ( Ngày giao hàng )：",
     "address": "地址( Địa chỉ):  ",
+    "ref_code": "平台订单号 ( Mã đơn trên sàn )： ",  # online orders: stands where MST is
 }
 HEADERS = ["编 号\nSTT", "商 品 全 名\nTên hàng", "规格\nQUY CÁCH ", "数 量\nSố lượng", "单 价\nVND", "金 额\nVND",
            "备 注\nGhi chú", "货号\nMã hàng", "取货地点\nLấy từ kho"]
 HEADERS_CNY = HEADERS[:4] + ["单 价\nCNY", "金 额\nCNY"] + HEADERS[6:]
 # 2 was written "Văn phòng 办公室" before 25/11/2026 (one office); the reader still takes that as Hà Nội
-PLACES = {1: "Kho tổng 总仓", 2: "Văn phòng Hà Nội 河内办公室", 3: "Văn phòng Bắc Ninh 北宁办公室"}
+PLACES = {1: "Kho tổng 总仓", 2: "Văn phòng Hà Nội 河内办公室", 3: "Văn phòng Bắc Ninh 北宁办公室", 4: "Kho sàn TMĐT 电商仓"}
 WORDS_LABEL = "总计大写\n (Tổng cộng viết bằng chữ)"
 QTY_LABEL = "页小计 \n( Tổng số lượng ):\n"
 SIGN_FROM = "送货单位及经手人（盖章）：Người giao hàng"
@@ -95,6 +98,7 @@ class IssueHead:
     letterhead: list[str] = field(default_factory=list)  # company name, address (from the shop's delivery notes)
     currency: str = "VND"  # "CNY": the prices are yuan
     draft: bool = False  # a draft order: the title says NHÁP
+    ref_code: str = ""  # online order: its number on the marketplace
 
 
 def is_draft_title(title: str) -> bool:
@@ -216,7 +220,8 @@ def issue_sheet(head: IssueHead, rows: list[IssueRow]) -> Sheet:
     put(5, 1, LABELS["customer"] + " " + head.customer, font=SONG, size=20, align="left")
     put(5, 3, LABELS["phone"] + head.phone, size=14, align="left", wrap=False)
     put(5, 6, LABELS["code"] + head.code, font=SONG, size=14, align="left")
-    put(6, 3, LABELS["tax_code"] + head.tax_code, size=14, align="left", wrap=False)
+    extra = LABELS["ref_code"] + head.ref_code if is_online(head.code) else LABELS["tax_code"] + head.tax_code
+    put(6, 3, extra, size=14, align="left", wrap=False)
     put(6, 6, LABELS["email"] + head.email, font=SONG, size=14, align="left")
     put(7, 3, LABELS["contact"] + head.contact, size=14, align="left", wrap=False)
     put(7, 6, LABELS["date"] + head.doc_date.strftime("%d-%m-%Y"), font=SONG, size=14, align="left", wrap=False)

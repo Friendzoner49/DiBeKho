@@ -14,6 +14,14 @@ def nfc(text: str) -> str:
     return unicodedata.normalize("NFC", text)
 
 
+_ONLINE_CODE = re.compile(r"\s*[Ss][Ww]?[0-9]+\s*")
+
+
+def is_online(code) -> bool:
+    """An online marketplace order: S12 (made in the app) or SW3 (made on the web). Swift, web and SQL agree."""
+    return bool(_ONLINE_CODE.fullmatch(code or ""))
+
+
 def clean(text) -> str:
     """Collapse whitespace and trim. None -> ''."""
     if text is None:

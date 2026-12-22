@@ -36,7 +36,7 @@ import openpyxl
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 
-from dibekho.core.stock import BAC_NINH, MAIN, OFFICE, stock_levels
+from dibekho.core.stock import BAC_NINH, MAIN, OFFICE, stock_levels, ONLINE
 from dibekho.core.text import clean, match_key, parse_number
 from dibekho.i18n import t
 
@@ -186,11 +186,11 @@ def export(path: Path, conn) -> Path:
     # the columns after Tồn are appended, so files from older versions (5 columns) are still read the same way
     rows = [[p["code"], _stock_name(p), p["category"], p["variant"], levels.get(p["id"], 0),
              placed.get((p["id"], MAIN), 0), placed.get((p["id"], OFFICE), 0), placed.get((p["id"], BAC_NINH), 0),
-             p["stock_note"]] for p in active]
+             placed.get((p["id"], ONLINE), 0), p["stock_note"]] for p in active]
     _sheet(ws3, t("master.title_stock"),
            [t("col.code"), t("col.product"), t("col.category"), t("col.variant"), t("col.stock"), t("loc.main"),
-            t("loc.office"), t("loc.office_bn"), t("col.stock_note")],
-           rows, [10, 52, 26, 22, 12, 12, 14, 14, 40])
+            t("loc.office"), t("loc.office_bn"), t("loc.online"), t("col.stock_note")],
+           rows, [10, 52, 26, 22, 12, 12, 14, 14, 14, 40])
     path.parent.mkdir(parents=True, exist_ok=True)
     wb.save(path)
     return path
@@ -289,10 +289,11 @@ def _read_stock(ws, products: list[MasterProduct]) -> list[MasterStock]:
     with_code = len([h for h in header if h]) >= 5
     named = len([h for h in header if h])
     with_note = with_code and named >= 8
-    note_at = 8 if named >= 9 else 7  # a Văn phòng Bắc Ninh column before the note from 25/11/2026
+    # a Văn phòng Bắc Ninh column before the note from 25/11/2026, a Kho sàn TMĐT one too from 22/12/2026
+    note_at = 9 if named >= 10 else 8 if named >= 9 else 7
     lines = []  # (row, code, name, category, variant, stock, note)
     for r, row in enumerate(ws.iter_rows(min_row=HEADER_ROW + 1, values_only=True), HEADER_ROW + 1):
-        row = list(row) + [None] * 9
+        row = list(row) + [None] * 10
         if not with_code:
             row = [None] + row
         code, name = clean(row[0]), clean(row[1])

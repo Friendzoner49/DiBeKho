@@ -40,6 +40,7 @@ HEADER_LABELS_ZH = {
 EXTRA_HEAD_LABELS = {
     "tax_code": re.compile(r"^\s*(mst|ma so thue)(?![a-z])|税号"),
     "email": re.compile(r"^\s*e-?mail|邮箱"),
+    "ref_code": re.compile(r"ma don tren san|平台订单号"),
 }
 # what may follow a Chinese label before its value: '( Tên khách hàng )', ':', '：'
 _LEADING_LABEL_REST = re.compile(r"^\s*(\([^)]*\)|（[^）]*）)?\s*[:：]?\s*")
@@ -60,7 +61,7 @@ EXTRA_LABELS = {
 }
 # the place names of a 'Lấy từ kho' cell -> location id (1 Kho tổng, 2 Văn phòng Hà Nội, 3 Văn phòng Bắc Ninh).
 # A bare 'Văn phòng 办公室' (notes written before 25/11/2026, one office) is Hà Nội; the city names say which office.
-PLACE_VALUES = {"kho tong": 1, "总仓": 1, "van phong": 2, "办公室": 2}
+PLACE_VALUES = {"kho tong": 1, "总仓": 1, "kho san": 4, "电商仓": 4, "van phong": 2, "办公室": 2}
 OFFICE_CITIES = {"ha noi": 2, "河内": 2, "bac ninh": 3, "北宁": 3}
 PRICE_LABELS = {
     "price": ("don gia", "单价"),
@@ -68,7 +69,7 @@ PRICE_LABELS = {
 }
 END_MARKERS = ("tong cong", "nguoi giao hang")
 # the title row of a note; the lines above it are the shop's letterhead (company name, address)
-OPTIONAL_FIELDS = ("phone", "contact", "address", "tax_code", "email")
+OPTIONAL_FIELDS = ("phone", "contact", "address", "tax_code", "email", "ref_code")
 TITLE_MARKERS = ("phieu giao hang", "phieu xuat kho", "销售单", "出库单")
 TOTAL_MARKER = "tong cong"
 _COLON = re.compile(r"[:：]")
@@ -122,6 +123,7 @@ class DeliveryNote:
     tax_code: str = ""  # MST (new template, 18/11/2026); '' on older notes
     email: str = ""
     currency: str = "VND"  # "CNY" when the note says its prices are yuan (read_delivery_note; _currency)
+    ref_code: str = ""  # online order: its number on the marketplace
 
     @property
     def code_norm(self) -> str:
@@ -279,6 +281,7 @@ def _parse(grid) -> DeliveryNote:
         address=clean(_text(head.get("address"))),
         tax_code=clean(_number_text(head.get("tax_code"))),
         email=clean(_text(head.get("email"))),
+        ref_code=clean(_number_text(head.get("ref_code"))),
         lines=lines,
         skipped_rows=skipped,
         fees=fees,

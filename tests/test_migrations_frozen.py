@@ -21,6 +21,7 @@ FROZEN = {
     "012_customer_tax_email.sql": "d7fbca49df64299c",
     "013_bac_ninh_office.sql": "29ff9ce79b4e9eb6",
     "014_import_costs.sql": "cc3d508c626b30d1",
+    "015_online_warehouse.sql": "2ff2b4637cfadefb",
 }
 
 

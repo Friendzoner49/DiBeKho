@@ -357,9 +357,9 @@ def test_stock_note_in_the_master_data_file_both_ways(conn, tmp_path):
         stock_count(conn, date(2026, 10, 1), {(p, MAIN): 9, (p, OFFICE): 1})
     path = master_data.export(tmp_path / "goc.xlsx", conn)
     row = list(openpyxl.load_workbook(path).worksheets[2].iter_rows(min_row=5, values_only=True))[0]
-    assert row[4:] == (10, 9, 1, 0, "2 thùng móp")  # Kho tổng, Văn phòng Hà Nội, Văn phòng Bắc Ninh
+    assert row[4:] == (10, 9, 1, 0, 0, "2 thùng móp")  # Kho tổng, both offices, Kho sàn TMĐT
     wb = openpyxl.load_workbook(path)
-    wb.worksheets[2].cell(row=5, column=9, value="hết móp")  # the note after the three places
+    wb.worksheets[2].cell(row=5, column=10, value="hết móp")  # the note after the four places
     wb.save(path)
     products, customers, stock = master_data.read(path)
     catalog.import_master(conn, products, customers, stock)
