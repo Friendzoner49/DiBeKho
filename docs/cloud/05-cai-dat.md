@@ -34,6 +34,7 @@ Không bao giờ đưa **service_role key** hay mật khẩu database vào app, 
 21. `cloud/supabase/022_web_issue_currency.sql` — **phiếu xuất kho bằng nhân dân tệ trên web** (21/11/2026): thêm hàm `web_issue_money` và sửa lại `web_issue_edit` để phiếu làm khi công tắc ở ¥ được ghi là phiếu tệ (`currency = 'CNY'`, kèm tỷ giá của cửa sổ). Chạy sau 021; **chạy trước khi tải web mới lên** (web kiểm tra `web_api_version() >= 22` trước khi lưu phiếu bằng ¥).
 22. `cloud/supabase/023_bac_ninh_office.sql` — **Văn phòng Bắc Ninh** (25/11/2026): các hàm ghi của web nhận nơi 3. Chạy sau 022.
 23. `cloud/supabase/024_web_letterhead.sql` — **Thông tin công ty trên web** (27/11/2026): thêm hàm `web_letterhead_set` (chỉ vai trò chủ). Chạy sau 023; **chạy trước khi tải web mới lên** (thiếu thì web chỉ báo chưa lưu được).
+24. `cloud/supabase/026_online.sql` — **Bán online và Kho sàn TMĐT** (22/12/2026): web nhận nơi 4, đơn online mã SW. Chạy sau `025_import_costs.sql`; chạy trước khi tải web mới lên.
 
 ## 3. Tạo tài khoản
 

@@ -551,7 +551,7 @@ def test_bac_ninh_on_the_web(shop):
     call("web_set_location", p_doc=(_uid(s, "documents", doc(only_bn["code"])["id"]), "uuid"), p_location=(2, "integer"))
     call("web_set_location", p_doc=(_uid(s, "documents", doc(only_bn["code"])["id"]), "uuid"), p_location=(3, "integer"))
     with pytest.raises(PgError, match="không hợp lệ"):
-        call("web_trial", p=({"date": "2026-11-25", "location": 4, "lines": _lines(s, ("SP001", 1, ""))}, "jsonb"))
+        call("web_trial", p=({"date": "2026-11-25", "location": 5, "lines": _lines(s, ("SP001", 1, ""))}, "jsonb"))
 
 
 def test_the_web_changes_the_company_lines_as_the_app_does(shop):
@@ -565,3 +565,31 @@ def test_the_web_changes_the_company_lines_as_the_app_does(shop):
     call("web_letterhead_set", p_name=("", "text"), p_address=(" ", "text"))
     _pull(s, cloud)
     assert deliveries.letterhead(s) == []
+
+
+def test_an_online_order_made_on_the_web_takes_kho_san_only(shop):
+    """cloud 026 (22/12/2026): its own SW series, the goods from place 4, no crossing between shop and online."""
+    s, _, call, cloud = shop
+    a = _pid(s, "SP001")
+    shop_line = {"product_id": _uid(s, "products", a), "qty_main": 1, "unit_price": 100, "note": ""}
+    online_line = {"product_id": _uid(s, "products", a), "qty_online": 2, "unit_price": 100, "note": ""}
+    head = {"doc_date": "2026-12-22", "customer": "Shopee", "phone": "", "contact": "", "address": ""}
+    p = {**head, "online": True, "ref_code": "  241222ABC ", "lines": [online_line]}
+    before = stock.stock_levels(s, by_location=True)
+    made = call("web_issue", p=(p, "jsonb"))
+    assert made["code"] == "SW1"
+    with pytest.raises(PgError, match="Kho sàn"):
+        call("web_issue", p=({**p, "lines": [shop_line]}, "jsonb"))
+    with pytest.raises(PgError, match="Kho sàn"):
+        call("web_issue", p=({**head, "lines": [online_line]}, "jsonb"))
+    assert call("web_issue", p=({**head, "lines": [shop_line]}, "jsonb"))["code"] == "W77"  # the shop's series untouched
+    with pytest.raises(PgError, match="Không đổi được đơn online"):
+        call("web_issue_edit", p=({**head, "lines": [shop_line], "replaces": made["id"]}, "jsonb"))
+    again = call("web_issue_edit", p=({**p, "replaces": made["id"]}, "jsonb"))
+    assert again["code"] == "SW1"
+    with pytest.raises(PgError, match="Kho sàn"):
+        call("web_set_location", p_doc=(again["id"], "uuid"), p_location=(1, "integer"))
+    _pull(s, cloud)
+    doc = s.execute("SELECT location_id, ref_code FROM documents WHERE code = 'SW1' AND status = 'active'").fetchone()
+    assert tuple(doc) == (4, "241222ABC")
+    assert before.get((a, 4), 0) - stock.stock_levels(s, by_location=True)[(a, 4)] == 2
