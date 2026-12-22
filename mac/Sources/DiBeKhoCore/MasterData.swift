@@ -134,7 +134,7 @@ public enum MasterData {
         rows = []
         let list = try Row.fetchAll(db, sql: """
             SELECT c.*, (SELECT COUNT(*) FROM documents d WHERE d.customer_id = c.id AND d.kind = 'delivery'
-                         AND d.status = 'active') AS orders FROM customers c ORDER BY c.name
+                         AND NOT is_online(d.code) AND d.status = 'active') AS orders FROM customers c ORDER BY c.name
             """)
         for (i, c) in list.enumerated() {
             rows.append([.number(Double(i + 1)), .text(c["name"] ?? ""), .text(c["phone"] ?? ""), .text(c["contact"] ?? ""),
@@ -159,12 +159,13 @@ public enum MasterData {
                          .number(placed[Ledger.PlaceKey(id, Ledger.main)] ?? 0),
                          .number(placed[Ledger.PlaceKey(id, Ledger.office)] ?? 0),
                          .number(placed[Ledger.PlaceKey(id, Ledger.bacNinh)] ?? 0),
+                         .number(placed[Ledger.PlaceKey(id, Ledger.online)] ?? 0),
                          .text(p["stock_note"] ?? "")])
         }
         fill(&stock, title: t("master.title_stock"), note: note,
              headers: [t("col.code"), t("col.product"), t("col.category"), t("col.variant"), t("col.stock"), t("loc.main"),
-                       t("loc.office"), t("loc.office_bn"), t("col.stock_note")],
-             rows: rows, widths: [10, 52, 26, 22, 12, 12, 14, 14, 40], dateCol: nil)
+                       t("loc.office"), t("loc.office_bn"), t("loc.online"), t("col.stock_note")],
+             rows: rows, widths: [10, 52, 26, 22, 12, 12, 14, 14, 14, 40], dateCol: nil)
 
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         try XlsxWriter.write([products, customers, stock], to: url)
@@ -320,9 +321,10 @@ public enum MasterData {
         let count = headerCount(ws)
         let withCode = count >= 5
         let withNote = withCode && count >= 8
-        let noteAt = count >= 9 ? 8 : 7  // a Văn phòng Bắc Ninh column before the note from 25/11/2026
+        // a Văn phòng Bắc Ninh column before the note from 25/11/2026, a Kho sàn TMĐT one too from 22/12/2026
+        let noteAt = count >= 10 ? 9 : count >= 9 ? 8 : 7
         var rows: [Stock] = []
-        for (r, raw) in dataRows(ws, 9) {
+        for (r, raw) in dataRows(ws, 10) {
             var row = raw
             if !withCode { row.insert(nil, at: 0) }
             let code = TextRules.clean(text(row[0])), name = TextRules.clean(text(row[1]))

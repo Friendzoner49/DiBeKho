@@ -7,7 +7,9 @@ public enum Lookup {
     // Money of one note d, as correlated subqueries so joins with its lines never multiply it.
     static let goods = "(SELECT SUM(x.amount) FROM document_lines x WHERE x.document_id = d.id)"
     static let returned = "(d.kind = 'receipt' AND d.receipt_source = 'return')"
-    static let saleOrReturn = "(d.kind = 'delivery' OR \(returned))"
+    /// a delivery of the shop itself: online orders are apart from revenue, customers and order counts
+    static let shopDelivery = "(d.kind = 'delivery' AND NOT is_online(d.code))"
+    static let saleOrReturn = "(\(shopDelivery) OR \(returned))"
     static let cny = "(d.currency = 'CNY')"
     static let plusMinus = "(CASE WHEN d.kind = 'delivery' THEN l.amount ELSE -l.amount END)"
     static let signed = "(CASE WHEN NOT \(cny) THEN \(plusMinus) END)"
@@ -78,7 +80,7 @@ public enum Lookup {
                    (SELECT SUM(\(signedApprox)) FROM document_lines l JOIN documents d ON d.id = l.document_id
                     WHERE d.customer_id = c.id AND d.status = 'active' AND \(saleOrReturn)) AS revenue_approx
             FROM customers c
-            LEFT JOIN documents d ON d.customer_id = c.id AND d.kind = 'delivery' AND d.status = 'active'
+            LEFT JOIN documents d ON d.customer_id = c.id AND \(shopDelivery) AND d.status = 'active'
             \(whereSQL)
             GROUP BY c.id
             ORDER BY last_order DESC NULLS LAST, c.name
@@ -117,7 +119,7 @@ public enum Lookup {
                    SUM(CASE WHEN NOT \(cny) THEN \(goods) END) AS goods, SUM(CASE WHEN NOT \(cny) THEN d.fee_amount END) AS fees,
                    SUM(CASE WHEN \(cny) THEN \(goods) END) AS goods_cny, SUM(CASE WHEN \(cny) THEN d.fee_amount END) AS fees_cny,
                    SUM(CASE WHEN \(cny) THEN \(goods) * COALESCE(d.fx_rate, 0) END) AS goods_approx
-            FROM documents d WHERE d.customer_id = ? AND d.kind = 'delivery' AND d.status = 'active'\(per.sql)
+            FROM documents d WHERE d.customer_id = ? AND \(shopDelivery) AND d.status = 'active'\(per.sql)
             """, arguments: StatementArguments([customerId] + per.args))
         guard let row else {
             return CustomerMoney(orders: 0, unpriced: nil, goods: nil, fees: nil, total: nil, returned: 0, goodsCny: nil,
@@ -166,7 +168,7 @@ public enum Lookup {
         try Row.fetchOne(db, sql: """
             SELECT c.*, COUNT(d.id) AS order_count, MIN(d.doc_date) AS first_order, MAX(d.doc_date) AS last_order
             FROM customers c
-            LEFT JOIN documents d ON d.customer_id = c.id AND d.kind = 'delivery' AND d.status = 'active'
+            LEFT JOIN documents d ON d.customer_id = c.id AND \(shopDelivery) AND d.status = 'active'
             WHERE c.id = ? GROUP BY c.id
             """, arguments: [id])
     }
@@ -181,7 +183,7 @@ public enum Lookup {
             FROM document_lines l
             JOIN documents d ON d.id = l.document_id
             JOIN products p ON p.id = l.product_id
-            WHERE d.customer_id = ? AND d.kind = 'delivery' AND d.status = 'active'\(per.sql)
+            WHERE d.customer_id = ? AND \(shopDelivery) AND d.status = 'active'\(per.sql)
             ORDER BY d.doc_date DESC, d.id DESC, l.line_no
             """, arguments: StatementArguments([customerId] + per.args))
     }
@@ -236,7 +238,9 @@ public enum Lookup {
             COALESCE((SELECT SUM(qty) FROM stock_movements WHERE product_id = p.id AND location_id = 1), 0) AS stock_main,
             COALESCE((SELECT SUM(qty) FROM stock_movements WHERE product_id = p.id AND location_id = 2), 0) AS stock_office,
             COALESCE((SELECT SUM(qty) FROM stock_movements WHERE product_id = p.id AND location_id = 3), 0)
-            AS stock_bn FROM products p WHERE p.id = ?
+            AS stock_bn,
+            COALESCE((SELECT SUM(qty) FROM stock_movements WHERE product_id = p.id AND location_id = 4), 0)
+            AS stock_online FROM products p WHERE p.id = ?
             """, arguments: [id])
     }
 

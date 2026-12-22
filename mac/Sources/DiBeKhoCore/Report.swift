@@ -113,13 +113,13 @@ public enum Report {
             SELECT d.id AS document_id, l.qty, l.unit_price, l.amount, l.note, p.code AS product_code, p.name_vi, p.name_zh,
                    p.spec, p.variant, p.unit
             FROM document_lines l JOIN documents d ON d.id = l.document_id JOIN products p ON p.id = l.product_id
-            WHERE d.customer_id = ? AND d.kind = 'delivery' AND d.status = 'active'\(per.sql)
+            WHERE d.customer_id = ? AND \(Lookup.shopDelivery) AND d.status = 'active'\(per.sql)
             ORDER BY l.line_no
             """, arguments: StatementArguments([customerId] + per.args)) {
             lines[ln["document_id"], default: []].append(ln)
         }
         for d in try OrderQueries.deliveries(db).filter({
-            $0.customerId == customerId && (start == nil || $0.date >= start!) && (end == nil || $0.date <= end!)
+            $0.customerId == customerId && !TextRules.isOnline($0.code) && (start == nil || $0.date >= start!) && (end == nil || $0.date <= end!)
         }).reversed() {
             let cny: Set<Int> = d.isYuan ? [10, 11] : []
             for ln in lines[d.id] ?? [] {
@@ -411,7 +411,9 @@ extension Stats {
                    c.name AS customer_name, p.code AS product_code, p.name_vi, p.name_zh, p.spec, p.variant, p.unit,
                    COALESCE(x.note, (SELECT note FROM document_lines l WHERE l.document_id = d.id
                                      AND l.product_id = p.id LIMIT 1)) AS note,
-                   x.unit_price, CASE WHEN m.kind = 'receipt_in' THEN -x.amount ELSE x.amount END AS amount, d.currency
+                   CASE WHEN is_online(d.code) THEN NULL ELSE x.unit_price END AS unit_price,
+                   CASE WHEN is_online(d.code) THEN NULL WHEN m.kind = 'receipt_in' THEN -x.amount ELSE x.amount END AS amount,
+                   d.currency
             FROM mv m
             LEFT JOIN ln x ON m.kind IN ('delivery_out', 'receipt_in') AND x.document_id = m.document_id AND x.product_id = m.product_id
                            AND x.n = m.n

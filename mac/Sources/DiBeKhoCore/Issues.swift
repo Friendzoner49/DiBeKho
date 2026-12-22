@@ -12,6 +12,9 @@ import GRDB
 /// Codes: A + the number after the highest order number so far; the web page writes W…, the shop's own notes stay apart.
 public enum Issues {
     public static let prefix = "A"
+    /// online marketplace orders: S… made in the app, SW… on the web
+    public static let onlinePrefix = "S"
+    public static let platformNames = ["Shopee", "TikTok Shop", "Lazada"]
     public static let filePrefix = "PhieuXuat_"
     public static let folder = "phieu-xuat"
     public static let deleted = "da-xoa"
@@ -33,14 +36,17 @@ public enum Issues {
         /// not in the catalog yet: created on save
         public var new: NewProduct?
         public var qtyBn = 0.0  // Văn phòng Bắc Ninh (25/11/2026)
+        public var qtyOnline = 0.0  // Kho sàn TMĐT: online orders only
         public init(productId: Int64?, qtyMain: Double = 0, qtyOffice: Double = 0, unitPrice: Double? = nil,
-                    note: String = "", new: NewProduct? = nil, qtyBn: Double = 0) {
+                    note: String = "", new: NewProduct? = nil, qtyBn: Double = 0, qtyOnline: Double = 0) {
             self.productId = productId; self.qtyMain = qtyMain; self.qtyOffice = qtyOffice
-            self.unitPrice = unitPrice; self.note = note; self.new = new; self.qtyBn = qtyBn
+            self.unitPrice = unitPrice; self.note = note; self.new = new; self.qtyBn = qtyBn; self.qtyOnline = qtyOnline
         }
-        public var qty: Double { qtyMain + qtyOffice + qtyBn }
-        /// (place, qty) for the three places, in the order of the form (Python IssueLineInput.by_place)
-        public var byPlace: [(Int64, Double)] { [(Ledger.main, qtyMain), (Ledger.office, qtyOffice), (Ledger.bacNinh, qtyBn)] }
+        public var qty: Double { qtyMain + qtyOffice + qtyBn + qtyOnline }
+        /// (place, qty) for the places, in the order of the form (Python IssueLineInput.by_place)
+        public var byPlace: [(Int64, Double)] {
+            [(Ledger.main, qtyMain), (Ledger.office, qtyOffice), (Ledger.bacNinh, qtyBn), (Ledger.online, qtyOnline)]
+        }
     }
 
     public struct Input {
@@ -57,9 +63,14 @@ public enum Issues {
         /// written and recorded in yuan. fxRate: dong for one yuan the window used, kept on the document.
         public var currency = "VND"
         public var fxRate: Double?
+        /// an online order: the customer is the marketplace, the goods come from Kho sàn
+        public var online = false
+        /// the order's number on the marketplace
+        public var refCode = ""
         public init(date: String, customerName: String, phone: String = "", contact: String = "", address: String = "",
                     taxCode: String = "", email: String = "", lines: [LineInput] = [], currency: String = "VND",
-                    fxRate: Double? = nil) {
+                    fxRate: Double? = nil, online: Bool = false, refCode: String = "") {
+            self.online = online; self.refCode = refCode
             self.date = date; self.customerName = customerName; self.phone = phone; self.contact = contact
             self.address = address; self.taxCode = taxCode; self.email = email; self.lines = lines
             self.currency = currency; self.fxRate = fxRate
@@ -71,7 +82,10 @@ public enum Issues {
 
     /// prefix + 1 + the highest order number among codes ('159', '076', 'A160', 'W161'); other codes are not counted.
     public static func nextCode(_ codes: [String], prefix: String = Issues.prefix) -> String {
-        let pattern = try! NSRegularExpression(pattern: #"^\s*[AaWw]?\s*0*(\d{1,9})\s*$"#)
+        // two separate series: A… / W… and the shop's own numbers; S… / SW… for online orders
+        let online = prefix.uppercased().hasPrefix(onlinePrefix)
+        let pattern = try! NSRegularExpression(pattern: online ? #"^\s*[Ss][Ww]?0*(\d{1,9})\s*$"#
+                                                              : #"^\s*[AaWw]?\s*0*(\d{1,9})\s*$"#)
         var highest = 0
         for code in codes {
             let range = NSRange(code.startIndex..., in: code)
@@ -82,8 +96,9 @@ public enum Issues {
     }
 
     /// Every delivery ever recorded counts, cancelled ones too (a number is never reused).
-    public static func newCode(_ db: Database) throws -> String {
-        nextCode(try String.fetchAll(db, sql: "SELECT code FROM documents WHERE kind = 'delivery'"))
+    public static func newCode(_ db: Database, online: Bool = false) throws -> String {
+        nextCode(try String.fetchAll(db, sql: "SELECT code FROM documents WHERE kind = 'delivery'"),
+                 prefix: online ? onlinePrefix : Issues.prefix)
     }
 
     /// A160 (made in the app) or W160 (made on the web): a stock issue note, which may be deleted.
@@ -94,7 +109,12 @@ public enum Issues {
     /// What stops the note from being saved: (i18n key, values).
     public static func problems(_ data: Input) -> [(String, [String: String])] {
         var found: [(String, [String: String])] = []
-        if TextRules.clean(data.customerName).isEmpty { found.append(("issue.need_customer", [:])) }
+        if TextRules.clean(data.customerName).isEmpty {
+            found.append((data.online ? "online.need_platform" : "issue.need_customer", [:]))
+        }
+        if data.filled.contains(where: { ln in
+            ln.byPlace.contains { $0.1 != 0 && ($0.0 == Ledger.online) != data.online }
+        }) { found.append(("online.wrong_place", [:])) }
         if data.filled.isEmpty { found.append(("issue.need_lines", [:])) }
         for ln in data.filled {
             if let n = ln.new, TextRules.clean(n.nameVi).isEmpty {
@@ -154,24 +174,25 @@ public enum Issues {
     /// `currency`: a price of a note in the other currency is turned at vndPerCny (else the note's own rate); yuan to
     /// two decimals, dong whole. nil when it cannot be turned (issues.last_price).
     public static func lastPrice(_ db: Database, customerName: String, productId: Int64?, currency: String = "VND",
-                                 vndPerCny: Double? = nil) throws -> Double? {
+                                 vndPerCny: Double? = nil, online: Bool = false) throws -> Double? {
         guard let productId else { return nil }
         let name = TextRules.clean(customerName)
-        if !name.isEmpty, let row = try latestPriced(db, productId: productId, customerName: name) {
+        if !name.isEmpty, let row = try latestPriced(db, productId: productId, customerName: name, online: online) {
             return inCurrency(row, currency, vndPerCny)
         }
-        return try latestPriced(db, productId: productId).flatMap { inCurrency($0, currency, vndPerCny) }
+        return try latestPriced(db, productId: productId, online: online).flatMap { inCurrency($0, currency, vndPerCny) }
     }
 
     /// (unit_price, currency, fx_rate) of the latest order in force with a price for this product (of this customer
     /// when named).
-    private static func latestPriced(_ db: Database, productId: Int64, customerName: String = "") throws -> Row? {
+    private static func latestPriced(_ db: Database, productId: Int64, customerName: String = "", online: Bool) throws -> Row? {
         var sql = """
             SELECT l.unit_price, d.currency, d.fx_rate FROM document_lines l JOIN documents d ON d.id = l.document_id
             LEFT JOIN customers c ON c.id = d.customer_id
             WHERE d.kind = 'delivery' AND d.status = 'active' AND l.product_id = ? AND l.unit_price IS NOT NULL
+            AND is_online(d.code) = ?
             """
-        var args: StatementArguments = [productId]
+        var args: StatementArguments = [productId, online]
         if !customerName.isEmpty {
             sql += " AND c.name = ?"
             args += [customerName]
@@ -185,6 +206,15 @@ public enum Issues {
         if own == currency { return price }
         guard let rate = vndPerCny ?? (row["fx_rate"] as Double?), rate != 0 else { return nil }
         return currency == "CNY" ? pythonRound2(price / rate) : (price * rate).rounded(.toNearestOrEven)
+    }
+
+    /// What the marketplace box of an online order offers: the big three, then every name already used on one.
+    public static func platforms(_ db: Database) throws -> [String] {
+        let used = try String.fetchAll(db, sql: """
+            SELECT DISTINCT c.name FROM documents d JOIN customers c ON c.id = d.customer_id
+            WHERE d.kind = 'delivery' AND is_online(d.code) ORDER BY c.name
+            """)
+        return platformNames + used.filter { name in !platformNames.contains(name) }
     }
 
     public typealias CustomerChoice = (name: String, phone: String, contact: String, address: String, taxCode: String, email: String)
@@ -361,12 +391,12 @@ public enum Issues {
             }
             data.lines[i].productId = made[n.key]
         }
-        let code = try given ?? newCode(db)
+        let code = try given ?? newCode(db, online: data.online)
         let head = IssueNote.Head(code: code, date: data.date, customer: TextRules.clean(data.customerName),
                                   phone: TextRules.clean(data.phone), contact: TextRules.clean(data.contact),
                                   address: TextRules.clean(data.address), taxCode: TextRules.clean(data.taxCode),
                                   email: TextRules.clean(data.email), letterhead: try Deliveries.letterhead(db),
-                                  currency: data.currency == "CNY" ? "CNY" : "VND")
+                                  currency: data.currency == "CNY" ? "CNY" : "VND", refCode: TextRules.clean(data.refCode))
         let fm = FileManager.default
         let userCopy = free(f.output.appendingPathComponent(folder).appendingPathComponent("\(filePrefix)\(code).xlsx"))
         try IssueNote.write(userCopy, head, try noteRows(db, data))
@@ -510,12 +540,14 @@ public enum Issues {
             }
             out.append(LineInput(productId: pid, qtyMain: taken[id]?[Ledger.main] ?? 0,
                                  qtyOffice: taken[id]?[Ledger.office] ?? 0, unitPrice: r["unit_price"],
-                                 note: r["note"] ?? "", qtyBn: taken[id]?[Ledger.bacNinh] ?? 0))
+                                 note: r["note"] ?? "", qtyBn: taken[id]?[Ledger.bacNinh] ?? 0,
+                                 qtyOnline: taken[id]?[Ledger.online] ?? 0))
         }
         let data = Input(date: doc["doc_date"] ?? "", customerName: c?["name"] ?? "", phone: c?["phone"] ?? "",
                          contact: c?["contact"] ?? "", address: c?["address"] ?? "", taxCode: c?["tax_code"] ?? "",
                          email: c?["email"] ?? "", lines: out,
-                         currency: (doc["currency"] as String?) == "CNY" ? "CNY" : "VND", fxRate: doc["fx_rate"])
+                         currency: (doc["currency"] as String?) == "CNY" ? "CNY" : "VND", fxRate: doc["fx_rate"],
+                         online: TextRules.isOnline(doc["code"]), refCode: doc["ref_code"] ?? "")
         return (doc["code"] ?? "", data)
     }
 
@@ -532,6 +564,7 @@ public enum Issues {
         }
         if !problems(input).isEmpty { throw WriteError("Phiếu xuất kho chưa đủ thông tin.") }
         let code: String = doc["code"] ?? ""
+        if TextRules.isOnline(code) != input.online { throw WriteError(t("online.wrong_place")) }
         var moved: [(from: URL, to: URL)] = []
         do {
             let hashes = try removeRows(db, doc)

@@ -295,7 +295,7 @@ public enum Receipts {
 
     public static func customerOrders(_ db: Database, customerId: Int64, limit: Int = 20) throws -> [String] {
         try String.fetchAll(db, sql: """
-            SELECT code FROM documents WHERE kind = 'delivery' AND status = 'active' AND customer_id = ?
+            SELECT code FROM documents WHERE kind = 'delivery' AND NOT is_online(code) AND status = 'active' AND customer_id = ?
             ORDER BY doc_date DESC, id DESC LIMIT ?
             """, arguments: [customerId, limit])
     }
@@ -317,7 +317,7 @@ public enum Receipts {
             var sql = """
                 SELECT l.product_id FROM document_lines l JOIN documents d ON d.id = l.document_id
                 JOIN products p ON p.id = l.product_id
-                WHERE d.kind = 'delivery' AND d.status = 'active' AND p.active = 1 AND d.customer_id = ?
+                WHERE \(Lookup.shopDelivery) AND d.status = 'active' AND p.active = 1 AND d.customer_id = ?
                 """
             var args: StatementArguments = [customerId]
             if !refCode.isEmpty {
@@ -375,7 +375,7 @@ public enum Receipts {
         guard let customerId, let productId else { return nil }
         var base = """
             SELECT l.unit_price FROM document_lines l JOIN documents d ON d.id = l.document_id
-            WHERE d.kind = 'delivery' AND d.status = 'active' AND d.customer_id = ? AND l.product_id = ?
+            WHERE \(Lookup.shopDelivery) AND d.status = 'active' AND d.customer_id = ? AND l.product_id = ?
             AND l.unit_price IS NOT NULL
             """
         let order = " ORDER BY d.doc_date DESC, d.id DESC, l.line_no LIMIT 1"
@@ -397,7 +397,7 @@ public enum Receipts {
                                       on day: String? = nil) throws -> (String, Double?) {
         guard let customerId else { return ("VND", nil) }
         var base = """
-            SELECT d.currency, d.fx_rate FROM documents d WHERE d.kind = 'delivery' AND d.status = 'active'
+            SELECT d.currency, d.fx_rate FROM documents d WHERE \(Lookup.shopDelivery) AND d.status = 'active'
             AND d.customer_id = ?
             """
         let order = " ORDER BY d.doc_date DESC, d.id DESC LIMIT 1"

@@ -73,8 +73,11 @@ public enum Ledger {
     public static let main: Int64 = 1
     public static let office: Int64 = 2  // Văn phòng Hà Nội (Văn phòng until 0.6.6)
     public static let bacNinh: Int64 = 3  // Văn phòng Bắc Ninh (migration 013, 25/11/2026)
-    public static let locations: [Int64] = [main, office, bacNinh]
-    public static let locationCodes: [Int64: String] = [main: "main", office: "office", bacNinh: "office_bn"]
+    public static let online: Int64 = 4  // Kho sàn TMĐT (migration 015, 22/12/2026)
+    /// the shop's own places: what a shop order takes from
+    public static let shopLocations: [Int64] = [main, office, bacNinh]
+    public static let locations: [Int64] = shopLocations + [online]
+    public static let locationCodes: [Int64: String] = [main: "main", office: "office", bacNinh: "office_bn", online: "online"]
 
     static let forward: [String: (String, Double)] = ["delivery": ("delivery_out", -1), "receipt": ("receipt_in", 1)]
     static let reverse: [String: String] = ["delivery": "delivery_reverse", "receipt": "receipt_reverse",
@@ -314,6 +317,10 @@ public enum Ledger {
         guard let doc = try Row.fetchOne(db, sql: "SELECT * FROM documents WHERE id = ?", arguments: [docId]),
               forward[doc["kind"] as String] != nil, locations.contains(locationId) else {
             throw WriteError("Không đổi được nơi lấy hàng của phiếu này.")
+        }
+        // an online order takes from Kho sàn only, a shop order never (receipts may go into any place)
+        if doc["kind"] as String == "delivery", TextRules.isOnline(doc["code"]) != (locationId == online) {
+            throw WriteError(t("online.wrong_place"))
         }
         if try isMixed(db, docId) {
             throw WriteError("Phiếu này lấy hàng ở nhiều nơi: không đổi chung một nơi được. "

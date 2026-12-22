@@ -24,7 +24,8 @@ public struct OrderRow: Equatable {
 
 public enum OrderQueries {
     public static func placeName(_ id: Int64?) -> String {
-        id == StockQueries.office ? "Văn phòng Hà Nội" : id == StockQueries.bacNinh ? "Văn phòng Bắc Ninh" : "Kho tổng"
+        id == StockQueries.office ? "Văn phòng Hà Nội" : id == StockQueries.bacNinh ? "Văn phòng Bắc Ninh"
+            : id == StockQueries.online ? "Kho sàn TMĐT" : "Kho tổng"
     }
 
     public static func statusName(_ status: String) -> String {

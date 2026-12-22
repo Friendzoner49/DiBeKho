@@ -243,7 +243,7 @@ public enum Stats {
                    COUNT(DISTINCT CASE WHEN l.amount IS NULL THEN d.id END) AS unpriced
             FROM document_lines l
             JOIN documents d ON d.id = l.document_id JOIN products p ON p.id = l.product_id
-            WHERE d.kind = 'delivery' AND d.status = 'active' AND d.doc_date BETWEEN ? AND ? AND \(psql) AND \(csql)
+            WHERE \(Lookup.shopDelivery) AND d.status = 'active' AND d.doc_date BETWEEN ? AND ? AND \(psql) AND \(csql)
             """, arguments: StatementArguments(scoped(start, end, pargs, cargs))) else {
             return Money(orders: 0, goods: 0, fees: 0, unpriced: 0, returned: 0, goodsCny: 0, feesCny: 0,
                          returnedCny: 0, approx: 0)
@@ -252,7 +252,7 @@ public enum Stats {
         var feesCny: Double? = nil
         if !f.productScoped, let feeRow = try Row.fetchOne(db, sql: """
             SELECT COALESCE(SUM(CASE WHEN NOT \(cny) THEN d.fee_amount END), 0) AS a,
-                   COALESCE(SUM(CASE WHEN \(cny) THEN d.fee_amount END), 0) AS b FROM documents d WHERE d.kind = 'delivery'
+                   COALESCE(SUM(CASE WHEN \(cny) THEN d.fee_amount END), 0) AS b FROM documents d WHERE \(Lookup.shopDelivery)
             AND d.status = 'active' AND d.doc_date BETWEEN ? AND ? AND \(csql)
             """, arguments: StatementArguments(scoped(start, end, [], cargs))) {
             fees = feeRow["a"]

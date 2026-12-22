@@ -448,8 +448,14 @@ public enum Deliveries {
         return true
     }
 
+    /// A… / W… (shop) or S… / SW… (online): a note made by this system
     static func isIssueCode(_ code: String) -> Bool {
-        code.range(of: #"^\s*[AaWw]\d+\s*$"#, options: .regularExpression) != nil
+        code.range(of: #"^\s*[AaWw]\d+\s*$"#, options: .regularExpression) != nil || TextRules.isOnline(code)
+    }
+
+    /// every line of an online order comes from Kho sàn, whatever the file says
+    static func fromOnline(_ lines: [LedgerLine]) -> [LedgerLine] {
+        lines.map { var l = $0; l.locationId = Ledger.online; l.places = [(Ledger.online, l.qty)]; return l }
     }
 
     static func noteLines(_ db: Database, _ note: DeliveryNote, skipRows: Set<Int> = []) throws -> [LedgerLine] {
@@ -471,14 +477,17 @@ public enum Deliveries {
         lines.map { var l = $0; l.locationId = nil; l.places = []; return l }
     }
 
+    /// every line says its place; a shop note that names Kho sàn is not believed (the app asks)
     static func notePlaces(_ note: DeliveryNote) -> Bool {
-        !note.lines.isEmpty && note.lines.allSatisfy { !$0.places.isEmpty }
+        !note.lines.isEmpty && note.lines.allSatisfy { line in
+            !line.places.isEmpty && !line.places.contains { Int64($0.0) == Ledger.online }
+        }
     }
 
     static func addKnownLines(_ db: Database, _ docId: Int64, _ note: DeliveryNote) throws {
         let rows = Set(try Int.fetchAll(db, sql: "SELECT line_no FROM document_lines WHERE document_id = ?", arguments: [docId]))
         var new = try noteLines(db, note, skipRows: rows)
-        if !notePlaces(note) { new = withoutPlaces(new) }
+        if TextRules.isOnline(note.code) { new = fromOnline(new) } else if !notePlaces(note) { new = withoutPlaces(new) }
         if !new.isEmpty {
             try Ledger.addLines(db, docId: docId, lines: new)
             try Meta.log(db, "delivery_lines_added", "\(note.code): \(new.count)")
@@ -539,17 +548,23 @@ public enum Deliveries {
         if codeNorm.isEmpty { codeNorm = note.codeNorm }
         var locationId: Int64 = prev.flatMap { $0["location_id"] as Int64? } ?? Ledger.main
         var locationSet = prev.map { (($0["location_set"] as Int?) ?? 0) != 0 } ?? false
-        if notePlaces(note) {  // a stock issue note says the place of each line itself: nothing to choose
+        if TextRules.isOnline(note.code) {
+            (locationId, locationSet, lines) = (Ledger.online, true, fromOnline(lines))
+        } else if notePlaces(note) {  // a stock issue note says the place of each line itself: nothing to choose
             let places = Set(note.lines.flatMap { $0.places.map { Int64($0.0) } })
             locationId = places.count == 1 ? places.first! : Ledger.main
             locationSet = true
         } else {
             lines = withoutPlaces(lines)  // some lines only: the note's place
             if let replaces, try Ledger.isMixed(db, replaces) { locationSet = false }  // took from both places, split lost: ask again
+            if locationId == Ledger.online { (locationId, locationSet) = (Ledger.main, false) }  // was an online order
         }
         let docId = try Ledger.insertDocument(db, kind: "delivery", date: note.docDate, lines: lines, code: note.code,
                                               codeNorm: codeNorm, customerId: customerId, sourceFile: rel, sourceHash: h,
                                               locationId: locationId, locationSet: locationSet)
+        if !note.refCode.isEmpty {
+            try db.execute(sql: "UPDATE documents SET ref_code = ? WHERE id = ?", arguments: [note.refCode, docId])
+        }
         for ln in note.lines where try Catalog.isIgnored(db, key: ln.key) {
             try db.execute(sql: "INSERT INTO document_skipped_lines(document_id, key, raw_name) VALUES(?,?,?)",
                            arguments: [docId, ln.key, ln.rawName])

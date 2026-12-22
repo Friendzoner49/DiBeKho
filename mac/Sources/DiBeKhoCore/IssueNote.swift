@@ -23,13 +23,14 @@ public enum IssueNote {
         "contact": "联系人( Người liên hệ )：",
         "date": "送货日期 ( Ngày giao hàng )：",
         "address": "地址( Địa chỉ):  ",
+        "ref_code": "平台订单号 ( Mã đơn trên sàn )： ",  // online orders: stands where MST is
     ]
     static let headers = ["编 号\nSTT", "商 品 全 名\nTên hàng", "规格\nQUY CÁCH ", "数 量\nSố lượng", "单 价\nVND", "金 额\nVND",
                           "备 注\nGhi chú", "货号\nMã hàng", "取货地点\nLấy từ kho"]
     /// a yuan note (the ₫ | ¥ switch on ¥, user 21/11/2026): the signs the reader takes for yuan (issue_note.HEADERS_CNY)
     static let headersCny = Array(headers[0..<4]) + ["单 价\nCNY", "金 额\nCNY"] + Array(headers[6...])
     // 2 was written "Văn phòng 办公室" before 25/11/2026 (one office); the reader still takes that as Hà Nội
-    static let places: [Int64: String] = [1: "Kho tổng 总仓", 2: "Văn phòng Hà Nội 河内办公室", 3: "Văn phòng Bắc Ninh 北宁办公室"]
+    static let places: [Int64: String] = [1: "Kho tổng 总仓", 2: "Văn phòng Hà Nội 河内办公室", 3: "Văn phòng Bắc Ninh 北宁办公室", 4: "Kho sàn TMĐT 电商仓"]
     static let wordsLabel = "总计大写\n (Tổng cộng viết bằng chữ)"
     static let qtyLabel = "页小计 \n( Tổng số lượng ):\n"
     static let signFrom = "送货单位及经手人（盖章）：Người giao hàng"
@@ -80,9 +81,12 @@ public enum IssueNote {
         public var currency = "VND"
         /// a draft order: the title says NHÁP
         public var draft = false
+        /// online order: its number on the marketplace
+        public var refCode = ""
         public init(code: String, date: String, customer: String, phone: String = "", contact: String = "",
                     address: String = "", taxCode: String = "", email: String = "", letterhead: [String] = [],
-                    currency: String = "VND", draft: Bool = false) {
+                    currency: String = "VND", draft: Bool = false, refCode: String = "") {
+            self.refCode = refCode
             self.code = code; self.date = date; self.customer = customer; self.phone = phone
             self.contact = contact; self.address = address; self.taxCode = taxCode; self.email = email
             self.letterhead = letterhead; self.currency = currency; self.draft = draft
@@ -203,7 +207,8 @@ public enum IssueNote {
         put(5, 1, labels["customer"]! + " " + head.customer, style(size: 20, align: "left", font: song))
         put(5, 3, labels["phone"]! + head.phone, style(size: 14, align: "left", wrap: false))
         put(5, 6, labels["code"]! + head.code, style(size: 14, align: "left", font: song))
-        put(6, 3, labels["tax_code"]! + head.taxCode, style(size: 14, align: "left", wrap: false))
+        let extra = TextRules.isOnline(head.code) ? labels["ref_code"]! + head.refCode : labels["tax_code"]! + head.taxCode
+        put(6, 3, extra, style(size: 14, align: "left", wrap: false))
         put(6, 6, labels["email"]! + head.email, style(size: 14, align: "left", font: song))
         put(7, 3, labels["contact"]! + head.contact, style(size: 14, align: "left", wrap: false))
         put(7, 6, labels["date"]! + dmy(head.date), style(size: 14, align: "left", wrap: false, font: song))

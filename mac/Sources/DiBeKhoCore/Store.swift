@@ -31,6 +31,9 @@ public enum Store {
             db.add(function: DatabaseFunction("unaccent", argumentCount: 1, pure: true) { values in
                 TextRules.unaccent(sqlText(values[0]))
             })
+            db.add(function: DatabaseFunction("is_online", argumentCount: 1, pure: true) { values in
+                TextRules.isOnline(sqlText(values[0]))
+            })
             db.add(function: DatabaseFunction("matches_words", argumentCount: 2, pure: true) { values in
                 TextRules.matchesWords(sqlText(values[0]) ?? "", sqlText(values[1]) ?? "")
             })
