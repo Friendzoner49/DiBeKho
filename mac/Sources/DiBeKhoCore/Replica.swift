@@ -313,8 +313,17 @@ public enum Replica {
         for t in SyncSchema.tables.reversed() {
             for r in rows[t.name] ?? [] where r["deleted"]?.isTrue ?? false { try delete(db, t, r) }
         }
+        // a note deleted in the cloud that still has live movements keeps them and comes along as a replaced one
+        // (replica.apply, 22/12/2026)
+        let moved = Set((rows["stock_movements"] ?? []).filter { !($0["deleted"]?.isTrue ?? false) }.compactMap { $0["document_id"]?.string })
         for t in SyncSchema.tables {
             var live = (rows[t.name] ?? []).filter { !($0["deleted"]?.isTrue ?? false) }
+            if t.name == "documents" {
+                for var r in rows[t.name] ?? [] where (r["deleted"]?.isTrue ?? false) && moved.contains(r["id"]?.string ?? "") {
+                    r["status"] = .text("replaced")
+                    live.append(r)
+                }
+            }
             if t.name == "documents" {
                 // closed versions first (replica.apply): a new active version of an order must not land while the old one
                 // is still active here (ux_documents_active_delivery; 04/12/2026). Stable, as Python's sort.
@@ -332,6 +341,9 @@ public enum Replica {
             return
         }
         if let uid = r["id"]?.string, let local = try localFor(db, t.name, uid) {
+            if t.name == "documents", try Row.fetchOne(db, sql: "SELECT 1 FROM stock_movements WHERE document_id = ?", arguments: [local]) != nil {
+                return  // its movements still count (see apply): the note stays with them
+            }
             try db.execute(sql: "DELETE FROM \(t.name) WHERE \(keyColumn(t)) = ?", arguments: [local])
         }
     }

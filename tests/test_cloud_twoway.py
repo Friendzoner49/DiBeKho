@@ -106,6 +106,19 @@ def test_receipts_made_offline_on_both_machines_get_different_codes(tmp_path, cl
     assert _by_code(a)[("SP001", stock.MAIN)] == 50 + 5 + 7
 
 
+def test_movements_left_under_a_deleted_note_reach_a_new_machine(tmp_path, cloud):
+    """Cloud order 150 (22/12/2026): the note deleted, some of its movements still live. They count in the stock
+    everywhere, so a new machine takes them with their note instead of failing."""
+    a, _ = _two(tmp_path, cloud)
+    cloud.session.query("update public.documents set deleted = true where kind = 'receipt'")
+    cloud.session.query("update public.document_lines set deleted = true")
+    c = _machine(tmp_path, "c")
+    _sync(c, cloud, "C")
+    assert _by_code(c) == _by_code(a)
+    assert c.execute("SELECT status FROM documents").fetchone()[0] == "replaced"
+    assert replica.pending(c)[0] == {t: [] for t in replica.BY_NAME}
+
+
 def test_online_orders_made_offline_on_both_machines_stay_online(tmp_path, cloud):
     """Both make 'S1': whatever the sync renames, neither becomes shop revenue or leaves Kho sàn."""
     a, b = _two(tmp_path, cloud)

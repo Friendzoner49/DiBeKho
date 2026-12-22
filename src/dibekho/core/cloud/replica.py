@@ -156,9 +156,14 @@ def apply(conn, rows: dict[str, list[dict]]) -> None:
             for r in rows.get(t.name, []):
                 if r.get("deleted"):
                     _delete(conn, t, r)
+        # A note deleted in the cloud that still has live movements (order 150, 22/12/2026: an old app deleted a
+        # replaced note but not its reversals). Those movements count in the stock everywhere, and the counts made since
+        # took them in: a new machine writes them too, with their note as a replaced one, instead of failing.
+        moved = {r["document_id"] for r in rows.get("stock_movements", []) if not r.get("deleted")}
         for t in SYNCED:
             live = [r for r in rows.get(t.name, []) if not r.get("deleted")]
             if t.name == "documents":
+                live += [dict(r, status="replaced") for r in rows.get(t.name, []) if r.get("deleted") and r["id"] in moved]
                 # closed versions first: a note read again elsewhere has a new active version with the same order code,
                 # and the old one may come after it in the pull (written again later): while it is still active here the
                 # new one breaks the one-active-note-per-order rule (ux_documents_active_delivery; 04/12/2026)
@@ -173,6 +178,9 @@ def _delete(conn, t: SyncTable, r: dict) -> None:
         conn.execute(f"DELETE FROM {t.name} WHERE {t.key} = ?", (r[t.key],))
         return
     local = local_for(conn, t.name, r["id"])
+    if local is not None and t.name == "documents" and \
+            conn.execute("SELECT 1 FROM stock_movements WHERE document_id = ?", (local,)).fetchone():
+        return  # its movements still count (see apply): the note stays with them
     if local is not None:
         conn.execute(f"DELETE FROM {t.name} WHERE {'rowid' if t.key == 'rowid' else t.key} = ?", (local,))
 
