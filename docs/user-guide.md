@@ -169,7 +169,7 @@ The **₫ | ¥** switch is at the bottom left. Click **¥**: every amount in the
 
 ---
 
-### 3.7. Marketplace orders (the «Online sales» tab, Mac app only for now)
+### 3.7. Marketplace orders (the «Online sales» tab, Mac app and web page; not yet in the Windows app)
 
 Orders from Shopee, TikTok Shop, Lazada… are kept apart. Goods come from the **Online warehouse**, a place of its own like an office. Their money is **not** added to the shop's revenue, order count or customers.
 
@@ -179,6 +179,8 @@ Orders from Shopee, TikTok Shop, Lazada… are kept apart. Goods come from the *
 1. Pick the **Marketplace** (or type another) and type the **Marketplace order no.**
 2. Pick the products, type the quantity in **Take from Online warehouse** and the price (filled from the latest online order).
 3. Press **Save**. The Online warehouse stock goes down and an Excel file is written. Orders are numbered **S1, S2…**
+
+**On the web page** (shown in Vietnamese or Chinese): the form button reads **Tạo file phiếu xuất** (when editing: **Lưu phiếu đã sửa**), orders are numbered **SW…**, and an order cannot be cancelled there (cancel in the app). A staff account only makes the file: stock goes down once the file is put in the main computer’s delivery-note folder.
 
 **Change or cancel:** open the order, then **Edit online order…** or cancel it.
 

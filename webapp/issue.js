@@ -130,7 +130,7 @@ function openIssueForm(editDoc = null, draft = null, online = false) {
   const title = issueOnline ? (issueEdit ? tr("online.edit_title", { code: editDoc.code }) : tr("online.title"))
     : issueEdit ? tr("issue.edit_title", { code: editDoc.code })
     : issueDraft ? tr("issue.draft_title", { code: issueDraft.code }) : tr("issue.title");
-  const hint = issueOnline ? (issueEdit ? tr("online.edit_hint", { code: editDoc.code }) : tr("online.form_hint"))
+  const hint = issueOnline ? (issueEdit ? tr("online.edit_hint", { code: editDoc.code }) : tr(isOwner() ? "online.form_hint" : "online.form_hint_staff"))
     : issueEdit ? tr("issue.edit_hint", { code: editDoc.code })
     : issueDraft ? tr("issue.draft_hint", { code: issueDraft.code }) : tr("issue.hint");
   const shopOnly = issueOnline ? " hidden" : "";  // an online order has no phone, address, MST or e-mail
@@ -469,7 +469,7 @@ async function saveIssue() {
     (r.amount !== null ? ` · ${both(r.amount)}` : "")).join("\n");
   const fresh = f.lines.some((ln) => ln.new) ? `\n\n${tr(isOwner() ? "issue.confirm_new" : "issue.confirm_new_staff")}` : "";
   const changed = issueEdit ? `${issueChanges(f)}\n\n${tr("changes.after")}\n` : "";  // first what the edit changes, then the whole note
-  if (!confirm(`${changed}${issueEdit ? tr(f.online ? "online.confirm_edit" : "issue.confirm_edit", { code: issueEdit.doc.code, customer: f.customer }) : tr(f.online ? "online.confirm" : "issue.confirm", { customer: f.customer })}\n\n${summary}\n\n${tr("issue.total", { money: both(total) })}${fresh}`)) return false;
+  if (!confirm(`${changed}${issueEdit ? tr(f.online ? "online.confirm_edit" : "issue.confirm_edit", { code: issueEdit.doc.code, customer: f.customer }) : tr(f.online ? (isOwner() ? "online.confirm" : "online.confirm_staff") : "issue.confirm", { customer: f.customer })}\n\n${summary}\n\n${tr("issue.total", { money: both(total) })}${fresh}`)) return false;
   let code;
   if (issueEdit) {
     // a note corrected (cloud 021): the old one is deleted and this one recorded with the same code, in one go

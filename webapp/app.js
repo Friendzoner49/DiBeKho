@@ -860,6 +860,13 @@ function renderOnline() {
   const live = items.filter((d) => d.status === "active");
   const total = (cny) => live.filter((d) => isCny(d) === cny).reduce((a, d) => a + sum(d), 0);
   $("online-count").textContent = tr("online.count", { count: live.length, vnd: fmtVnd(total(false)), cny: fmtCny(total(true)) });
+  if (ownerPhone()) {  // the whole table does not fit a phone: the money would be off screen
+    $("online-table").innerHTML = items.length ? `<section class="panel"><ul class="lines">` + items.map((d) =>
+      `<li class="click" data-open="${esc(d.id)}"><div class="line-main"><span class="line-name">${esc([d.code, who(d)].join(" · "))}</span>` +
+      `<span class="line-sub">${esc([d.doc_date, d.ref_code, d.status === "active" ? "" : statusName(d.status)].filter(Boolean).join(" · "))}</span></div>` +
+      `<b class="line-fig">${esc(fmtNative(sum(d), d))}</b></li>`).join("") + `</ul></section>` : `<p class="hint dash-empty">${esc(tr("online.none"))}</p>`;
+    return;
+  }
   buildTable("online-table", [
     { label: tr("col.date"), get: (d) => d.doc_date }, { label: tr("col.order_code"), get: (d) => d.code },
     { label: tr("online.platform"), get: who }, { label: tr("online.ref"), get: (d) => d.ref_code || "" },
@@ -1041,6 +1048,7 @@ $("orders-filter").addEventListener("input", renderOrders);
 $("orders-closed").addEventListener("change", renderOrders);
 $("online-filter").addEventListener("input", renderOnline);
 $("online-closed").addEventListener("change", renderOnline);
+$("online-table").addEventListener("click", (e) => { const li = e.target.closest("[data-open]"); if (li) showOrder(li.dataset.open); });
 $("online-new").addEventListener("click", () => { if (canMakeIssue()) openIssueForm(null, null, true); });
 $("orders-currency").addEventListener("change", renderOrders);
 $("customers-filter").addEventListener("input", renderCustomers);

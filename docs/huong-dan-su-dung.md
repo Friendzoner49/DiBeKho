@@ -169,7 +169,7 @@ App tạo file Excel `output/phieu-xuat/PhieuXuat_A160.xlsx` để in hoặc g�
 
 ---
 
-### 3.7. Bán online trên sàn (tab Bán online, hiện chỉ có ở bản Mac)
+### 3.7. Bán online trên sàn (tab Bán online, bản Mac và trang web; bản Windows chưa có)
 
 Đơn trên Shopee, TikTok Shop, Lazada… được ghi riêng. Hàng lấy ở **Kho sàn TMĐT**, một nơi chứa riêng như văn phòng. Tiền của đơn online **không** cộng vào doanh thu, số đơn hay khách hàng của cửa hàng.
 
@@ -179,6 +179,8 @@ App tạo file Excel `output/phieu-xuat/PhieuXuat_A160.xlsx` để in hoặc g�
 1. Chọn **Sàn** (hoặc gõ tên khác), gõ **Mã đơn trên sàn**.
 2. Chọn mặt hàng, gõ số ở cột **Lấy ở Kho sàn TMĐT** và đơn giá (giá tự điền theo đơn online gần nhất).
 3. Bấm **Lưu phiếu**. App trừ tồn Kho sàn và tạo file Excel. Đơn có mã **S1, S2…**
+
+**Trên trang web:** nút trong form là **Tạo file phiếu xuất** (sửa: **Lưu phiếu đã sửa**), đơn có mã **SW…**, và không huỷ được đơn (huỷ trên app). Tài khoản nhân viên chỉ tạo file: bỏ file vào thư mục phiếu giao hàng của máy chính thì mới trừ tồn.
 
 **Sửa hoặc huỷ:** mở đơn, bấm **Sửa đơn online…** hoặc **Huỷ phiếu**.
 
