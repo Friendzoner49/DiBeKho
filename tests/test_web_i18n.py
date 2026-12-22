@@ -54,7 +54,10 @@ def test_both_languages_have_the_same_keys(text):
 def test_every_key_the_page_uses_exists(text):
     used = set()
     for path in SCRIPTS:
-        used |= set(re.findall(r"""\btr\(\s*["']([\w.]+)["']""", path.read_text(encoding="utf-8")))
+        code = path.read_text(encoding="utf-8")
+        used |= set(re.findall(r"""\btr\(\s*["']([\w.]+)["']""", code))
+        for call in re.findall(r"\btr\(((?:[^()]|\((?:[^()]|\([^()]*\))*\))*)\)", code):  # tr(online ? "a.b" : "c.d")
+            used |= set(re.findall(r"""[?:]\s*["']([a-z]+\.\w+)["']""", call))
     page = (WEB / "index.html").read_text(encoding="utf-8")
     used |= set(re.findall(r'data-i18n(?:-ph|-title)?="([\w.]+)"', page))
     for prefix, values in DYNAMIC.items():
