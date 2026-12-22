@@ -19,7 +19,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from dibekho import db  # noqa: E402
 from dibekho.core import catalog, stock  # noqa: E402
-from dibekho.core.text import matches_words, unaccent  # noqa: E402
+from dibekho.core.text import is_online, matches_words, unaccent  # noqa: E402
 from dibekho.excel.catalog_sheet import CatalogItem  # noqa: E402
 from note_lines import swift_str  # noqa: E402
 
@@ -32,6 +32,7 @@ conn = sqlite3.connect(":memory:", isolation_level=None)
 conn.row_factory = sqlite3.Row
 conn.execute("PRAGMA foreign_keys = ON")
 conn.create_function("unaccent", 1, unaccent, deterministic=True)
+conn.create_function("is_online", 1, is_online, deterministic=True)
 conn.create_function("matches_words", 2, lambda n, h: matches_words(n or "", h or ""), deterministic=True)
 db.migrate(conn)
 for statement in db._split_sql(SHOP):

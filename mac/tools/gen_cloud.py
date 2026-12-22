@@ -25,7 +25,7 @@ sys.path.insert(0, str(SRC / "src"))
 
 from dibekho import db  # noqa: E402
 from dibekho.core.cloud import replica, twoway  # noqa: E402
-from dibekho.core.text import matches_words, unaccent  # noqa: E402
+from dibekho.core.text import is_online, matches_words, unaccent  # noqa: E402
 from dibekho.db import sync_schema  # noqa: E402
 
 commit = subprocess.run(["git", "-C", str(SRC), "log", "-1", "--format=%h"], capture_output=True, text=True).stdout.strip()
@@ -81,6 +81,7 @@ def build():
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
     conn.create_function("unaccent", 1, unaccent, deterministic=True)
+    conn.create_function("is_online", 1, is_online, deterministic=True)
     conn.create_function("matches_words", 2, lambda n, h: matches_words(n or "", h or ""), deterministic=True)
     db.migrate(conn)
     for statement in db._split_sql(SHOP):

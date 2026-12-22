@@ -219,7 +219,7 @@ def test_the_count_page_shows_the_three_places_and_saves_only_the_cells_typed(ap
     assert not hasattr(count, "place")
     tab = count.table
     row = lambda pid: next(r for r in range(tab.rowCount()) if tab.item(r, 0).data(count_mod.Qt.UserRole) == pid)  # noqa: E731
-    assert tab.columnCount() == 13  # 2 names, Quy cách, 3 places x (app, counted, diff), the note
+    assert tab.columnCount() == 16  # 2 names, Quy cách, 4 places x (app, counted, diff), the note
     assert tab.item(row(paint), count_mod.SPEC_COL).text() == "20KG/thùng"
     main_app, main_count, main_diff = count_mod.PLACE_COLS[MAIN]
     bn_app, bn_count, bn_diff = count_mod.PLACE_COLS[BAC_NINH]
