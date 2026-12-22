@@ -136,7 +136,8 @@ struct PendingPage: View {
                 HStack {
                     cell(d.code, 90); cell(dmy(d.docDate), 90); cell(d.customer, 220)
                     cell(String(d.lineCount), 60, alignRight: true); cell(Format.quantity(d.totalQty), 90, alignRight: true)
-                    LocationPicker(selection: Binding(get: { places[d.id] ?? Ledger.main }, set: { places[d.id] = $0 }))
+                    LocationPicker(selection: Binding(get: { places[d.id] ?? Ledger.main }, set: { places[d.id] = $0 }),
+                                   places: Ledger.shopLocations)
                 }
             }
             Button { savePlaces() } label: { Text(t("pending.places_save")).bold() }

@@ -124,16 +124,23 @@ enum Details {
         var emphasis: [Int: DetailData.Emphasis] = [:]
         if status != "active" { emphasis[1] = .alert }
         var link: (row: Int, id: Int64)?
+        let online = kind == "delivery" && TextRules.isOnline(code)
         if kind == "delivery" {
             if let customerId {
                 link = (info.count, customerId)
-                info.append((t("col.customer"), text(head, "customer_name")))
+                info.append((t(online ? "online.platform" : "col.customer"), text(head, "customer_name")))
             }
-            info += [(t("col.contact"), text(head, "contact")), (t("col.phone"), text(head, "phone")),
-                     (t("col.address"), text(head, "address"))]
+            if online {
+                info.append((t("online.ref"), text(head, "ref_code")))
+            } else {
+                info += [(t("col.contact"), text(head, "contact")), (t("col.phone"), text(head, "phone")),
+                         (t("col.address"), text(head, "address"))]
+            }
         }
         let mixed = try kind == "delivery" && Ledger.isMixed(db, id)
-        if mixed {
+        if online {
+            // always Kho sàn: nothing to show or choose
+        } else if mixed {
             info.append((t("loc.taken_from"), t("loc.both")))
         } else if kind == "delivery" {
             info.append((t("loc.taken_from"), DetailData.placeMarker))
@@ -397,9 +404,11 @@ enum Details {
             (t("col.code"), text(p, "code")), (t("col.name_zh"), text(p, "name_zh")),
             (t("col.category"), text(p, "category")),
             (t("col.stock"), "\(Format.quantity(number(p, "stock"))) \(unit)"),
-            (t("prod.places"), t("prod.places_value", ["main": Format.quantity(number(p, "stock_main")),
-                                                       "office": Format.quantity(number(p, "stock_office")),
-                                                       "bn": Format.quantity(number(p, "stock_bn")), "unit": unit])),
+            (t("prod.places"), t("prod.places_value_4", ["main": Format.quantity(number(p, "stock_main")),
+                                                         "office": Format.quantity(number(p, "stock_office")),
+                                                         "bn": Format.quantity(number(p, "stock_bn")),
+                                                         "online": Format.quantity(number(p, "stock_online")),
+                                                         "unit": unit])),
         ]
         var emphasis: [Int: DetailData.Emphasis] = [3: .big]
         if !text(p, "stock_note").isEmpty {

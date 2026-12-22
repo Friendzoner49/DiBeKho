@@ -92,6 +92,7 @@ struct ContentView: View {
         case .search: SearchPage(model: model)
         case .receipts: ReceiptPage(model: model)
         case .count: CountPage(model: model)
+        case .online: OrdersPage(model: model, online: true)
         case .settings: SettingsPage(model: model)
         }
     }
@@ -162,6 +163,7 @@ struct StockPage: View {
         columns.append(Column(title: t("loc.main"), width: 80, numeric: true))
         columns.append(Column(title: t("loc.office"), width: 80, numeric: true))
         columns.append(Column(title: t("loc.office_bn"), width: 80, numeric: true))
+        columns.append(Column(title: t("loc.online"), width: 80, numeric: true))
         columns.append(Column(title: t("col.last_out"), width: 100))
         let cells: [[String]] = rows.map { r -> [String] in
             var out = [r.code, r.nameVi, r.nameZh, r.spec, r.variant, r.category, r.unit, Format.quantity(r.stock)]
@@ -170,12 +172,12 @@ struct StockPage: View {
                 out.append(CostPrefs.cell(Costs.amount(r.stock, price?.cost), price?.currency ?? ""))
             }
             out += [r.stockNote, Format.quantity(r.stockMain), Format.quantity(r.stockOffice),
-                    Format.quantity(r.stockBn), Format.date(r.lastOut)]
+                    Format.quantity(r.stockBn), Format.quantity(r.stockOnline), Format.date(r.lastOut)]
             return out
         }
         _ = model.version
         return VStack(alignment: .leading, spacing: 6) {
-            PageHeader(title: t("nav.stock"), hint: t("stock.hint"))
+            PageHeader(title: t("nav.stock"), hint: t("stock.hint_4"))
             HStack {
                 ClearableField(placeholder: t("stock.filter"), text: $model.filter)
                 Text(t("col.category") + ":")
@@ -598,7 +600,7 @@ struct DetailView: View {
     private var placePicker: some View {
         HStack {
             Picker("", selection: Binding(get: { place }, set: { changePlace($0) })) {
-                ForEach(Ledger.locations, id: \.self) { Text(UI.locationName($0)).tag($0) }
+                ForEach(Ledger.shopLocations, id: \.self) { Text(UI.locationName($0)).tag($0) }
             }
             .labelsHidden()
             .frame(width: 200 * UI.scale)
@@ -685,10 +687,11 @@ struct DetailView: View {
                     .help(t("transfer.edit_tip"))
                 }
                 if Issues.canEdit(kind: data.docKind, status: data.docStatus, code: data.docCode) {
-                    Button(t("issue.edit_btn")) {
+                    let online = TextRules.isOnline(data.docCode)
+                    Button(t(online ? "online.edit_btn" : "issue.edit_btn")) {
                         IssueForm.open(model, docId: id) { box.close() }
                     }
-                    .help(t("issue.edit_tip"))
+                    .help(t(online ? "online.edit_tip" : "issue.edit_tip"))
                 }
                 Button(t("btn.cancel_doc")) { cancel(id) }
             }

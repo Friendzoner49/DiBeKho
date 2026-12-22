@@ -13,12 +13,15 @@ import UniformTypeIdentifiers
 /// yuan, the file in yuan (CNY); a note being edited keeps its own currency.
 /// Đơn nháp (customer's request 21/11/2026): «Lưu nháp» writes the file only (NHÁP in the title, Issues.saveDraft);
 /// «Xuất từ phiếu nháp…» opens a draft file in a fresh window, whose «Lưu phiếu» makes the real note.
+/// An online order (22/12/2026, «Tạo đơn online…») is the same window: the customer box is the marketplace, plus the
+/// order's number there; the goods come from Kho sàn only; no phone / address boxes and no drafts.
 @MainActor
 enum IssueForm {
     /// docId: a recorded note (A… / W…) being corrected, with its own code (customer's request 19/11/2026);
     /// draft: a draft order file opened again (Xuất từ phiếu nháp…)
     /// saved: called once the note is recorded (never when the window is cancelled)
-    static func open(_ model: AppModel, docId: Int64? = nil, draft: URL? = nil, saved: (() -> Void)? = nil) {
+    static func open(_ model: AppModel, docId: Int64? = nil, draft: URL? = nil, online: Bool = false,
+                     saved: (() -> Void)? = nil) {
         guard model.writable else { return UI.error(Texts.notOpen) }
         var code = "", old: Issues.Input?, draftCode = "", draftData: Issues.Input?
         if let docId {
@@ -34,12 +37,13 @@ enum IssueForm {
         }
         // opened on the next turn of the run loop: a modal loop started inside the button's own click handling
         // can leave the new window's buttons (Hủy bỏ, Lưu phiếu) dead
-        let title = docId != nil ? t("issue.edit_title", ["code": code])
-            : draftData != nil ? t("issue.draft_title", ["code": draftCode]) : t("issue.title")
+        let online = old?.online ?? online
+        let title = docId != nil ? t(online ? "online.edit_title" : "issue.edit_title", ["code": code])
+            : draftData != nil ? t("issue.draft_title", ["code": draftCode]) : t(online ? "online.title" : "issue.title")
         UI.later {
             let done = Windows.show(title, width: 1400, height: 760, modal: true) { _ in
                 IssueFormView(model: model, editDoc: docId, editCode: code, old: old, draftURL: draftData == nil ? nil : draft,
-                              draftCode: draftCode, draftData: draftData)
+                              draftCode: draftCode, draftData: draftData, online: online)
             }
             if done { saved?() }
         }
@@ -53,6 +57,7 @@ struct IssueFormRow: Identifiable {
     var main = ""
     var office = ""
     var bn = ""  // Văn phòng Bắc Ninh
+    var market = ""  // Kho sàn TMĐT (online orders)
     var price = ""
     /// typed by the user: the app no longer fills it in
     var priceTyped = false
@@ -61,8 +66,11 @@ struct IssueFormRow: Identifiable {
     var mainValue: Double { max(0, pythonRound2(parseNumber(main) ?? 0)) }
     var officeValue: Double { max(0, pythonRound2(parseNumber(office) ?? 0)) }
     var bnValue: Double { max(0, pythonRound2(parseNumber(bn) ?? 0)) }
-    var qty: Double { mainValue + officeValue + bnValue }
-    func value(_ place: Int64) -> Double { place == Ledger.main ? mainValue : place == Ledger.office ? officeValue : bnValue }
+    var marketValue: Double { max(0, pythonRound2(parseNumber(market) ?? 0)) }
+    var qty: Double { mainValue + officeValue + bnValue + marketValue }
+    func value(_ place: Int64) -> Double {
+        place == Ledger.main ? mainValue : place == Ledger.office ? officeValue : place == Ledger.bacNinh ? bnValue : marketValue
+    }
     var priceValue: Double? {
         guard let v = IssueFormView.parsePrice(price), v > 0 else { return nil }
         return pythonRound2(v)
@@ -79,6 +87,7 @@ struct IssueFormView: View {
     var draftURL: URL? = nil
     var draftCode = ""
     var draftData: Issues.Input? = nil
+    var online = false
     @EnvironmentObject var box: WindowBox
 
     @State private var date = Dates.today
@@ -88,6 +97,8 @@ struct IssueFormView: View {
     @State private var address = ""
     @State private var taxCode = ""
     @State private var email = ""
+    @State private var refCode = ""
+    @State private var platforms: [String] = []
     @State private var customers: [Issues.CustomerChoice] = []
     /// the old customer whose details are in the boxes (typedCustomer)
     @State private var filledFrom: Issues.CustomerChoice?
@@ -104,6 +115,8 @@ struct IssueFormView: View {
     @State private var openedRate: Double? = FX.rate?.vndPerCny
 
     static let startRows = 3
+
+    private var places: [Int64] { online ? [Ledger.online] : Ledger.shopLocations }
 
     /// a yuan note: new while the switch showed yuan, or an edited note recorded in yuan
     private var cny: Bool { (old ?? draftData).map { $0.currency == "CNY" } ?? openedInCny }
@@ -140,16 +153,27 @@ struct IssueFormView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(editDoc != nil ? t("issue.edit_title", ["code": editCode])
-                 : draftData != nil ? t("issue.draft_title", ["code": draftCode]) : t("issue.title"))
+            Text(editDoc != nil ? t(online ? "online.edit_title" : "issue.edit_title", ["code": editCode])
+                 : draftData != nil ? t("issue.draft_title", ["code": draftCode]) : t(online ? "online.title" : "issue.title"))
                 .font(.system(size: UI.baseSize + 5, weight: .bold))
-            Hint(editDoc != nil ? t("issue.edit_hint", ["code": editCode])
-                 : draftData != nil ? t("issue.draft_hint", ["code": draftCode]) : t("issue.hint"))
+            Hint(editDoc != nil ? t(online ? "online.edit_hint" : "issue.edit_hint", ["code": editCode])
+                 : draftData != nil ? t("issue.draft_hint", ["code": draftCode]) : t(online ? "online.form_hint" : "issue.hint"))
             Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 6) {
                 GridRow {
                     Text(t("issue.date") + ":")
                     DateBox(iso: $date)
                 }
+                if online {
+                    GridRow {
+                        Text(t("online.platform") + ":")
+                        ComboField(text: Binding(get: { customerText }, set: { typedPlatform($0) }),
+                                   placeholder: t("online.platform_placeholder"), items: platforms, suggests: true)
+                    }
+                    GridRow {
+                        Text(t("online.ref") + ":")
+                        TextField("", text: $refCode).textFieldStyle(.roundedBorder)
+                    }
+                } else {
                 GridRow {
                     Text(t("issue.customer") + ":")
                     HStack {
@@ -179,6 +203,7 @@ struct IssueFormView: View {
                     Text(t("col.email") + ":")
                     TextField("", text: $email).textFieldStyle(.roundedBorder)
                 }
+                }
             }
             if cny { Hint(t("issue.cny_hint", ["rate": vndPerCny.map { Format.dong($0.rounded()) } ?? "—"])) }
             Text(t("issue.step_lines"))
@@ -192,7 +217,7 @@ struct IssueFormView: View {
                                          "qty": Format.quantity(filled.reduce(0) { $0 + $1.qty }), "money": moneyText(money)]))
             }
             HStack {
-                if editDoc == nil {  // draft orders: count in neither stock nor revenue
+                if editDoc == nil && !online {  // draft orders: count in neither stock nor revenue
                     Button(t("issue.from_draft")) { pickDraft() }.help(t("issue.from_draft_tip"))
                     Button(t("issue.save_draft")) { saveDraft() }.help(t("issue.save_draft_tip"))
                 }
@@ -212,11 +237,15 @@ struct IssueFormView: View {
         /// the two offices' 'Đang có' / 'Lấy ở' columns: 'Văn phòng Bắc Ninh' fits on one line (issue_form.py, 25/11/2026)
         static let office: CGFloat = 128
         static let price: CGFloat = 120, amount: CGFloat = 110, note: CGFloat = 130, remove: CGFloat = 44
-        static var all: CGFloat { FormTable.numberWidth + 200 * UI.scale + spec + unit + have + take + 4 * office + price + amount + note + remove + 12 }
+        /// the columns of the places after the first one: two for each
+        static func all(_ places: Int) -> CGFloat {
+            FormTable.numberWidth + 200 * UI.scale + spec + unit + have + take + CGFloat(2 * (places - 1)) * office
+                + price + amount + note + remove + 12
+        }
     }
 
     private var lines: some View {
-        FormTableBox(minWidth: W.all) { grid }
+        FormTableBox(minWidth: W.all(places.count)) { grid }
     }
 
     private var grid: some View {
@@ -226,12 +255,10 @@ struct IssueFormView: View {
                     Text(t("col.product")).formHeader(nil)
                     Text(t("col.spec")).formHeader(W.spec)
                     Text(t("col.unit")).formHeader(W.unit)
-                    Text(t("issue.have", ["place": t("loc.main")])).formHeader(W.have)
-                    Text(t("issue.take", ["place": t("loc.main")])).formHeader(W.take)
-                    Text(t("issue.have", ["place": t("loc.office")])).formHeader(W.office)
-                    Text(t("issue.take", ["place": t("loc.office")])).formHeader(W.office)
-                    Text(t("issue.have", ["place": t("loc.office_bn")])).formHeader(W.office)
-                    Text(t("issue.take", ["place": t("loc.office_bn")])).formHeader(W.office)
+                    ForEach(Array(places.enumerated()), id: \.element) { i, place in
+                        Text(t("issue.have", ["place": UI.locationName(place)])).formHeader(i == 0 ? W.have : W.office)
+                        Text(t("issue.take", ["place": UI.locationName(place)])).formHeader(i == 0 ? W.take : W.office)
+                    }
                     Text(t(cny ? "issue.price_cny" : "issue.price")).formHeader(W.price)
                     Text(t(cny ? "issue.amount_cny" : "issue.amount")).formHeader(W.amount)
                     Text(t("col.note")).formHeader(W.note)
@@ -258,30 +285,40 @@ struct IssueFormView: View {
                         .formCell(nil, padded: false)
                         Text(spec(row)).lineLimit(1).formCell(W.spec, grey: true)
                         Text(unit(row)).lineLimit(1).formCell(W.unit, grey: true)
-                        Text(haveText(row, Ledger.main)).foregroundColor(over(row, Ledger.main) ? Color.red : .primary)
-                            .formCell(W.have, .trailing, grey: true)
-                        StepField(text: $row.main, focus: $focus, cell: FormCell(row: row.id, box: 0),
-                                  onEnter: { focus = FormCell(row: row.id, box: 1) }).formCell(W.take, padded: false)
-                        Text(haveText(row, Ledger.office)).foregroundColor(over(row, Ledger.office) ? Color.red : .primary)
-                            .formCell(W.office, .trailing, grey: true)
-                        StepField(text: $row.office, focus: $focus, cell: FormCell(row: row.id, box: 1),
-                                  onEnter: { focus = FormCell(row: row.id, box: 2) }).formCell(W.office, padded: false)
-                        Text(haveText(row, Ledger.bacNinh)).foregroundColor(over(row, Ledger.bacNinh) ? Color.red : .primary)
-                            .formCell(W.office, .trailing, grey: true)
-                        StepField(text: $row.bn, focus: $focus, cell: FormCell(row: row.id, box: 2),
-                                  onEnter: { focus = FormCell(row: row.id, box: 3) }).formCell(W.office, padded: false)
+                        placeCells($row)
                         StepField(text: Binding(get: { row.price }, set: { row.price = $0; row.priceTyped = true }),
                                   parse: { Self.parsePrice($0) }, thousandsDots: true,
-                                  focus: $focus, cell: FormCell(row: row.id, box: 3),
-                                  onEnter: { focus = FormCell(row: row.id, box: 4) })
+                                  focus: $focus, cell: FormCell(row: row.id, box: places.count),
+                                  onEnter: { focus = FormCell(row: row.id, box: places.count + 1) })
                             .formCell(W.price, padded: false)
                         Text(amountText(row)).lineLimit(1).formCell(W.amount, .trailing, grey: true)
                         TextField("", text: $row.note).textFieldStyle(.roundedBorder)
-                            .focused($focus, equals: FormCell(row: row.id, box: 4)).formCell(W.note, padded: false)
+                            .focused($focus, equals: FormCell(row: row.id, box: places.count + 1)).formCell(W.note, padded: false)
                         Button("✕") { remove(row.id) }.help(t("receipt_form.remove_row")).formCell(W.remove, .center, padded: false)
                     }
                 }
             }
+    }
+
+    /// for each place what it has and what is taken from it; focus boxes: one per place, then the price, then the note
+    private func placeCells(_ row: Binding<IssueFormRow>) -> some View {
+        ForEach(Array(places.enumerated()), id: \.element) { i, place in
+            Text(haveText(row.wrappedValue, place))
+                .foregroundColor(over(row.wrappedValue, place) ? Color.red : .primary)
+                .formCell(i == 0 ? W.have : W.office, .trailing, grey: true)
+            StepField(text: taken(row, place), focus: $focus, cell: FormCell(row: row.wrappedValue.id, box: i),
+                      onEnter: { focus = FormCell(row: row.wrappedValue.id, box: i + 1) })
+                .formCell(i == 0 ? W.take : W.office, padded: false)
+        }
+    }
+
+    private func taken(_ row: Binding<IssueFormRow>, _ place: Int64) -> Binding<String> {
+        switch place {
+        case Ledger.main: return row.main
+        case Ledger.office: return row.office
+        case Ledger.bacNinh: return row.bn
+        default: return row.market
+        }
     }
 
     private func label(_ row: IssueFormRow) -> String {
@@ -364,7 +401,9 @@ struct IssueFormView: View {
         guard !rows[i].priceTyped, let pid = rows[i].productId else { return }
         let name = customerName()
         let currency = cny ? "CNY" : "VND", rate = vndPerCny
-        let price = model.read { try Issues.lastPrice($0, customerName: name, productId: pid, currency: currency, vndPerCny: rate) } ?? nil
+        let isOnline = online
+        let price = model.read { try Issues.lastPrice($0, customerName: name, productId: pid, currency: currency, vndPerCny: rate,
+                                                      online: isOnline) } ?? nil
         rows[i].price = price.map { Self.plain($0) } ?? ""
     }
 
@@ -377,8 +416,16 @@ struct IssueFormView: View {
 
     /// the name as the list has it when the text names an old customer (typed in another letter case), else as typed
     private func customerName() -> String {
+        if online { return TextRules.clean(customerText) }
         if let i = Issues.pickedCustomer(customerText, customers) { return customers[i].name }
         return customerText.components(separatedBy: " · ")[0].trimmingCharacters(in: .whitespaces)
+    }
+
+    /// the marketplace box: nothing else to fill, only the last prices of that marketplace
+    private func typedPlatform(_ text: String) {
+        guard text != customerText else { return }
+        customerText = text
+        for i in rows.indices { fillPrice(i) }
     }
 
     private func typedCustomer(_ text: String) {
@@ -452,9 +499,10 @@ struct IssueFormView: View {
                      taxCode: taxCode, email: email,
                      lines: rows.map { r in
                          Issues.LineInput(productId: r.productId, qtyMain: r.mainValue, qtyOffice: r.officeValue,
-                                          unitPrice: rowPrice(r), note: r.note, new: r.new, qtyBn: r.bnValue)
+                                          unitPrice: rowPrice(r), note: r.note, new: r.new, qtyBn: r.bnValue,
+                                          qtyOnline: r.marketValue)
                      },
-                     currency: cny ? "CNY" : "VND", fxRate: cny ? vndPerCny : nil)
+                     currency: cny ? "CNY" : "VND", fxRate: cny ? vndPerCny : nil, online: online, refCode: refCode)
     }
 
     private func load() {
@@ -469,6 +517,7 @@ struct IssueFormView: View {
             }
         }
         customers = model.read { try Issues.customerChoices($0) } ?? []
+        if online { platforms = model.read { try Issues.platforms($0) } ?? [] }
         if let shown = old ?? draftData {
             showOld(shown)
         } else {
@@ -481,6 +530,7 @@ struct IssueFormView: View {
     private func showOld(_ old: Issues.Input) {
         date = old.date
         customerText = old.customerName
+        refCode = old.refCode
         phone = old.phone
         contact = old.contact
         address = old.address
@@ -493,6 +543,7 @@ struct IssueFormView: View {
             r.main = ln.qtyMain == 0 ? "" : Self.plain(ln.qtyMain)
             r.office = ln.qtyOffice == 0 ? "" : Self.plain(ln.qtyOffice)
             r.bn = ln.qtyBn == 0 ? "" : Self.plain(ln.qtyBn)
+            r.market = ln.qtyOnline == 0 ? "" : Self.plain(ln.qtyOnline)
             r.price = ln.unitPrice.map { Self.plain($0) } ?? ""
             r.priceTyped = true
             r.note = ln.note
@@ -583,7 +634,8 @@ struct IssueFormView: View {
         if d.date > Dates.today && !UI.ask(t("receipt_form.future_date")) { return }
         var text = confirmText(d)
         if let old { text = Changes.question(changes(old, d), text) }
-        guard UI.ask(text, title: editDoc == nil ? t("issue.confirm_title") : t("issue.confirm_edit_title")) else { return }
+        let ask = editDoc == nil ? t(online ? "online.confirm_title" : "issue.confirm_title") : t("issue.confirm_edit_title")
+        guard UI.ask(text, title: ask) else { return }
         ActivityLog.write(editDoc == nil ? "issue" : "issue_edit", "\(d.filled.count) mặt hàng")
         guard let folders = model.folders else { return UI.error(Texts.notOpen) }
         let input = d
@@ -603,7 +655,11 @@ struct IssueFormView: View {
     /// What the edit changes on the note (issue_form._changes).
     private func changes(_ before: Issues.Input, _ after: Issues.Input) -> [Changes.Change] {
         func head(_ d: Issues.Input) -> [Changes.Field] {
-            [Changes.Field(t("issue.date"), dmy(d.date)), Changes.Field(t("issue.customer"), TextRules.clean(d.customerName)),
+            if online {
+                return [Changes.Field(t("issue.date"), dmy(d.date)), Changes.Field(t("online.platform"), TextRules.clean(d.customerName)),
+                        Changes.Field(t("online.ref"), TextRules.clean(d.refCode))]
+            }
+            return [Changes.Field(t("issue.date"), dmy(d.date)), Changes.Field(t("issue.customer"), TextRules.clean(d.customerName)),
              Changes.Field(t("issue.phone"), TextRules.clean(d.phone)), Changes.Field(t("issue.contact"), TextRules.clean(d.contact)),
              Changes.Field(t("issue.address"), TextRules.clean(d.address)), Changes.Field(t("col.tax_code"), TextRules.clean(d.taxCode)),
              Changes.Field(t("col.email"), TextRules.clean(d.email))]
@@ -637,7 +693,9 @@ struct IssueFormView: View {
             return "• \(name): \(parts.joined(separator: " + ")) \(unit)".trimmingCharacters(in: .whitespaces) + money
         }
         let total = d.filled.reduce(0.0) { $0 + $1.qty * ($1.unitPrice ?? 0) }
-        var text = t(editDoc == nil ? "issue.confirm" : "issue.confirm_edit", ["code": editCode, "date": dmy(d.date), "customer": d.customerName, "lines": lines.joined(separator: "\n"),
+        let key = online ? (editDoc == nil ? "online.confirm" : "online.confirm_edit")
+                         : (editDoc == nil ? "issue.confirm" : "issue.confirm_edit")
+        var text = t(key, ["code": editCode, "date": dmy(d.date), "customer": d.customerName, "lines": lines.joined(separator: "\n"),
                                        "money": both(total)])
         if d.filled.contains(where: { $0.new != nil }) { text += "\n\n" + t("issue.confirm_new") }
         return text

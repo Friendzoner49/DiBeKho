@@ -142,7 +142,7 @@ enum UI {
     }
 
     static func locationName(_ id: Int64?) -> String {
-        t(id == Ledger.office ? "loc.office" : id == Ledger.bacNinh ? "loc.office_bn" : "loc.main")
+        t("loc.\(id.flatMap { Ledger.locationCodes[$0] } ?? "main")")
     }
 
     static func open(_ url: URL) { NSWorkspace.shared.open(url) }
@@ -335,9 +335,10 @@ struct LocationPicker: View {
     @Binding var selection: Int64
     /// the whole width of a form row (Nhập vào in Nhập hàng về, as the Qt combo box)
     var wide = false
+    var places: [Int64] = Ledger.locations
     var body: some View {
         Picker("", selection: $selection) {
-            ForEach(Ledger.locations, id: \.self) { Text(UI.locationName($0)).tag($0) }
+            ForEach(places, id: \.self) { Text(UI.locationName($0)).tag($0) }
         }
         .labelsHidden()
         .frame(minWidth: 200 * UI.scale, maxWidth: wide ? .infinity : 200 * UI.scale)
