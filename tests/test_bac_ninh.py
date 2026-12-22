@@ -10,7 +10,7 @@ import pytest
 from dibekho import db, i18n
 from dibekho.core import catalog, deliveries, issues, queries
 from dibekho.core.issues import IssueInput, IssueLineInput
-from dibekho.core.stock import (BAC_NINH, LOCATION_CODES, LOCATIONS, MAIN, OFFICE, close_document, set_location,
+from dibekho.core.stock import (BAC_NINH, LOCATION_CODES, MAIN, OFFICE, SHOP_LOCATIONS, close_document, set_location,
                                 stock_count, stock_levels, stock_table, transfer)
 from dibekho.core.stock import Line
 from dibekho.excel import master_data
@@ -37,15 +37,15 @@ def goods(conn):
 
 def places(conn, pid):
     levels = stock_levels(conn, by_location=True)
-    return tuple(levels.get((pid, loc), 0) for loc in LOCATIONS)
+    return tuple(levels.get((pid, loc), 0) for loc in SHOP_LOCATIONS)
 
 
 def test_three_places_with_their_names_in_every_language():
-    assert LOCATIONS == (1, 2, 3) and LOCATION_CODES[BAC_NINH] == "office_bn"
+    assert SHOP_LOCATIONS == (1, 2, 3) and LOCATION_CODES[BAC_NINH] == "office_bn"
     names = {}
     for lang in ("vi", "en", "zh"):
         i18n.set_language(lang)
-        names[lang] = [i18n.t(f"loc.{LOCATION_CODES[loc]}") for loc in LOCATIONS]
+        names[lang] = [i18n.t(f"loc.{LOCATION_CODES[loc]}") for loc in SHOP_LOCATIONS]
     assert names["vi"] == ["Kho tổng", "Văn phòng Hà Nội", "Văn phòng Bắc Ninh"]
     assert names["zh"] == ["总仓", "河内办公室", "北宁办公室"]
     assert len(set(names["en"])) == 3

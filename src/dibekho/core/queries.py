@@ -16,7 +16,9 @@ _GOODS = "(SELECT SUM(x.amount) FROM document_lines x WHERE x.document_id = d.id
 # Revenue = goods sold - goods customers sent back (a receipt with source 'return'; its lines carry what was given
 # back, by the day of the return). SALE_OR_RETURN picks both kinds of document, SIGNED turns a line into +/- money.
 RETURNED = "(d.kind = 'receipt' AND d.receipt_source = 'return')"
-SALE_OR_RETURN = f"(d.kind = 'delivery' OR {RETURNED})"
+# a delivery of the shop itself: online orders are apart from revenue, customers and order counts
+SHOP_DELIVERY = "(d.kind = 'delivery' AND NOT is_online(d.code))"
+SALE_OR_RETURN = f"({SHOP_DELIVERY} OR {RETURNED})"
 # A note may be priced in yuan (documents.currency = 'CNY'; user, 15/11/2026): the two currencies are never added
 # together. Every sum comes three times: X in dong (notes in dong only), X_cny in yuan (notes in yuan only) and
 # X_approx = the yuan part as dong at the rate kept with each note (only for the "about ..." in brackets).
@@ -57,10 +59,14 @@ def _period(where: list, args: list, date_from: date | None, date_to: date | Non
 # ---- documents -------------------------------------------------------------
 
 def documents(conn, kind="delivery", date_from: date | None = None, date_to: date | None = None,
-              customer_id=None, product_id=None, include_closed=False, text=""):
+              customer_id=None, product_id=None, include_closed=False, text="", online: bool | None = None):
+    """online: None = all; True = the Bán online tab (its search also finds the marketplace's order number);
+    False = shop orders."""
     where, args = ["d.kind = ?"], [kind]
     if not include_closed:
         where.append("d.status = 'active'")
+    if online is not None:
+        where.append("is_online(d.code)" if online else "NOT is_online(d.code)")
     _period(where, args, date_from, date_to)
     if customer_id:
         where.append("d.customer_id = ?")
@@ -69,9 +75,10 @@ def documents(conn, kind="delivery", date_from: date | None = None, date_to: dat
         where.append("EXISTS (SELECT 1 FROM document_lines x WHERE x.document_id = d.id AND x.product_id = ?)")
         args.append(product_id)
     if text:
-        where.append("(unaccent(d.code) LIKE ? OR unaccent(COALESCE(c.name, '')) LIKE ? OR d.code_norm = ?)")
+        ref = " OR unaccent(d.ref_code) LIKE ?" if online else ""
+        where.append(f"(unaccent(d.code) LIKE ? OR unaccent(COALESCE(c.name, '')) LIKE ? OR d.code_norm = ?{ref})")
         like = f"%{unaccent(text)}%"
-        args += [like, like, normalize_code(text)]
+        args += [like, like, normalize_code(text)] + ([like] if online else [])
     return conn.execute(
         f"""
         SELECT d.*, c.name AS customer_name, s.name AS supplier_name,
@@ -142,7 +149,7 @@ def customers(conn, text=""):
                (SELECT SUM({SIGNED_APPROX}) FROM document_lines l JOIN documents d ON d.id = l.document_id
                 WHERE d.customer_id = c.id AND d.status = 'active' AND {SALE_OR_RETURN}) AS revenue_approx
         FROM customers c
-        LEFT JOIN documents d ON d.customer_id = c.id AND d.kind = 'delivery' AND d.status = 'active'
+        LEFT JOIN documents d ON d.customer_id = c.id AND {SHOP_DELIVERY} AND d.status = 'active'
         {where}
         GROUP BY c.id
         ORDER BY last_order DESC NULLS LAST, c.name
@@ -153,10 +160,10 @@ def customers(conn, text=""):
 
 def customer(conn, customer_id: int):
     return conn.execute(
-        """
+        f"""
         SELECT c.*, COUNT(d.id) AS order_count, MIN(d.doc_date) AS first_order, MAX(d.doc_date) AS last_order
         FROM customers c
-        LEFT JOIN documents d ON d.customer_id = c.id AND d.kind = 'delivery' AND d.status = 'active'
+        LEFT JOIN documents d ON d.customer_id = c.id AND {SHOP_DELIVERY} AND d.status = 'active'
         WHERE c.id = ? GROUP BY c.id
         """,
         (customer_id,),
@@ -168,7 +175,7 @@ def customer_money(conn, customer_id: int, date_from: date | None = None, date_t
     unpriced = orders with a line whose price is unknown (their known lines still count). These are the notes in dong;
     'cny' holds the same four amounts of the notes in yuan (never added to the dong) and 'approx' the yuan revenue as
     dong at the rates kept with those notes."""
-    where, args = ["d.customer_id = ?", "d.kind = 'delivery'", "d.status = 'active'"], [customer_id]
+    where, args = ["d.customer_id = ?", SHOP_DELIVERY, "d.status = 'active'"], [customer_id]
     _period(where, args, date_from, date_to)
     back_where, back_args = ["d.customer_id = ?"], [customer_id]
     _period(back_where, back_args, date_from, date_to)
@@ -196,7 +203,7 @@ def customer_money(conn, customer_id: int, date_from: date | None = None, date_t
 
 def customer_lines(conn, customer_id: int, date_from: date | None = None, date_to: date | None = None):
     """Every line this customer bought in a period, newest order first, with its price."""
-    where, args = ["d.customer_id = ?", "d.kind = 'delivery'", "d.status = 'active'"], [customer_id]
+    where, args = ["d.customer_id = ?", SHOP_DELIVERY, "d.status = 'active'"], [customer_id]
     _period(where, args, date_from, date_to)
     return conn.execute(
         f"""
@@ -250,7 +257,9 @@ def product(conn, product_id: int):
         "COALESCE((SELECT SUM(qty) FROM stock_movements WHERE product_id = p.id AND location_id = 1), 0) AS stock_main, "
         "COALESCE((SELECT SUM(qty) FROM stock_movements WHERE product_id = p.id AND location_id = 2), 0) AS stock_office, "
         "COALESCE((SELECT SUM(qty) FROM stock_movements WHERE product_id = p.id AND location_id = 3), 0) "
-        "AS stock_bn FROM products p WHERE p.id = ?",
+        "AS stock_bn, "
+        "COALESCE((SELECT SUM(qty) FROM stock_movements WHERE product_id = p.id AND location_id = 4), 0) "
+        "AS stock_online FROM products p WHERE p.id = ?",
         (product_id,),
     ).fetchone()
 

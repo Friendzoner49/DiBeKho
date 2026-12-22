@@ -131,11 +131,12 @@ def location_name(location_id) -> str:
     return t(f"loc.{LOCATION_CODES.get(location_id, LOCATION_CODES[MAIN])}")
 
 
-def location_combo(selected=None) -> "NoWheelCombo":
+def location_combo(selected=None, places=None) -> "NoWheelCombo":
+    """places: what to offer (default all four; a shop delivery note passes the shop's three)."""
     from dibekho.core.stock import LOCATIONS, MAIN
 
     combo = NoWheelCombo()
-    for loc in LOCATIONS:
+    for loc in places or LOCATIONS:
         combo.addItem(location_name(loc), loc)
     combo.setCurrentIndex(max(combo.findData(selected or MAIN), 0))
     return combo

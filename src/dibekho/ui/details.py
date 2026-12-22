@@ -20,8 +20,8 @@ from PySide6.QtWidgets import (
 from dibekho import db
 from dibekho.core import activity, costs, deliveries, issues, queries, receipts
 from dibekho.excel import report
-from dibekho.core.stock import MAIN, close_document, is_mixed, set_location
-from dibekho.core.text import fmt_qty
+from dibekho.core.stock import MAIN, SHOP_LOCATIONS, close_document, is_mixed, set_location
+from dibekho.core.text import fmt_qty, is_online
 from dibekho.i18n import t
 from dibekho.ui import cost_switch, originals
 from dibekho.ui.common import (
@@ -108,7 +108,12 @@ class DocumentDialog(_Base):
         if head["status"] != "active":
             status.setStyleSheet(f"color: {theme_color('alert')}; font-weight: bold;")
         form.addRow(t("col.status") + ":", status)
-        if kind == "delivery":
+        online = kind == "delivery" and is_online(head["code"])
+        if online:  # the marketplace and its order number; it only ever takes from Kho sàn
+            if head["customer_id"]:
+                form.addRow(t("online.platform") + ":", _link(head["customer_name"], self.open_customer))
+            form.addRow(t("online.ref") + ":", _selectable(head["ref_code"]))
+        elif kind == "delivery":
             if head["customer_id"]:
                 form.addRow(t("col.customer") + ":", _link(head["customer_name"], self.open_customer))
             form.addRow(t("col.contact") + ":", _selectable(head["contact"]))
@@ -117,8 +122,8 @@ class DocumentDialog(_Base):
         self.mixed = kind == "delivery" and is_mixed(ctx.conn, doc_id)
         if self.mixed:  # a stock issue note taking from both places: the place is on each line
             form.addRow(t("loc.taken_from") + ":", QLabel(t("loc.both")))
-        elif kind == "delivery":
-            self.location = location_combo(head["location_id"])
+        elif kind == "delivery" and not online:
+            self.location = location_combo(head["location_id"], SHOP_LOCATIONS)
             self.location.setEnabled(head["status"] == "active")
             self.location.currentIndexChanged.connect(self.change_location)
             place = QHBoxLayout()
@@ -253,8 +258,8 @@ class DocumentDialog(_Base):
             b.clicked.connect(self.edit_transfer)
             buttons.addWidget(b)
         if kind == "delivery" and issues.can_edit(head):
-            b = QPushButton(t("issue.edit_btn"))
-            b.setToolTip(t("issue.edit_tip"))
+            b = QPushButton(t("online.edit_btn" if online else "issue.edit_btn"))
+            b.setToolTip(t("online.edit_tip" if online else "issue.edit_tip"))
             b.clicked.connect(self.edit_issue)
             buttons.addWidget(b)
         if head["status"] == "active":
@@ -475,7 +480,7 @@ class CustomerDialog(_Base):
 
     def _fill_orders(self, start, end):
         """Each order (newest first) with its lines and prices underneath, then its other fees."""
-        docs = queries.documents(self.ctx.conn, "delivery", start, end, customer_id=self.customer_id)
+        docs = queries.documents(self.ctx.conn, "delivery", start, end, customer_id=self.customer_id, online=False)
         lines: dict[int, list] = {}
         for ln in queries.customer_lines(self.ctx.conn, self.customer_id, start, end):
             lines.setdefault(ln["document_id"], []).append(ln)
@@ -569,9 +574,9 @@ class ProductDialog(_Base):
         font.setPointSize(font.pointSize() + 3)
         stock.setFont(font)
         form.addRow(t("col.stock") + ":", stock)
-        form.addRow(t("prod.places") + ":", QLabel(t("prod.places_value", main=fmt_qty(p["stock_main"]),
+        form.addRow(t("prod.places") + ":", QLabel(t("prod.places_value_4", main=fmt_qty(p["stock_main"]),
                                                      office=fmt_qty(p["stock_office"]), bn=fmt_qty(p["stock_bn"]),
-                                                     unit=p["unit"])))
+                                                     online=fmt_qty(p["stock_online"]), unit=p["unit"])))
         if p["stock_note"]:
             note = _selectable(p["stock_note"])
             note.setStyleSheet(f"color: {theme_color('warn')}; font-weight: bold;")

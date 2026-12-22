@@ -31,6 +31,7 @@ from dibekho.i18n import t
 from dibekho.ui.common import AppContext, error, fit_window, info, open_path
 from dibekho.ui.conflict_dialog import ConflictDialog
 from dibekho.ui.count_page import CountPage
+from dibekho.ui.orders_page import OrdersPage
 from dibekho.ui.pending_page import PendingPage
 from dibekho.ui.receipt_page import ReceiptPage
 from dibekho.ui.search_page import SearchPage
@@ -83,6 +84,7 @@ class MainWindow(QMainWindow):
             ("nav.search", self.search),
             ("nav.receipts", ReceiptPage(ctx, self.show_pending)),
             ("nav.count", CountPage(ctx, self.rescan)),
+            ("nav.online", OrdersPage(ctx, online=True)),
             ("nav.settings", SettingsPage(ctx, self.show_pending)),
         ]
         for key, page in pages:

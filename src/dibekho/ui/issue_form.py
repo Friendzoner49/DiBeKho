@@ -36,7 +36,7 @@ from PySide6.QtWidgets import (
 from dibekho import i18n
 from dibekho.core import activity, catalog, changes, fx, issues
 from dibekho.core.issues import IssueInput, IssueLineInput
-from dibekho.core.stock import BAC_NINH, MAIN, OFFICE, stock_levels
+from dibekho.core.stock import BAC_NINH, MAIN, OFFICE, ONLINE, stock_levels
 from dibekho.core.text import clean, fmt_money, fmt_qty
 from dibekho.i18n import t
 from dibekho.ui.common import (
@@ -58,9 +58,11 @@ from dibekho.ui.common import (
     to_qdate,
 )
 
-PRODUCT, SPEC, UNIT, HAVE_MAIN, QTY_MAIN, HAVE_OFFICE, QTY_OFFICE, HAVE_BN, QTY_BN, PRICE, AMOUNT, NOTE, REMOVE = range(13)
+(PRODUCT, SPEC, UNIT, HAVE_MAIN, QTY_MAIN, HAVE_OFFICE, QTY_OFFICE, HAVE_BN, QTY_BN, HAVE_ONLINE, QTY_ONLINE, PRICE,
+ AMOUNT, NOTE, REMOVE) = range(15)  # an online order shows the Kho sàn pair only, a shop note the other three
 # (place, its 'Đang có' column, its 'Lấy' column), in the order of the table
-PLACE_COLS = ((MAIN, HAVE_MAIN, QTY_MAIN), (OFFICE, HAVE_OFFICE, QTY_OFFICE), (BAC_NINH, HAVE_BN, QTY_BN))
+PLACE_COLS = ((MAIN, HAVE_MAIN, QTY_MAIN), (OFFICE, HAVE_OFFICE, QTY_OFFICE), (BAC_NINH, HAVE_BN, QTY_BN),
+              (ONLINE, HAVE_ONLINE, QTY_ONLINE))
 START_ROWS = 3
 
 
@@ -81,6 +83,7 @@ class _Row:
         self.qty_main = _spin(1e7, 100)
         self.qty_office = _spin(1e7, 100)
         self.qty_bn = _spin(1e7, 100)
+        self.qty_online = _spin(1e7, 100)
         self.price = _spin(1e12, 120)
         self.price_typed = False  # typed by the user: the app no longer fills it in
         self.keep_price = False  # a note being edited: the price on it stays until the product changes
@@ -90,14 +93,17 @@ class _Row:
 
     def boxes(self) -> dict[int, NoWheelSpin]:
         """place -> the box of how many are taken there"""
-        return {MAIN: self.qty_main, OFFICE: self.qty_office, BAC_NINH: self.qty_bn}
+        return {MAIN: self.qty_main, OFFICE: self.qty_office, BAC_NINH: self.qty_bn, ONLINE: self.qty_online}
 
     def qty(self) -> float:
         return sum(box.value() for box in self.boxes().values())
 
 
 class IssueForm(QDialog):
-    def __init__(self, ctx, parent=None, edit_doc: int | None = None, draft: Path | None = None):
+    def __init__(self, ctx, parent=None, edit_doc: int | None = None, draft: Path | None = None,
+                 online: bool = False):
+        """online: an online marketplace order (the customer is the marketplace, the goods come from Kho sàn). A note
+        being edited says so itself."""
         super().__init__(parent)
         self.ctx = ctx
         self.saved_doc: int | None = None
@@ -105,14 +111,19 @@ class IssueForm(QDialog):
         self.edit_code, self.old = "", None
         if edit_doc:
             self.edit_code, self.old = issues.load(ctx.conn, edit_doc)
+        self.online = self.old.online if self.old else online
         # a draft order opened again (Xuất từ phiếu nháp…): its file, code and lines; nothing of it is recorded
         self.draft_path, self.draft_code, self.draft = draft, "", None
         if draft and not edit_doc:
             self.draft_code, self.draft = issues.load_draft(ctx.conn, draft)
         self.open_draft: Path | None = None  # another draft picked: open_issue_form opens it in a fresh form
         self.setWindowFlag(Qt.WindowMaximizeButtonHint, True)
-        self.setWindowTitle(t("issue.edit_title", code=self.edit_code) if edit_doc
-                            else t("issue.draft_title", code=self.draft_code) if self.draft else t("issue.title"))
+        if self.online:
+            title = t("online.edit_title", code=self.edit_code) if edit_doc else t("online.title")
+        else:
+            title = t("issue.edit_title", code=self.edit_code) if edit_doc \
+                else t("issue.draft_title", code=self.draft_code) if self.draft else t("issue.title")
+        self.setWindowTitle(title)
         fit_window(self, 1500, 760)
         self.products = {p["id"]: p for p in catalog.products(ctx.conn)}
         self.levels = stock_levels(ctx.conn, by_location=True)
@@ -138,8 +149,12 @@ class IssueForm(QDialog):
 
         lay = QVBoxLayout(self)
         lay.addWidget(title_label(self.windowTitle()))
-        lay.addWidget(hint_label(t("issue.edit_hint", code=self.edit_code) if edit_doc
-                                 else t("issue.draft_hint", code=self.draft_code) if self.draft else t("issue.hint")))
+        if self.online:
+            hint = t("online.edit_hint", code=self.edit_code) if edit_doc else t("online.form_hint")
+        else:
+            hint = t("issue.edit_hint", code=self.edit_code) if edit_doc \
+                else t("issue.draft_hint", code=self.draft_code) if self.draft else t("issue.hint")
+        lay.addWidget(hint_label(hint))
         if self.cny:
             lay.addWidget(hint_label(t("issue.cny_hint", rate=fmt_money(round(self.vnd_per_cny))
                                        if self.vnd_per_cny else "—")))
@@ -149,41 +164,22 @@ class IssueForm(QDialog):
         self.customer = NoWheelCombo()
         self.customer.setEditable(True)
         self.customer.setInsertPolicy(QComboBox.NoInsert)  # a name typed is a new customer, not a new list entry
-        self.customer.addItem("", None)
-        self._customer_labels = [issues.customer_label(c) for c in self.customers]
-        for i, label in enumerate(self._customer_labels):
-            self.customer.addItem(label, i)
-        self.customer.lineEdit().setPlaceholderText(t("issue.customer_placeholder"))
         self.customer.setMinimumWidth(520)
-        self.customer.currentIndexChanged.connect(lambda _: self._customer_picked())
-        # the customers that fit what is being typed, offered under the box (user's request 24/11/2026)
-        self._suggestions = QStringListModel([], self)
-        completer = QCompleter(self._suggestions, self)
-        completer.setCompletionMode(QCompleter.UnfilteredPopupCompletion)  # the list is filtered here, by core rule
-        completer.setCaseSensitivity(Qt.CaseInsensitive)
-        completer.activated[str].connect(self._suggestion_picked)
-        self.customer.setCompleter(completer)
-        self._customer_completer = completer
-        self.customer.lineEdit().textEdited.connect(self._customer_typed)
-        customer_row = QHBoxLayout()
-        customer_row.addWidget(self.customer, 1)
-        self.new_customer_btn = QPushButton(t("issue.new_customer"))
-        self.new_customer_btn.setToolTip(t("issue.new_customer_tip"))
-        self.new_customer_btn.setAutoDefault(False)
-        self.new_customer_btn.clicked.connect(self.new_customer)
-        customer_row.addWidget(self.new_customer_btn)
-        form.addRow(t("issue.customer") + ":", customer_row)
         self.phone, self.contact, self.address = QLineEdit(), QLineEdit(), QLineEdit()
-        self.tax_code, self.email = QLineEdit(), QLineEdit()
-        form.addRow(t("issue.phone") + ":", self.phone)
-        form.addRow(t("issue.contact") + ":", self.contact)
-        form.addRow(t("issue.address") + ":", self.address)
-        form.addRow(t("col.tax_code") + ":", self.tax_code)
-        form.addRow(t("col.email") + ":", self.email)
+        self.tax_code, self.email, self.ref_code = QLineEdit(), QLineEdit(), QLineEdit()
+        if self.online:  # the marketplace instead of a customer, its order number instead of the customer's details
+            self.customer.addItems(issues.platforms(ctx.conn))
+            self.customer.setCurrentIndex(-1)
+            self.customer.lineEdit().setPlaceholderText(t("online.platform_placeholder"))
+            self.customer.currentTextChanged.connect(lambda _: [self._fill_price(row) for row in self.rows])
+            form.addRow(t("online.platform") + ":", self.customer)
+            form.addRow(t("online.ref") + ":", self.ref_code)
+        else:
+            self._customer_box(form)
         lay.addLayout(form)
 
         lay.addWidget(QLabel(t("issue.step_lines")))
-        self.table = QTableWidget(0, 13)
+        self.table = QTableWidget(0, 15)
         places = []
         for loc, _, _ in PLACE_COLS:
             places += [t("issue.have", place=location_name(loc)), t("issue.take", place=location_name(loc))]
@@ -196,10 +192,13 @@ class IssueForm(QDialog):
         header.setDefaultAlignment(Qt.AlignCenter | Qt.TextWordWrap)  # 'Lấy ở / Văn phòng / Bắc Ninh': three lines
         header.setMinimumHeight(header.fontMetrics().height() * 3 + 12)
         for col, width in ((SPEC, 100), (UNIT, 60), (HAVE_MAIN, 80), (QTY_MAIN, 100), (HAVE_OFFICE, 128),
-                           (QTY_OFFICE, 128), (HAVE_BN, 128), (QTY_BN, 128), (PRICE, 120), (AMOUNT, 110), (NOTE, 130),
-                           (REMOVE, 44)):
+                           (QTY_OFFICE, 128), (HAVE_BN, 128), (QTY_BN, 128), (HAVE_ONLINE, 128), (QTY_ONLINE, 128),
+                           (PRICE, 120), (AMOUNT, 110), (NOTE, 130), (REMOVE, 44)):
             header.setSectionResizeMode(col, QHeaderView.Interactive)
             self.table.setColumnWidth(col, width)
+        for loc, have_col, qty_col in PLACE_COLS:
+            for col in (have_col, qty_col):
+                self.table.setColumnHidden(col, (loc == ONLINE) != self.online)
         self.table.verticalHeader().setDefaultSectionSize(40)
         lay.addWidget(self.table)
         add = QPushButton(t("receipt_form.add_row"))
@@ -212,7 +211,7 @@ class IssueForm(QDialog):
         lay.addLayout(add_row)
 
         buttons = QHBoxLayout()
-        if not edit_doc:  # draft orders (customer's request 21/11/2026): count in neither stock nor revenue
+        if not edit_doc and not self.online:  # draft orders (customer's request 21/11/2026): count in neither stock nor revenue
             self.from_draft_btn = QPushButton(t("issue.from_draft"))
             self.from_draft_btn.setToolTip(t("issue.from_draft_tip"))
             self.from_draft_btn.clicked.connect(self.pick_draft)
@@ -244,12 +243,44 @@ class IssueForm(QDialog):
                 self.add_row()
         self._update_summary()
 
+    def _customer_box(self, form: QFormLayout):
+        """The customer of a shop note: picked from the list or typed, with the details under the name."""
+        self.customer.addItem("", None)
+        self._customer_labels = [issues.customer_label(c) for c in self.customers]
+        for i, label in enumerate(self._customer_labels):
+            self.customer.addItem(label, i)
+        self.customer.lineEdit().setPlaceholderText(t("issue.customer_placeholder"))
+        self.customer.currentIndexChanged.connect(lambda _: self._customer_picked())
+        # the customers that fit what is being typed, offered under the box (user's request 24/11/2026)
+        self._suggestions = QStringListModel([], self)
+        completer = QCompleter(self._suggestions, self)
+        completer.setCompletionMode(QCompleter.UnfilteredPopupCompletion)  # the list is filtered here, by core rule
+        completer.setCaseSensitivity(Qt.CaseInsensitive)
+        completer.activated[str].connect(self._suggestion_picked)
+        self.customer.setCompleter(completer)
+        self._customer_completer = completer
+        self.customer.lineEdit().textEdited.connect(self._customer_typed)
+        customer_row = QHBoxLayout()
+        customer_row.addWidget(self.customer, 1)
+        self.new_customer_btn = QPushButton(t("issue.new_customer"))
+        self.new_customer_btn.setToolTip(t("issue.new_customer_tip"))
+        self.new_customer_btn.setAutoDefault(False)
+        self.new_customer_btn.clicked.connect(self.new_customer)
+        customer_row.addWidget(self.new_customer_btn)
+        form.addRow(t("issue.customer") + ":", customer_row)
+        form.addRow(t("issue.phone") + ":", self.phone)
+        form.addRow(t("issue.contact") + ":", self.contact)
+        form.addRow(t("issue.address") + ":", self.address)
+        form.addRow(t("col.tax_code") + ":", self.tax_code)
+        form.addRow(t("col.email") + ":", self.email)
+
     def _fill_from(self, old: IssueInput):
         """Show the note being edited (or the draft): its date, customer and lines (prices as written, not looked up
         again)."""
         self.date.setDate(to_qdate(old.doc_date))
         self.customer.setCurrentIndex(0)
         self.customer.setEditText(old.customer_name)
+        self.ref_code.setText(old.ref_code)
         for box, value in ((self.phone, old.phone), (self.contact, old.contact), (self.address, old.address),
                            (self.tax_code, old.tax_code), (self.email, old.email)):
             box.setText(value)
@@ -259,6 +290,7 @@ class IssueForm(QDialog):
             row.qty_main.setValue(ln.qty_main)
             row.qty_office.setValue(ln.qty_office)
             row.qty_bn.setValue(ln.qty_bn)
+            row.qty_online.setValue(ln.qty_online)
             row.note.setText(ln.note)
             row.price.blockSignals(True)
             row.price.setValue(ln.unit_price or 0)
@@ -274,9 +306,11 @@ class IssueForm(QDialog):
             phone=self.phone.text(), contact=self.contact.text(), address=self.address.text(),
             tax_code=self.tax_code.text(), email=self.email.text(),
             lines=[IssueLineInput(r.product_id, r.qty_main.value(), r.qty_office.value(),
-                                  self._price(r), r.note.text(), new=r.new, qty_bn=r.qty_bn.value())
+                                  self._price(r), r.note.text(), new=r.new, qty_bn=r.qty_bn.value(),
+                                  qty_online=r.qty_online.value())
                    for r in self.rows],
-            currency="CNY" if self.cny else "VND", fx_rate=self.vnd_per_cny if self.cny else None)
+            currency="CNY" if self.cny else "VND", fx_rate=self.vnd_per_cny if self.cny else None,
+            online=self.online, ref_code=self.ref_code.text())
 
     def _price(self, row: _Row) -> float | None:
         """The row's price as typed and saved: dong, or yuan on a yuan note."""
@@ -373,7 +407,7 @@ class IssueForm(QDialog):
         self.table.setCellWidget(r, PRICE, row.price)
         self.table.setCellWidget(r, NOTE, row.note)
         self.table.setCellWidget(r, REMOVE, row.remove)
-        for col in (SPEC, UNIT, HAVE_MAIN, HAVE_OFFICE, HAVE_BN, AMOUNT):
+        for col in (SPEC, UNIT, HAVE_MAIN, HAVE_OFFICE, HAVE_BN, HAVE_ONLINE, AMOUNT):
             self.table.setCellWidget(r, col, QLabel())
         row.button.clicked.connect(lambda: self._choose(row))
         row.remove.clicked.connect(lambda: self._remove(row))
@@ -438,7 +472,7 @@ class IssueForm(QDialog):
         if row.price_typed or row.keep_price or not row.product_id:
             return
         price = issues.last_price(self.ctx.conn, self.data().customer_name, row.product_id,
-                                  "CNY" if self.cny else "VND", self.vnd_per_cny)
+                                  "CNY" if self.cny else "VND", self.vnd_per_cny, self.online)
         row.price.blockSignals(True)
         row.price.setValue(price or 0)
         row.price.blockSignals(False)
@@ -482,8 +516,9 @@ class IssueForm(QDialog):
     def _after_pick(self, row: _Row):
         if row is self.rows[-1]:
             self.add_row()
-        row.qty_main.setFocus()
-        row.qty_main.selectAll()
+        box = row.qty_online if self.online else row.qty_main
+        box.setFocus()
+        box.selectAll()
 
     def _pick_existing(self, row: _Row):
         from dibekho.ui.pending_page import ProductPicker
@@ -527,7 +562,8 @@ class IssueForm(QDialog):
             money = f" × {self._both(ln.unit_price)}" if ln.unit_price else ""
             lines.append(f"• {name}: {' + '.join(parts)} {unit}".rstrip() + money)
         total = sum(ln.qty * ln.unit_price for ln in data.filled() if ln.unit_price)
-        text = t("issue.confirm_edit" if self.edit_doc else "issue.confirm", code=self.edit_code,
+        key = "online" if self.online else "issue"
+        text = t(f"{key}.confirm_edit" if self.edit_doc else f"{key}.confirm", code=self.edit_code,
                  date=data.doc_date.strftime("%d/%m/%Y"), customer=data.customer_name,
                  lines="\n".join(lines), money=self._both(total))
         if any(ln.new for ln in data.filled()):
@@ -536,6 +572,9 @@ class IssueForm(QDialog):
 
     def _changes(self, data: IssueInput) -> list:
         def head(d: IssueInput):
+            if self.online:
+                return [(t("issue.date"), d.doc_date.strftime("%d/%m/%Y")), (t("online.platform"), clean(d.customer_name)),
+                        (t("online.ref"), clean(d.ref_code))]
             return [(t("issue.date"), d.doc_date.strftime("%d/%m/%Y")), (t("issue.customer"), clean(d.customer_name)),
                     (t("issue.phone"), clean(d.phone)), (t("issue.contact"), clean(d.contact)),
                     (t("issue.address"), clean(d.address)), (t("col.tax_code"), clean(d.tax_code)),
@@ -622,7 +661,8 @@ class IssueForm(QDialog):
                 return
         if data.doc_date > date.today() and not ask(self, t("receipt_form.future_date")):
             return
-        title = t("issue.confirm_edit_title" if self.edit_doc else "issue.confirm_title")
+        title = t("issue.confirm_edit_title" if self.edit_doc
+                  else "online.confirm_title" if self.online else "issue.confirm_title")
         text = self._confirm_text(data)
         if self.old:  # first what the edit changes, then the whole note
             text = changes_text(self._changes(data)) + "\n\n" + t("changes.after") + "\n" + text
@@ -672,9 +712,10 @@ class IssueForm(QDialog):
         super().reject()
 
 
-def open_issue_form(ctx, parent, edit_doc: int | None = None, draft: Path | None = None) -> int | None:
+def open_issue_form(ctx, parent, edit_doc: int | None = None, draft: Path | None = None,
+                    online: bool = False) -> int | None:
     while True:
-        form = IssueForm(ctx, parent, edit_doc, draft)
+        form = IssueForm(ctx, parent, edit_doc, draft, online)
         form.exec()
         if form.open_draft is None:
             return form.saved_doc

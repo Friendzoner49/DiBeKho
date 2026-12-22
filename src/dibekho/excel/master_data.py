@@ -168,7 +168,7 @@ def export(path: Path, conn) -> Path:
 
     ws2 = wb.create_sheet(t("master.sheet_customers"))
     customers = conn.execute(
-        "SELECT c.*, (SELECT COUNT(*) FROM documents d WHERE d.customer_id = c.id AND d.kind = 'delivery' "
+        "SELECT c.*, (SELECT COUNT(*) FROM documents d WHERE d.customer_id = c.id AND d.kind = 'delivery' AND NOT is_online(d.code) "
         "AND d.status = 'active') AS orders FROM customers c ORDER BY c.name"
     ).fetchall()
     rows = [[i, c["name"], c["phone"], c["contact"], c["address"], c["orders"], c["tax_code"], c["email"]]

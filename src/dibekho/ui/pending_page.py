@@ -21,7 +21,7 @@ from PySide6.QtWidgets import (
 from dibekho import __version__, db
 from dibekho.core import activity, advice, backup, catalog, deliveries, inbox, transfer
 from dibekho.core.cloud import replica
-from dibekho.core.stock import set_location, stock_levels
+from dibekho.core.stock import SHOP_LOCATIONS, set_location, stock_levels
 from dibekho.core.text import fmt_qty, matches_words, parse_number
 from dibekho.i18n import t
 from dibekho.ui.common import (
@@ -195,7 +195,7 @@ class PendingPage(Page):
                    ids=[d["id"] for d in self._unplaced])
         self._place_combos = []
         for i, d in enumerate(self._unplaced):
-            combo = location_combo()
+            combo = location_combo(places=SHOP_LOCATIONS)
             self.places.setCellWidget(i, 5, combo)
             self._place_combos.append(combo)
         self.places.resizeColumnsToContents()

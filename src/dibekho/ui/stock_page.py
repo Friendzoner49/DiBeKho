@@ -26,7 +26,7 @@ from dibekho.ui.page import Page
 # Tồn kho (the total) sticks to the left edge once scrolled past, so the detail-by-place columns near the end can
 # be reached without losing sight of the running total -- see FrozenColumns(sticky=True). The user may pin Mã, the
 # Vietnamese name and the Chinese name as well, to read a name across to its numbers (customer, 30/11/2026).
-CODE, NAME, ZH, SPEC, VARIANT, CATEGORY, UNIT, STOCK, VALUE, NOTE, MAIN, OFFICE, BAC_NINH, LAST_OUT = range(14)
+CODE, NAME, ZH, SPEC, VARIANT, CATEGORY, UNIT, STOCK, VALUE, NOTE, MAIN, OFFICE, BAC_NINH, ONLINE, LAST_OUT = range(15)
 # the columns the user may pin: (key in config.json, column, label of its tick box, no extra width cap: refresh() caps)
 PINNABLE = [("code", CODE, "col.code", None), ("name", NAME, "stock.pin_name", None), ("zh", ZH, "col.name_zh", None)]
 
@@ -38,7 +38,7 @@ def _narrow(key: str) -> str:
 
 class StockPage(Page):
     def __init__(self, ctx):
-        super().__init__(ctx, t("nav.stock"), t("stock.hint"))
+        super().__init__(ctx, t("nav.stock"), t("stock.hint_4"))
         bar = QHBoxLayout()
         self.filter = QLineEdit()
         self.filter.setPlaceholderText(t("stock.filter"))
@@ -91,7 +91,7 @@ class StockPage(Page):
                                  t("col.variant"), _narrow("col.category"), t("col.unit"), t("col.stock"),
                                  _narrow("col.stock_value"),
                                  t("col.stock_note"), t("loc.main"), t("loc.office"), t("loc.office_bn"),
-                                 t("col.last_out")], stretch=None)
+                                 t("loc.online"), t("col.last_out")], stretch=None)
         self.table.setEditTriggers(self.table.EditTrigger.DoubleClicked | self.table.EditTrigger.EditKeyPressed
                                    | self.table.EditTrigger.AnyKeyPressed)
         self.table.doubleClicked.connect(self._open)
@@ -139,7 +139,7 @@ class StockPage(Page):
             rows.append([p["code"], p["name_vi"], p["name_zh"], p["spec"], p["variant"], p["category"], p["unit"],
                          num_item(p["stock"]), self._value(p["stock"], cost, currency), p["stock_note"],
                          num_item(p["stock_main"]), num_item(p["stock_office"]), num_item(p["stock_bn"]),
-                         date_item(p["last_out"])])
+                         num_item(p["stock_online"]), date_item(p["last_out"])])
             ids.append(p["id"])
             colors.append(color)
         self.table.blockSignals(True)

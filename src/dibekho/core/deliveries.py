@@ -18,8 +18,8 @@ from pathlib import Path
 
 from dibekho import db
 from dibekho.core import catalog, fx
-from dibekho.core.stock import (MAIN, Line, add_lines, close_document, insert_document, is_mixed, stock_count)
-from dibekho.core.text import clean, fmt_qty, match_key, nfc, normalize_code, normalize_phone, unaccent
+from dibekho.core.stock import (MAIN, ONLINE, Line, add_lines, close_document, insert_document, is_mixed, stock_count)
+from dibekho.core.text import clean, fmt_qty, is_online, match_key, nfc, normalize_code, normalize_phone, unaccent
 from dibekho.core.workspace import Workspace
 from dibekho.core.note_files import (  # noqa: F401 (other modules import these from here)
     _free_name,
@@ -220,7 +220,7 @@ def process_file(conn, ws: Workspace, path: Path, rel: str, h: str, allow_partia
     existing = _active_delivery(conn, note.code_norm, h, note)
     if existing is not None and existing["source_hash"] != h and _separate_code(conn, h):
         existing = None  # recorded before as another order with this code, now read again: it stays apart
-    if existing is not None and not existing["source_hash"] and _ISSUE_CODE.match(note.code or ""):
+    if existing is not None and not existing["source_hash"] and (_ISSUE_CODE.match(note.code or "") or is_online(note.code)):
         # a stock issue note the owner saved on the web (cloud 015): already recorded, stock already taken; its file
         # dropped here only links to it
         _record(conn, h, rel, "imported", "", existing["id"])
@@ -265,7 +265,9 @@ def _note_lines(conn, note: DeliveryNote, rows=()) -> list[Line]:
 def _add_known_lines(conn, doc_id: int, note: DeliveryNote) -> None:
     rows = {r[0] for r in conn.execute("SELECT line_no FROM document_lines WHERE document_id = ?", (doc_id,))}
     new = _note_lines(conn, note, rows)
-    if not note_places(note):
+    if is_online(note.code):
+        new = _from_online(new)
+    elif not note_places(note):
         new = [replace(ln, location_id=None, places=()) for ln in new]
     if new:
         add_lines(conn, doc_id, new)
@@ -317,18 +319,24 @@ def _import(conn, ws: Workspace, path: Path, rel: str, h: str, note: DeliveryNot
     # another order that reused a code keeps its own matching key ('76#2'); the code shown stays '76'
     code_norm = separate or (prev["code_norm"] if replaces is not None else _separate_code(conn, h)) or note.code_norm
     location_id, location_set = (prev["location_id"] if prev else MAIN), bool(prev and prev["location_set"])
-    if note_places(note):  # a stock issue note says the place of each line itself: nothing to choose
+    if is_online(note.code):
+        location_id, location_set, lines = ONLINE, True, _from_online(lines)
+    elif note_places(note):  # a stock issue note says the place of each line itself: nothing to choose
         places = {loc for ln in note.lines for loc, _ in ln.places}
         location_id, location_set = (places.pop() if len(places) == 1 else MAIN), True
     else:
         lines = [replace(ln, location_id=None, places=()) for ln in lines]  # some lines only: the note's place
         if replaces is not None and is_mixed(conn, replaces):
             location_set = False  # it took from both places and the edit lost the split: ask again
+        if location_id == ONLINE:  # was an online order
+            location_id, location_set = MAIN, False
     doc_id = insert_document(
         conn, "delivery", note.doc_date, lines, code=note.code, code_norm=code_norm,
         customer_id=customer_id, source_file=rel, source_hash=h,
         location_id=location_id, location_set=location_set,
     )
+    if note.ref_code:
+        conn.execute("UPDATE documents SET ref_code = ? WHERE id = ?", (note.ref_code, doc_id))
     for ln in note.lines:
         if catalog.is_ignored(conn, ln.key):
             conn.execute("INSERT INTO document_skipped_lines(document_id, key, raw_name) VALUES(?,?,?)",
@@ -474,8 +482,14 @@ def line_product(conn, ln) -> int | None:
 
 
 def note_places(note: DeliveryNote) -> bool:
-    """Every goods line says where it is taken from (the hidden 'Lấy từ kho' column of a stock issue note)."""
-    return bool(note.lines) and all(ln.places for ln in note.lines)
+    """Every goods line says where it is taken from (the hidden 'Lấy từ kho' column of a stock issue note).
+    A shop note that names Kho sàn is not believed (the app asks)."""
+    return bool(note.lines) and all(ln.places and ONLINE not in (loc for loc, _ in ln.places) for ln in note.lines)
+
+
+def _from_online(lines: list[Line]) -> list[Line]:
+    """Every line of an online order comes from Kho sàn, whatever the file says."""
+    return [replace(ln, location_id=ONLINE, places=((ONLINE, ln.qty),)) for ln in lines]
 
 
 def keep_letterhead(conn, note: DeliveryNote) -> None:

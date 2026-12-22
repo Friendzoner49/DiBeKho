@@ -7,7 +7,7 @@ import math
 from dataclasses import dataclass
 from datetime import date, timedelta
 
-from dibekho.core.queries import SALE_OR_RETURN
+from dibekho.core.queries import RETURNED
 
 DAYS = 90
 FREQUENT = 10
@@ -59,7 +59,7 @@ def to_order(conn, today: date | None = None) -> list[OrderTip]:
                    SUM(CASE WHEN d.doc_date >= ? THEN CASE WHEN d.kind = 'delivery' THEN l.qty ELSE -l.qty END END) AS sold,
                    MIN(CASE WHEN d.kind = 'delivery' THEN d.doc_date END) AS first_out
             FROM document_lines l JOIN documents d ON d.id = l.document_id JOIN products p ON p.id = l.product_id
-            WHERE {SALE_OR_RETURN} AND d.status = 'active' AND p.active = 1 AND d.doc_date <= ?
+            WHERE (d.kind = 'delivery' OR {RETURNED}) AND d.status = 'active' AND p.active = 1 AND d.doc_date <= ?
             GROUP BY p.id
             """, (_since(today), end)).fetchall():
         if (r["sold"] or 0) <= 0 or not r["first_out"]:

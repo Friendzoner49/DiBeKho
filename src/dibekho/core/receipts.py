@@ -16,6 +16,7 @@ from pathlib import Path
 from dibekho import db
 from dibekho.core import catalog, costs
 from dibekho.core.deliveries import file_hash
+from dibekho.core.queries import SHOP_DELIVERY
 from dibekho.core.stock import MAIN, Line, close_document, insert_document, low_stock_default
 from dibekho.core.text import clean, unaccent
 from dibekho.core.workspace import Workspace
@@ -95,7 +96,7 @@ def supplier_names(conn, source: str | None = None, limit: int | None = None) ->
 
 def customer_orders(conn, customer_id: int, limit: int = 20) -> list[str]:
     return [r[0] for r in conn.execute(
-        "SELECT code FROM documents WHERE kind = 'delivery' AND status = 'active' AND customer_id = ? "
+        "SELECT code FROM documents WHERE kind = 'delivery' AND NOT is_online(code) AND status = 'active' AND customer_id = ? "
         "ORDER BY doc_date DESC, id DESC LIMIT ?", (customer_id, limit))]
 
 
@@ -110,7 +111,7 @@ def suggestions(conn, source: str, supplier_name: str = "", customer_id: int | N
             return []
         sql = ("SELECT l.product_id FROM document_lines l JOIN documents d ON d.id = l.document_id "
                "JOIN products p ON p.id = l.product_id "
-               "WHERE d.kind = 'delivery' AND d.status = 'active' AND p.active = 1 AND d.customer_id = ?")
+               f"WHERE {SHOP_DELIVERY} AND d.status = 'active' AND p.active = 1 AND d.customer_id = ?")
         args: list = [customer_id]
         if ref_code:
             sql += " AND d.code = ?"
@@ -166,7 +167,7 @@ def return_price(conn, customer_id: int | None, product_id: int | None, ref_code
     if not customer_id or not product_id:
         return None
     base = ("SELECT l.unit_price FROM document_lines l JOIN documents d ON d.id = l.document_id "
-            "WHERE d.kind = 'delivery' AND d.status = 'active' AND d.customer_id = ? AND l.product_id = ? "
+            f"WHERE {SHOP_DELIVERY} AND d.status = 'active' AND d.customer_id = ? AND l.product_id = ? "
             "AND l.unit_price IS NOT NULL")
     order = " ORDER BY d.doc_date DESC, d.id DESC, l.line_no LIMIT 1"
     if clean(ref_code):
@@ -187,7 +188,7 @@ def return_currency(conn, customer_id: int | None, ref_code: str = "", on: date 
     order's currency is not known yet; ('VND', None) when there is no such order."""
     if not customer_id:
         return "VND", None
-    base = ("SELECT d.currency, d.fx_rate FROM documents d WHERE d.kind = 'delivery' AND d.status = 'active' "
+    base = (f"SELECT d.currency, d.fx_rate FROM documents d WHERE {SHOP_DELIVERY} AND d.status = 'active' "
             "AND d.customer_id = ?")
     order = " ORDER BY d.doc_date DESC, d.id DESC LIMIT 1"
     row = None

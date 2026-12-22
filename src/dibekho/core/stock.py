@@ -1,6 +1,6 @@
 """Stock ledger: every change is a stock_movements row, current stock = SUM(qty).
 
-Every movement has a place (location_id): Kho tổng, Văn phòng Hà Nội or Văn phòng Bắc Ninh. Stock of a place =
+Every movement has a place (location_id): Kho tổng, Văn phòng Hà Nội, Văn phòng Bắc Ninh or Kho sàn TMĐT. Stock of a place =
 SUM(qty) of its movements; the total ignores places. A transfer moves goods between two places (net zero per product).
 
 All functions that write expect to be called inside `db.transaction(conn)`.
@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from datetime import date, datetime
 
 from dibekho import db
+from dibekho.core.text import is_online
 
 # document kind -> (movement kind, sign applied to line qty)
 _FORWARD = {
@@ -28,8 +29,9 @@ _REVERSE = {
 # locations table; names through i18n loc.<code>. OFFICE (2) is Văn phòng Hà Nội, BAC_NINH (3) Văn phòng Bắc Ninh
 # (migration 013, 25/11/2026).
 MAIN, OFFICE, BAC_NINH = 1, 2, 3
-LOCATIONS = (MAIN, OFFICE, BAC_NINH)
-ONLINE = 4  # Kho san TMDT (migration 015); the Windows screens do not offer it yet
+SHOP_LOCATIONS = (MAIN, OFFICE, BAC_NINH)  # what a shop order takes from
+ONLINE = 4  # Kho san TMDT (migration 015): online marketplace orders take from here only
+LOCATIONS = (*SHOP_LOCATIONS, ONLINE)
 LOCATION_CODES = {MAIN: "main", OFFICE: "office", BAC_NINH: "office_bn", ONLINE: "online"}
 
 
@@ -250,6 +252,9 @@ def set_location(conn, doc_id: int, location_id: int) -> None:
     doc = conn.execute("SELECT * FROM documents WHERE id = ?", (doc_id,)).fetchone()
     if doc is None or doc["kind"] not in _FORWARD or location_id not in LOCATIONS:
         raise ValueError("Không đổi được nơi lấy hàng của phiếu này.")
+    # an online order takes from Kho sàn only, a shop order never does (receipts may go into any place)
+    if doc["kind"] == "delivery" and is_online(doc["code"]) != (location_id == ONLINE):
+        raise ValueError("Đơn online chỉ lấy hàng ở Kho sàn TMĐT; đơn thường không lấy ở Kho sàn TMĐT.")
     if is_mixed(conn, doc_id):
         raise ValueError("Phiếu này lấy hàng ở nhiều nơi: không đổi chung một nơi được. "
                          "Muốn đổi, hãy huỷ phiếu rồi tạo lại phiếu xuất kho.")
@@ -275,6 +280,7 @@ def stock_table(conn) -> list[sqlite3.Row]:
                COALESCE(SUM(CASE WHEN m.location_id = {MAIN} THEN m.qty END), 0) AS stock_main,
                COALESCE(SUM(CASE WHEN m.location_id = {OFFICE} THEN m.qty END), 0) AS stock_office,
                COALESCE(SUM(CASE WHEN m.location_id = {BAC_NINH} THEN m.qty END), 0) AS stock_bn,
+               COALESCE(SUM(CASE WHEN m.location_id = {ONLINE} THEN m.qty END), 0) AS stock_online,
                MAX(CASE WHEN m.kind = 'delivery_out' THEN m.occurred_on END) AS last_out
         FROM products p
         LEFT JOIN stock_movements m ON m.product_id = p.id

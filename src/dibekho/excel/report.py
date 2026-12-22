@@ -229,7 +229,7 @@ def export_customer(path: Path, conn, customer_id: int, start: date | None, end:
     lines: dict[int, list] = {}
     for ln in queries.customer_lines(conn, customer_id, start, end):
         lines.setdefault(ln["document_id"], []).append(ln)
-    for d in reversed(queries.documents(conn, "delivery", start, end, customer_id=customer_id)):  # oldest first
+    for d in reversed(queries.documents(conn, "delivery", start, end, customer_id=customer_id, online=False)):  # oldest first
         day = date.fromisoformat(d["doc_date"])
         cny = (10, 11) if d["currency"] == "CNY" else ()  # an order priced in yuan: its price cells show ¥
         for ln in lines.get(d["id"], []):

@@ -113,7 +113,7 @@ def code_key(code: str) -> list:
 
 class CountPage(Page):
     def __init__(self, ctx, rescan):
-        super().__init__(ctx, t("nav.count"), t("count.hint"))
+        super().__init__(ctx, t("nav.count"), t("count.hint_4"))
         self.rescan = rescan
         bar = QHBoxLayout()
         bar.addWidget(QLabel(t("count.date")))
@@ -393,7 +393,7 @@ class TransferDialog(QDialog):
         fit_window(self, 1100, 650)
         self.old = None  # (head, lines) of the transfer being edited, as they were: what the edit is compared with
         lay = QVBoxLayout(self)
-        lay.addWidget(hint_label(t("transfer.hint")))
+        lay.addWidget(hint_label(t("transfer.hint_4")))
 
         self.levels = stock_levels(ctx.conn, by_location=True)
         self.products = {p["id"]: p for p in catalog.products(ctx.conn)}

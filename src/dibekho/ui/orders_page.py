@@ -17,8 +17,9 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
-from dibekho import db
-from dibekho.core import catalog, deliveries, queries
+from dibekho import db, i18n
+from dibekho.core import catalog, deliveries, fx, queries
+from dibekho.core.text import fmt_money
 from dibekho.i18n import t
 from dibekho.ui import originals
 from dibekho.ui.common import (
@@ -63,10 +64,14 @@ def _place(d) -> str:
 
 
 class OrdersPage(Page):
-    def __init__(self, ctx, fixed_kind: str | None = None):
-        title = t(f"kind.{fixed_kind}_plural") if fixed_kind else t("nav.orders")
-        super().__init__(ctx, title, t("orders.hint"))
-        self.fixed_kind = fixed_kind
+    def __init__(self, ctx, fixed_kind: str | None = None, online: bool = False):
+        """online: the 'Bán online' tab, the marketplace orders only (they are left out of 'Đơn hàng')."""
+        fixed_kind = "delivery" if online else fixed_kind
+        if online:
+            super().__init__(ctx, t("nav.online"), t("online.hint"))
+        else:
+            super().__init__(ctx, t(f"kind.{fixed_kind}_plural") if fixed_kind else t("nav.orders"), t("orders.hint"))
+        self.fixed_kind, self.online = fixed_kind, online
         grid = QGridLayout()
         self.kind = QComboBox()
         for k in KINDS:
@@ -81,7 +86,7 @@ class OrdersPage(Page):
             combo.setEditable(True)
             combo.setInsertPolicy(QComboBox.NoInsert)
         self.text = QLineEdit()
-        self.text.setPlaceholderText(t("orders.text_filter"))
+        self.text.setPlaceholderText(t("online.text_filter" if online else "orders.text_filter"))
         self.text.setClearButtonEnabled(True)
         self.closed = QCheckBox(t("orders.include_cancelled"))
         # which money the order was paid in (user, 15/11/2026: tell the orders in yuan from those in dong)
@@ -121,6 +126,10 @@ class OrdersPage(Page):
         top = QHBoxLayout()
         self.count = QLabel()
         top.addWidget(self.count, 1)
+        if online:
+            new = QPushButton(t("online.new"))
+            new.clicked.connect(self.new_online_order)
+            top.addWidget(new)
         if fixed_kind == "transfer":
             edit = QPushButton(t("transfer.edit_selected"))
             edit.clicked.connect(self.edit_transfer_selected)
@@ -132,7 +141,8 @@ class OrdersPage(Page):
         self.download_button.hide()  # _load shows it on the delivery list of a signed-in owner
         top.addWidget(self.download_button)
         self.layout_.addLayout(top)
-        self.table = make_table([t("col.date"), t("col.doc_code"), t("col.customer"), t("col.place"),
+        self.table = make_table([t("col.date"), t("col.doc_code"), t("online.platform" if online else "col.customer"),
+                                 t("online.ref" if online else "col.place"),
                                  t("col.lines"), t("col.total_qty"), t("col.goods_vnd"), t("col.goods_cny"), t("col.fees"),
                                  t("col.status"), t("col.file")], stretch=2)
         self.table.setSelectionMode(self.table.SelectionMode.ExtendedSelection)  # several orders to download at once
@@ -140,7 +150,7 @@ class OrdersPage(Page):
         self.table.setContextMenuPolicy(Qt.CustomContextMenu)
         self.table.customContextMenuRequested.connect(self._context_menu)
         if fixed_kind:
-            for col in (GOODS_COL, GOODS_CNY_COL, FEES_COL):
+            for col in (FEES_COL,) if online else (GOODS_COL, GOODS_CNY_COL, FEES_COL):
                 self.table.setColumnHidden(col, True)
         self.layout_.addWidget(self.table)
 
@@ -175,6 +185,7 @@ class OrdersPage(Page):
             self.ctx.conn, self.kind.currentData(), start, end,
             customer_id=self.customer.currentData(), product_id=self.product.currentData(),
             include_closed=self.closed.isChecked(), text=self.text.text().strip(),
+            online=self.online if self.kind.currentData() == "delivery" else None,
         )
         self.download_button.setVisible(self.kind.currentData() == "delivery" and originals.allowed(self.ctx.cfg))
         want = self.currency.currentData() if self.kind.currentData() == "delivery" else ""
@@ -184,7 +195,8 @@ class OrdersPage(Page):
         for d in docs:
             sale, cur, rate = d["kind"] == "delivery", d["currency"], d["fx_rate"]
             yuan = cur == "CNY"
-            rows.append([date_item(d["doc_date"]), d["code"], d["customer_name"], _place(d),
+            rows.append([date_item(d["doc_date"]), d["code"], d["customer_name"],
+                         d["ref_code"] if self.online else _place(d),
                          num_item(d["line_count"]),
                          num_item(d["total_qty"]),
                          money_item(d["goods_amount"], cur, rate) if sale and not yuan else "",
@@ -197,7 +209,19 @@ class OrdersPage(Page):
             if color is not None:
                 for c in range(self.table.columnCount()):
                     self.table.item(r, c).setForeground(color)
-        self.count.setText(t("orders.count", count=len(docs)))
+        if self.online:  # the two currencies are never added together; cancelled orders are not money
+            sums = {cny: sum(d["goods_amount"] or 0 for d in docs
+                             if d["status"] == "active" and (d["currency"] == "CNY") == cny) for cny in (False, True)}
+            self.count.setText(t("online.count", count=len(docs), vnd=fmt_money(sums[False]),
+                                 cny=fx.cny_text(sums[True], i18n.language())))
+        else:
+            self.count.setText(t("orders.count", count=len(docs)))
+
+    def new_online_order(self):
+        from dibekho.ui.issue_form import open_issue_form
+
+        if open_issue_form(self.ctx, self, online=True) is not None:
+            self.ctx.notify()
 
     def download_selected(self):
         ids = [row_id(self.table, i.row()) for i in sorted(self.table.selectionModel().selectedRows(),

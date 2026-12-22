@@ -31,12 +31,15 @@ from pathlib import Path
 from dibekho import db
 from dibekho.core import catalog
 from dibekho.core.receipts import NewProduct
-from dibekho.core.stock import BAC_NINH, LOCATIONS, MAIN, OFFICE, stock_levels
-from dibekho.core.text import clean, matches_words, unaccent
+from dibekho.core.stock import BAC_NINH, LOCATIONS, MAIN, OFFICE, ONLINE, stock_levels
+from dibekho.core.text import clean, is_online, matches_words, unaccent
 from dibekho.core.workspace import Workspace
 from dibekho.excel.issue_note import IssueHead, IssueRow, is_draft_title, write_issue_note
 
 PREFIX = "A"  # made in the app; "W" on the web page
+ONLINE_PREFIX = "S"  # online marketplace orders: S… made in the app, SW… on the web
+PLATFORMS = ("Shopee", "TikTok Shop", "Lazada")
+_NUMBERED_ONLINE = re.compile(r"^\s*[Ss][Ww]?0*(\d{1,9})\s*$")
 _NUMBERED = re.compile(r"^\s*[AaWw]?\s*0*(\d{1,9})\s*$")  # an order number, maybe with the app's or the web's letter
 FILE_PREFIX = "PhieuXuat_"
 FOLDER = "phieu-xuat"
@@ -59,14 +62,16 @@ class IssueLineInput:
     note: str = ""
     new: NewProduct | None = None  # not in the catalog yet: created on save (product_id stays None)
     qty_bn: float = 0.0  # Văn phòng Bắc Ninh (25/11/2026); qty_office is Văn phòng Hà Nội
+    qty_online: float = 0.0  # Kho sàn TMĐT: online orders only
 
     @property
     def qty(self) -> float:
-        return (self.qty_main or 0) + (self.qty_office or 0) + (self.qty_bn or 0)
+        return sum(q for _, q in self.by_place())
 
     def by_place(self) -> tuple[tuple[int, float], ...]:
-        """((location id, qty), ...) for the three places, in the order of the form."""
-        return (MAIN, self.qty_main or 0.0), (OFFICE, self.qty_office or 0.0), (BAC_NINH, self.qty_bn or 0.0)
+        """((location id, qty), ...) for the places, in the order of the form."""
+        return ((MAIN, self.qty_main or 0.0), (OFFICE, self.qty_office or 0.0), (BAC_NINH, self.qty_bn or 0.0),
+                (ONLINE, self.qty_online or 0.0))
 
 @dataclass
 class IssueInput:
@@ -82,6 +87,9 @@ class IssueInput:
     # and recorded in yuan. fx_rate: dong for one yuan the window used, kept on the document (only to show '≈ … ₫').
     currency: str = "VND"
     fx_rate: float | None = None
+    # an online order: the customer is the marketplace, the goods come from Kho sàn
+    online: bool = False
+    ref_code: str = ""  # its number on the marketplace
 
     def filled(self) -> list[IssueLineInput]:
         return [ln for ln in self.lines if (ln.product_id or ln.new) and ln.qty > 0]
@@ -94,21 +102,25 @@ def new_key(n: NewProduct) -> tuple:
 
 def next_code(codes, prefix: str = PREFIX) -> str:
     """prefix + 1 + the highest order number among codes ('159', '076', 'A160', 'W161'); other codes are not counted.
-    The same rule as webapp/xlsx.js nextCode."""
-    numbers = [int(m.group(1)) for m in (_NUMBERED.match(str(c or "")) for c in codes) if m]
+    Online orders (S…, SW…) are a series of their own. The same rule as webapp/xlsx.js nextCode."""
+    pattern = _NUMBERED_ONLINE if prefix.upper().startswith(ONLINE_PREFIX) else _NUMBERED
+    numbers = [int(m.group(1)) for m in (pattern.match(str(c or "")) for c in codes) if m]
     return f"{prefix}{max(numbers, default=0) + 1}"
 
 
-def new_code(conn) -> str:
+def new_code(conn, online: bool = False) -> str:
     """The code of a new issue note: every delivery ever recorded counts, cancelled ones too (a number is never reused)."""
-    return next_code([r[0] for r in conn.execute("SELECT code FROM documents WHERE kind = 'delivery'")])
+    return next_code([r[0] for r in conn.execute("SELECT code FROM documents WHERE kind = 'delivery'")],
+                     ONLINE_PREFIX if online else PREFIX)
 
 
 def problems(conn, data: IssueInput) -> list[tuple[str, dict]]:
     """What stops the note from being saved: (i18n key, values)."""
     found: list[tuple[str, dict]] = []
     if not clean(data.customer_name):
-        found.append(("issue.need_customer", {}))
+        found.append(("online.need_platform" if data.online else "issue.need_customer", {}))
+    if any(q and (loc == ONLINE) != data.online for ln in data.filled() for loc, q in ln.by_place()):
+        found.append(("online.wrong_place", {}))
     if not data.filled():
         found.append(("issue.need_lines", {}))
     for ln in data.filled():
@@ -153,24 +165,26 @@ def short_of(conn, data: IssueInput, old: IssueInput | None = None) -> list[tupl
 
 
 def last_price(conn, customer_name: str, product_id: int | None, currency: str = "VND",
-               vnd_per_cny: float | None = None) -> float | None:
+               vnd_per_cny: float | None = None, online: bool = False) -> float | None:
     """The price of this product on the customer's latest order with a price, else on anyone's latest order, in
+    Online orders and shop orders keep their prices apart.
     `currency`: a price of a note in the other currency is turned at vnd_per_cny (else the note's own rate); yuan
     to two decimals, dong whole. None when it cannot be turned."""
     if not product_id:
         return None
-    row = _latest_priced(conn, product_id, clean(customer_name)) if clean(customer_name) else None
-    row = row or _latest_priced(conn, product_id)
+    row = _latest_priced(conn, product_id, clean(customer_name), online) if clean(customer_name) else None
+    row = row or _latest_priced(conn, product_id, online=online)
     return _in_currency(row, currency, vnd_per_cny) if row else None
 
 
-def _latest_priced(conn, product_id: int, customer_name: str = ""):
+def _latest_priced(conn, product_id: int, customer_name: str = "", online: bool = False):
     """(unit_price, currency, fx_rate) of the latest order in force with a price for this product (of this customer
     when named)."""
     sql = ("SELECT l.unit_price, d.currency, d.fx_rate FROM document_lines l JOIN documents d ON d.id = l.document_id "
            "LEFT JOIN customers c ON c.id = d.customer_id "
-           "WHERE d.kind = 'delivery' AND d.status = 'active' AND l.product_id = ? AND l.unit_price IS NOT NULL")
-    args: list = [product_id]
+           "WHERE d.kind = 'delivery' AND d.status = 'active' AND l.product_id = ? AND l.unit_price IS NOT NULL "
+           "AND is_online(d.code) = ?")
+    args: list = [product_id, online]
     if customer_name:
         sql += " AND c.name = ?"
         args.append(customer_name)
@@ -185,6 +199,14 @@ def _in_currency(row, currency: str, vnd_per_cny: float | None) -> float | None:
     if not rate:
         return None
     return round(price / rate, 2) if currency == "CNY" else float(round(price * rate))
+
+
+def platforms(conn) -> list[str]:
+    """What the marketplace box of an online order offers: the big three, then every name already used on one."""
+    used = [r[0] for r in conn.execute(
+        "SELECT DISTINCT c.name FROM documents d JOIN customers c ON c.id = d.customer_id "
+        "WHERE d.kind = 'delivery' AND is_online(d.code) ORDER BY c.name")]
+    return [*PLATFORMS, *(n for n in used if n not in PLATFORMS)]
 
 
 def note_rows(conn, data: IssueInput) -> list[IssueRow]:
@@ -248,11 +270,11 @@ def _create_new_products(conn, data: IssueInput) -> list[int]:
 def _save(conn, ws: Workspace, data: IssueInput, code: str | None = None) -> tuple[int, Path]:
     from dibekho.core import deliveries
 
-    code = code or new_code(conn)
+    code = code or new_code(conn, data.online)
     cny = data.currency == "CNY"
     head = IssueHead(code, data.doc_date, clean(data.customer_name), clean(data.phone), clean(data.contact),
                      clean(data.address), clean(data.tax_code), clean(data.email), deliveries.letterhead(conn),
-                     currency="CNY" if cny else "VND")
+                     currency="CNY" if cny else "VND", ref_code=clean(data.ref_code))
     user_copy = _free(ws.output / FOLDER / f"{FILE_PREFIX}{code}.xlsx")
     write_issue_note(user_copy, head, note_rows(conn, data))
     ws.deliveries_done.mkdir(parents=True, exist_ok=True)
@@ -340,8 +362,8 @@ def close_draft(ws: Workspace, path: Path) -> Path | None:
 
 
 def is_issue_code(code) -> bool:
-    """A160 (made in the app) or W160 (made on the web): a stock issue note, which may be deleted."""
-    return bool(_ISSUE_CODE.match(str(code or "")))
+    """A160 / W160 (shop) or S1 / SW1 (online): a note made by this system, which may be deleted."""
+    return bool(_ISSUE_CODE.match(str(code or ""))) or is_online(str(code or ""))
 
 
 def _check_issue(conn, doc_id: int):
@@ -444,12 +466,14 @@ def load(conn, doc_id: int) -> tuple[str, IssueInput]:
                 split[where] = split.get(where, 0.0) + left
             taken[r["id"]] = split
         out.append(IssueLineInput(r["product_id"], taken[r["id"]].get(MAIN, 0.0), taken[r["id"]].get(OFFICE, 0.0),
-                                  r["unit_price"], r["note"] or "", qty_bn=taken[r["id"]].get(BAC_NINH, 0.0)))
+                                  r["unit_price"], r["note"] or "", qty_bn=taken[r["id"]].get(BAC_NINH, 0.0),
+                                  qty_online=taken[r["id"]].get(ONLINE, 0.0)))
     data = IssueInput(date.fromisoformat(doc["doc_date"]), c["name"] if c else "",
                       phone=(c["phone"] if c else "") or "", contact=(c["contact"] if c else "") or "",
                       address=(c["address"] if c else "") or "", tax_code=(c["tax_code"] if c else "") or "",
                       email=(c["email"] if c else "") or "", lines=out,
-                      currency="CNY" if doc["currency"] == "CNY" else "VND", fx_rate=doc["fx_rate"])
+                      currency="CNY" if doc["currency"] == "CNY" else "VND", fx_rate=doc["fx_rate"],
+                      online=is_online(doc["code"]), ref_code=doc["ref_code"] or "")
     return doc["code"], data
 
 
@@ -463,6 +487,8 @@ def edit(conn, ws: Workspace, doc_id: int, data: IssueInput) -> tuple[int, Path]
         raise ValueError("Chỉ sửa được phiếu xuất kho còn hiệu lực (mã A… hoặc W…).")
     if problems(conn, data):
         raise ValueError("Phiếu xuất kho chưa đủ thông tin.")
+    if is_online(doc["code"]) != data.online:
+        raise ValueError("Đơn online chỉ lấy hàng ở Kho sàn TMĐT; đơn thường không lấy ở Kho sàn TMĐT.")
     created = _create_new_products(conn, data)
     moved: list[tuple[Path, Path]] = []
     try:

@@ -12,7 +12,7 @@ import calendar
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 
-from dibekho.core.queries import CNY, SALE_OR_RETURN, returned_amounts, signed_sums
+from dibekho.core.queries import CNY, SALE_OR_RETURN, SHOP_DELIVERY, returned_amounts, signed_sums
 
 IN_KINDS = ("receipt_in", "receipt_reverse")
 OUT_KINDS = ("delivery_out", "delivery_reverse")
@@ -207,7 +207,7 @@ def money(conn, start: date, end: date, filters: Filters | None = None) -> Money
                COUNT(DISTINCT CASE WHEN l.amount IS NULL THEN d.id END) AS unpriced
         FROM document_lines l
         JOIN documents d ON d.id = l.document_id JOIN products p ON p.id = l.product_id
-        WHERE d.kind = 'delivery' AND d.status = 'active' AND d.doc_date BETWEEN ? AND ? AND {psql} AND {csql}
+        WHERE {SHOP_DELIVERY} AND d.status = 'active' AND d.doc_date BETWEEN ? AND ? AND {psql} AND {csql}
         """,
         [start.isoformat(), end.isoformat(), *pargs, *cargs],
     ).fetchone()
@@ -215,7 +215,7 @@ def money(conn, start: date, end: date, filters: Filters | None = None) -> Money
     if not (f.product_ids or f.categories):
         fees, fees_cny = conn.execute(
             f"""SELECT COALESCE(SUM(CASE WHEN NOT {CNY} THEN d.fee_amount END), 0),
-                       COALESCE(SUM(CASE WHEN {CNY} THEN d.fee_amount END), 0) FROM documents d WHERE d.kind = 'delivery'
+                       COALESCE(SUM(CASE WHEN {CNY} THEN d.fee_amount END), 0) FROM documents d WHERE {SHOP_DELIVERY}
                 AND d.status = 'active' AND d.doc_date BETWEEN ? AND ? AND {csql}""",
             [start.isoformat(), end.isoformat(), *cargs]).fetchone()
     back, back_cny, back_approx = returned_amounts(conn, f"d.doc_date BETWEEN ? AND ? AND {psql} AND {csql}",
@@ -314,7 +314,9 @@ def detail_lines(conn, start: date, end: date, filters: Filters | None = None):
                c.name AS customer_name, p.code AS product_code, p.name_vi, p.name_zh, p.spec, p.variant, p.unit,
                COALESCE(x.note, (SELECT note FROM document_lines l WHERE l.document_id = d.id
                                  AND l.product_id = p.id LIMIT 1)) AS note,
-               x.unit_price, CASE WHEN m.kind = 'receipt_in' THEN -x.amount ELSE x.amount END AS amount, d.currency
+               CASE WHEN NOT is_online(d.code) THEN x.unit_price END AS unit_price,
+               CASE WHEN is_online(d.code) THEN NULL WHEN m.kind = 'receipt_in' THEN -x.amount ELSE x.amount END AS amount,
+               d.currency
         FROM mv m
         LEFT JOIN ln x ON m.kind IN ('delivery_out', 'receipt_in') AND x.document_id = m.document_id AND x.product_id = m.product_id
                        AND x.n = m.n
