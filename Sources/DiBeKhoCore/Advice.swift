@@ -63,7 +63,7 @@ public enum Advice {
                    SUM(CASE WHEN d.doc_date >= ? THEN CASE WHEN d.kind = 'delivery' THEN l.qty ELSE -l.qty END END) AS sold,
                    MIN(CASE WHEN d.kind = 'delivery' THEN d.doc_date END) AS first_out
             FROM document_lines l JOIN documents d ON d.id = l.document_id JOIN products p ON p.id = l.product_id
-            WHERE \(Lookup.saleOrReturn) AND d.status = 'active' AND p.active = 1 AND d.doc_date <= ?
+            WHERE (d.kind = 'delivery' OR \(Lookup.returned)) AND d.status = 'active' AND p.active = 1 AND d.doc_date <= ?
             GROUP BY p.id
             """, arguments: [firstDay(today), today]) {
             let id: Int64 = r["id"], code: String = r["code"], stock: Double = r["stock"]

@@ -106,12 +106,14 @@ extension OrderQueries {
     /// Documents of one kind, newest first, as Python queries.documents (the Đơn hàng window and its fixed-kind
     /// copies): only those in force unless includeClosed; from / to are ISO days (nil: no limit); a customer, a
     /// product on one of the lines, a text in the code or the customer's name (076 = 76).
+    /// online: nil = all; true = the Bán online tab (also finds the marketplace's order number); false = shop orders.
     public static func documents(_ db: Database, kind: String, from: String? = nil, to: String? = nil,
                                  customerId: Int64? = nil, productId: Int64? = nil, includeClosed: Bool = false,
-                                 text: String = "") throws -> [Row] {
+                                 text: String = "", online: Bool? = nil) throws -> [Row] {
         var conditions = ["d.kind = ?"]
         var arguments: [DatabaseValueConvertible?] = [kind]
         if !includeClosed { conditions.append("d.status = 'active'") }
+        if let online { conditions.append(online ? "is_online(d.code)" : "NOT is_online(d.code)") }
         if let from, !from.isEmpty {
             conditions.append("d.doc_date >= ?")
             arguments.append(from)
@@ -129,9 +131,11 @@ extension OrderQueries {
             arguments.append(productId)
         }
         if !text.isEmpty {
-            conditions.append("(unaccent(d.code) LIKE ? OR unaccent(COALESCE(c.name, '')) LIKE ? OR d.code_norm = ?)")
+            let ref = online == true ? " OR unaccent(d.ref_code) LIKE ?" : ""
+            conditions.append("(unaccent(d.code) LIKE ? OR unaccent(COALESCE(c.name, '')) LIKE ? OR d.code_norm = ?\(ref))")
             let like = "%\(TextRules.unaccent(text))%"
             arguments += [like, like, Lookup.normalizeCode(text)]
+            if online == true { arguments.append(like) }
         }
         return try Row.fetchAll(db, sql: """
             SELECT d.*, c.name AS customer_name, s.name AS supplier_name,

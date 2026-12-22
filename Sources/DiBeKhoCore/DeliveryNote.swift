@@ -44,6 +44,8 @@ public struct DeliveryNote {
     public let taxCode: String
     public let email: String
     public var currency: String = "VND"
+    /// online order: its number on the marketplace
+    public var refCode: String = ""
 
     public var codeNorm: String { Lookup.normalizeCode(code) }
 }
@@ -74,17 +76,18 @@ public enum DeliveryNoteReader {
         ("name", "ten hang"), ("spec", "quy cach"), ("qty", "so luong"), ("note", "ghi chu"),
     ]
     static let extraLabels: [(String, String, String)] = [("code", "ma hang", "货号"), ("place", "lay tu kho", "取货地点")]
-    static let placeValues: [(String, Int)] = [("kho tong", 1), ("总仓", 1), ("van phong", 2), ("办公室", 2)]
+    static let placeValues: [(String, Int)] = [("kho tong", 1), ("总仓", 1), ("kho san", 4), ("电商仓", 4), ("van phong", 2), ("办公室", 2)]
     /// A bare 'Văn phòng 办公室' (notes before 25/11/2026, one office) is Hà Nội; the city names say which office.
     static let officeCities: [(String, Int)] = [("ha noi", 2), ("河内", 2), ("bac ninh", 3), ("北宁", 3)]
     static let priceLabels: [(String, String, String)] = [("price", "don gia", "单价"), ("amount", "thanh tien", "金额")]
     static let endMarkers = ["tong cong", "nguoi giao hang"]
-    static let optionalFields: Set<String> = ["phone", "contact", "address", "tax_code", "email"]
+    static let optionalFields: Set<String> = ["phone", "contact", "address", "tax_code", "email", "ref_code"]
     /// the tax code and e-mail of the new template ('MST 税号：', 'email邮箱：'), looked for at the start of a cell (a bare
     /// 'mst' inside a product name is not a label) or by their Chinese words; matched on unaccent()
     static let extraHeadLabels: [(String, NSRegularExpression)] = [
         ("tax_code", try! NSRegularExpression(pattern: #"^\s*(mst|ma so thue)(?![a-z])|税号"#)),
         ("email", try! NSRegularExpression(pattern: #"^\s*e-?mail|邮箱"#)),
+        ("ref_code", try! NSRegularExpression(pattern: #"ma don tren san|平台订单号"#)),
     ]
     static let titleMarkers = ["phieu giao hang", "phieu xuat kho", "销售单", "出库单"]
     static let totalMarker = "tong cong"
@@ -289,7 +292,8 @@ public enum DeliveryNoteReader {
             contact: TextRules.clean(text(head["contact"] ?? nil)), address: TextRules.clean(text(head["address"] ?? nil)),
             lines: lines, skippedRows: skipped, fees: fees, total: total, warnings: warnings, title: title,
             letterhead: letterhead, taxCode: TextRules.clean(numberText(head["tax_code"] ?? nil)),
-            email: TextRules.clean(text(head["email"] ?? nil)))
+            email: TextRules.clean(text(head["email"] ?? nil)),
+            refCode: TextRules.clean(numberText(head["ref_code"] ?? nil)))
     }
 
     /// The title of the note and the lines above it (the first text of each row).

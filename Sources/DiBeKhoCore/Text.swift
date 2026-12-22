@@ -74,6 +74,12 @@ public enum TextRules {
         return Double(cjk) / Double(letters.count) < 0.3
     }
 
+    /// Python core/text.is_online: an online marketplace order, S12 (made in the app) or SW3 (made on the web).
+    /// Read from documents.code, never code_norm (a clash renames that to 's5#2').
+    public static func isOnline(_ code: String?) -> Bool {
+        code?.range(of: #"^\s*[Ss][Ww]?[0-9]+\s*$"#, options: .regularExpression) != nil
+    }
+
     /// Python split_bilingual_name: '背水涂\nvữa chống thấm ...' -> (Vietnamese lines, Chinese lines).
     public static func splitBilingual(_ raw: String) -> (vi: String, zh: String) {
         let lines = raw.precomposedStringWithCanonicalMapping.split(whereSeparator: { $0.isNewline })

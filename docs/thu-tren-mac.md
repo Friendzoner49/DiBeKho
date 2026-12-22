@@ -39,8 +39,8 @@ Hai app có tên khác nhau ("DiBeKho" và "DiBeKho Swift") nên để cạnh nh
 2. Trong Terminal:
 
    ```bash
-   git clone https://github.com/Friendzoner49/DiBeKho-mac.git   # lần sau: cd DiBeKho-mac && git pull
-   cd DiBeKho-mac
+   git clone https://github.com/Friendzoner49/DiBeKho.git   # lần sau: cd DiBeKho && git pull
+   cd DiBeKho/mac
    swift test                # chạy các bài kiểm tra; phải thấy "0 failures"
    bash scripts/make_app.sh  # tạo build/DiBeKho Swift.app
    open "build/DiBeKho Swift.app"
