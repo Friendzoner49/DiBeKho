@@ -211,7 +211,8 @@ struct OrdersPage: View {
             let yuan = cur == "CNY"
             let goodsText = sale ? Format.money(goods, currency: cur, rate: rate) : ""
             let feesText = sale && (fees ?? 0) != 0 ? Format.money(fees, currency: cur, rate: rate, approx: false) : ""
-            cells += [yuan ? "" : goodsText, yuan ? goodsText : ""] + (online ? [] : [feesText])
+            cells += [yuan ? "" : goodsText, yuan ? goodsText : ""]
+            if !online { cells.append(feesText) }
         }
         cells += [t("status.\(Details.text(d, "status"))"), Details.text(d, "source_file")]
         return cells
@@ -220,9 +221,11 @@ struct OrdersPage: View {
     private func table(_ docs: [Row]) -> some View {
         // the goods and fees columns are always blank outside delivery notes: hidden in the fixed-kind windows
         let money = fixedKind == nil
+        let whoTitle: String = t(online ? "online.platform" : "col.customer")
+        let whoWidth: CGFloat = online ? 160 : 240
+        let refTitle: String = t(online ? "online.ref" : "col.place")
         var columns = [Column(title: t("col.date"), width: 90), Column(title: t("col.doc_code"), width: 80),
-                       Column(title: t(online ? "online.platform" : "col.customer"), width: online ? 160 : 240),
-                       Column(title: t(online ? "online.ref" : "col.place"), width: 150),
+                       Column(title: whoTitle, width: whoWidth), Column(title: refTitle, width: 150),
                        Column(title: t("col.lines"), width: 60, numeric: true),
                        Column(title: t("col.total_qty"), width: 90, numeric: true)]
         if money {
