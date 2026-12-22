@@ -22,7 +22,7 @@ OUT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(SRC / "src"))
 
 from dibekho import db  # noqa: E402
-from dibekho.core.text import matches_words, unaccent  # noqa: E402
+from dibekho.core.text import is_online, matches_words, unaccent  # noqa: E402
 
 commit = subprocess.run(["git", "-C", str(SRC), "log", "-1", "--format=%h"], capture_output=True, text=True).stdout.strip()
 
@@ -153,6 +153,7 @@ INSERT INTO stock_movements(id, product_id, qty, document_id, kind, occurred_on,
 shop = sqlite3.connect(":memory:", isolation_level=None)
 shop.row_factory = sqlite3.Row
 shop.create_function("unaccent", 1, unaccent, deterministic=True)
+shop.create_function("is_online", 1, is_online, deterministic=True)
 shop.create_function("matches_words", 2, lambda n, h: _mw(n or "", h or ""), deterministic=True)
 db.migrate(shop)
 for statement in db._split_sql(SHOP):

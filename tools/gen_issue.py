@@ -35,7 +35,7 @@ from dibekho.core import catalog, deliveries, fx, inbox, issues, receipts, stock
 from dibekho.core.issues import IssueInput, IssueLineInput  # noqa: E402
 from dibekho.core.receipts import NewProduct, ReceiptInput, ReceiptLineInput  # noqa: E402
 from dibekho.core.stock import MAIN, OFFICE  # noqa: E402
-from dibekho.core.text import matches_words, unaccent  # noqa: E402
+from dibekho.core.text import is_online, matches_words, unaccent  # noqa: E402
 from dibekho.core.workspace import Workspace  # noqa: E402
 from dibekho.excel.issue_note import cny_words, number_text, vnd_words  # noqa: E402
 from dibekho.excel.receipt import read_receipt, write_template  # noqa: E402
@@ -65,6 +65,7 @@ conn = sqlite3.connect(":memory:", isolation_level=None)
 conn.row_factory = sqlite3.Row
 conn.execute("PRAGMA foreign_keys = ON")
 conn.create_function("unaccent", 1, unaccent, deterministic=True)
+conn.create_function("is_online", 1, is_online, deterministic=True)
 conn.create_function("matches_words", 2, lambda n, h: matches_words(n or "", h or ""), deterministic=True)
 db.migrate(conn)
 for statement in db._split_sql(SHOP):

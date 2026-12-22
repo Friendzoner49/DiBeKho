@@ -34,7 +34,7 @@ from conftest import make_note  # noqa: E402
 from dibekho import db  # noqa: E402
 from dibekho.core import catalog, deliveries, fx, stock, workspace  # noqa: E402
 from dibekho.core.stock import MAIN, OFFICE  # noqa: E402
-from dibekho.core.text import match_key, matches_words, nfc, unaccent  # noqa: E402
+from dibekho.core.text import is_online, match_key, matches_words, nfc, unaccent  # noqa: E402
 from dibekho.core.workspace import Workspace  # noqa: E402
 from dibekho.excel.issue_note import IssueHead, IssueRow, write_issue_note  # noqa: E402
 from note_lines import swift_str  # noqa: E402
@@ -120,6 +120,7 @@ conn = sqlite3.connect(":memory:", isolation_level=None)
 conn.row_factory = sqlite3.Row
 conn.execute("PRAGMA foreign_keys = ON")
 conn.create_function("unaccent", 1, unaccent, deterministic=True)
+conn.create_function("is_online", 1, is_online, deterministic=True)
 conn.create_function("matches_words", 2, lambda n, h: matches_words(n or "", h or ""), deterministic=True)
 db.migrate(conn)
 for statement in db._split_sql(SHOP):
