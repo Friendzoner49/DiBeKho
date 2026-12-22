@@ -198,7 +198,21 @@ final class LookupTests: XCTestCase {
         try? FileManager.default.removeItem(atPath: path)
         let file = try DatabaseQueue(path: path, configuration: Store.configuration())
         try Schema.migrate(file)
-        try file.write { try $0.execute(sql: Golden.shop) }
+        try file.write { db in
+            try db.execute(sql: Golden.shop)
+            // two online orders for the Bán online screenshots
+            _ = try Ledger.transfer(db, date: "2026-11-20", from: 1, to: Ledger.online,
+                                    lines: [LedgerLine(1, 10), LedgerLine(2, 6)])
+            try db.execute(sql: "INSERT INTO customers(id, name) VALUES (90, 'Shopee'), (91, 'TikTok Shop')")
+            for (code, customer, ref, product, qty, price) in
+                [("S1", 90, "241122ABC01", 1, 2.0, 450000.0), ("S2", 91, "576900123456", 2, 1.0, 180000.0)] {
+                let id = try Ledger.insertDocument(db, kind: "delivery", date: "2026-11-22",
+                                                   lines: [LedgerLine(Int64(product), qty, unitPrice: price, amount: qty * price)],
+                                                   code: code, codeNorm: code, customerId: Int64(customer),
+                                                   locationId: Ledger.online)
+                try db.execute(sql: "UPDATE documents SET ref_code = ? WHERE id = ?", arguments: [ref, id])
+            }
+        }
         try file.close()
     }
 

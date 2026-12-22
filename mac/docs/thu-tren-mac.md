@@ -351,3 +351,13 @@ Khách báo: Chuyển hàng đã gõ số mà vẫn báo «Chưa nhập số lư
 1. Kiểm kê: bấm **một lần** vào ô vàng «Đếm» của một dòng chưa chọn → ô chuyển trắng, viền xanh, có con trỏ; gõ số → số vào đúng ô. Bấm đúp cũng vậy (con trỏ ở cuối chữ). Enter xuống ô dưới.
 2. Thử như trên ở cột Ghi chú (Tồn kho, Kiểm kê), Dùng thử, Nhập danh mục: một lần bấm là gõ được; bấm đúp vào ô không vàng vẫn mở cửa sổ như cũ.
 3. Đồng bộ (cần 2 máy cùng Cloud thử): máy A «Quên và đọc lại» một đơn → máy B đồng bộ → cả hai máy và web cùng số tồn; bản cũ của đơn vẫn có dòng hàng (đơn trước đây bị mất trên Cloud: 136, 143, 150).
+
+## 34. Bán online và Kho sàn TMĐT (viết 22/12/2026; ⚠ chưa chạy trên Mac thật)
+⚠ dmg từ CI nối **Cloud thật**: đơn online thử sẽ trừ tồn thật. Thử xong phải xoá, hoặc thử bằng bản dựng không gắn địa chỉ Cloud. Mọi máy phải lên bản mới trước đơn online đầu tiên.
+1. Kiểm kê → Chuyển hàng…: chuyển vài mặt hàng từ Kho tổng sang **Kho sàn TMĐT**. Tồn kho có cột Kho sàn, tổng không đổi.
+2. Bán online → **Tạo đơn online…**: chọn sàn, gõ mã đơn, lấy số ở Kho sàn, Lưu phiếu. Mã S1; tồn Kho sàn giảm; file Excel có «Mã đơn trên sàn».
+3. Đơn đó KHÔNG có ở Đơn hàng, không làm tăng doanh thu ở Thống kê, khách Shopee có 0 đơn. Có ở Bán online, tìm được bằng mã đơn trên sàn.
+4. Mở đơn: không có ô «Lấy hàng từ»; **Sửa đơn online…** giữ mã S1; Huỷ phiếu trả lại tồn Kho sàn.
+5. Phiếu xuất kho thường vẫn chỉ có 3 nơi và đánh số A… như cũ.
+6. Thêm một file phiếu mã S99 (không có cột «Lấy từ kho») vào thư mục phiếu: tự trừ Kho sàn.
+

@@ -9,7 +9,7 @@ import GRDB
 final class AppModel: ObservableObject {
     /// The navigation list of the Python app, in its order (ui/main_window.py).
     enum Page: String, CaseIterable, Identifiable {
-        case stock, pending, search, receipts, count, settings
+        case stock, pending, search, receipts, count, online, settings
         var id: String { rawValue }
         var key: String {
             switch self {
@@ -18,6 +18,7 @@ final class AppModel: ObservableObject {
             case .search: return "nav.search"
             case .receipts: return "nav.receipts"
             case .count: return "nav.count"
+            case .online: return "nav.online"
             case .settings: return "nav.settings"
             }
         }

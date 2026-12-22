@@ -169,6 +169,23 @@ App tạo file Excel `output/phieu-xuat/PhieuXuat_A160.xlsx` để in hoặc g�
 
 ---
 
+### 3.7. Bán online trên sàn (tab Bán online, hiện chỉ có ở bản Mac)
+
+Đơn trên Shopee, TikTok Shop, Lazada… được ghi riêng. Hàng lấy ở **Kho sàn TMĐT**, một nơi chứa riêng như văn phòng. Tiền của đơn online **không** cộng vào doanh thu, số đơn hay khách hàng của cửa hàng.
+
+**Làm lần đầu và mỗi khi bổ sung hàng:** chuyển hàng vào Kho sàn **trước** (**Kiểm kê → Chuyển hàng…**, nơi nhận chọn **Kho sàn TMĐT**), rồi mới tạo đơn online.
+
+**Tạo đơn:** vào **Bán online → Tạo đơn online…**
+1. Chọn **Sàn** (hoặc gõ tên khác), gõ **Mã đơn trên sàn**.
+2. Chọn mặt hàng, gõ số ở cột **Lấy ở Kho sàn TMĐT** và đơn giá (giá tự điền theo đơn online gần nhất).
+3. Bấm **Lưu phiếu**. App trừ tồn Kho sàn và tạo file Excel. Đơn có mã **S1, S2…**
+
+**Sửa hoặc huỷ:** mở đơn, bấm **Sửa đơn online…** hoặc **Huỷ phiếu**.
+
+**Khách trả hàng:** trả hết thì **Huỷ phiếu** của đơn đó; trả một phần thì **Sửa đơn online…** và giảm số lượng. Đừng chọn **Khách hàng trả lại** ở Hàng về, vì sẽ bị trừ vào doanh thu cửa hàng.
+
+⚠ Máy nào cũng phải lên bản mới **trước** đơn online đầu tiên. Bản Windows và trang web chưa có tab này: chúng vẫn cộng đơn online vào doanh thu và chưa hiện Kho sàn (tồn tổng vẫn đúng).
+
 ## 4. Xem tồn kho, hàng sắp hết, ghi chú
 
 ![Tồn kho](images/ton-kho.png)

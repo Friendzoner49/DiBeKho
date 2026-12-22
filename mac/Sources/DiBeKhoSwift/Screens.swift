@@ -41,6 +41,10 @@ enum Screens {
         case "trial": Forms.trial(model)
         case "receipt": ReceiptForm.open(model)
         case "issue": IssueForm.open(model)
+        case "online-form": IssueForm.open(model, online: true)
+        case "online-order":
+            let id = model.read { try Int64.fetchOne($0, sql: "SELECT id FROM documents WHERE is_online(code) ORDER BY id LIMIT 1") }
+            if let id = id ?? nil { model.openOrder(id) }
         case "order": model.openOrder(2)
         case "receipt-detail":
             let id = model.read { try Int64.fetchOne($0, sql: "SELECT id FROM documents WHERE kind = 'receipt' AND receipt_source <> 'return' AND status = 'active' ORDER BY id LIMIT 1") }
@@ -59,6 +63,8 @@ enum Screens {
 struct OrdersPage: View {
     @ObservedObject var model: AppModel
     let fixedKind: String?
+    /// the Bán online tab: online orders only, both currencies side by side, no places or fees
+    let online: Bool
     @State private var kind: String
     /// a transfer or a count is rare: don't hide one past 90 days (orders_page: all_time checked with a fixed kind)
     @State private var allTime: Bool
@@ -76,9 +82,10 @@ struct OrdersPage: View {
 
     static let kinds = ["delivery", "receipt", "stock_count", "transfer", "trial"]
 
-    init(model: AppModel, fixedKind: String? = nil) {
+    init(model: AppModel, fixedKind: String? = nil, online: Bool = false) {
         self.model = model
         self.fixedKind = fixedKind
+        self.online = online
         _kind = State(initialValue: fixedKind ?? "delivery")
         _allTime = State(initialValue: fixedKind != nil)
     }
@@ -107,7 +114,7 @@ struct OrdersPage: View {
         let needle = text.trimmingCharacters(in: .whitespaces)
         let docs = model.read {
             try OrderQueries.documents($0, kind: k, from: start, to: end, customerId: cid, productId: pid,
-                                       includeClosed: closed, text: needle)
+                                       includeClosed: closed, text: needle, online: k == "delivery" ? self.online : nil)
         } ?? []
         let want = kind == "delivery" ? currency : ""
         if want.isEmpty { return docs }
@@ -118,12 +125,22 @@ struct OrdersPage: View {
         _ = model.version
         let docs = load()
         return VStack(alignment: .leading, spacing: 6) {
-            PageHeader(title: fixedKind.map { t("kind.\($0)_plural") } ?? t("nav.orders"), hint: t("orders.hint"))
-            OrdersFilterRows(model: model, fixedKind: fixedKind, kind: $kind, allTime: $allTime, from: $from, to: $to,
+            PageHeader(title: online ? t("nav.online") : fixedKind.map { t("kind.\($0)_plural") } ?? t("nav.orders"),
+                       hint: t(online ? "online.hint" : "orders.hint"))
+            if online {
+                HStack {
+                    Button { IssueForm.open(model, online: true) } label: {
+                        Text(t("online.new")).font(.system(size: UI.baseSize + 2, weight: .bold))
+                            .frame(minHeight: 40 * UI.scale).padding(.horizontal, 10)
+                    }
+                    Spacer()
+                }
+            }
+            OrdersFilterRows(model: model, fixedKind: fixedKind, online: online, kind: $kind, allTime: $allTime, from: $from, to: $to,
                              customerId: $customerId, productId: $productId, text: $text,
                              includeClosed: $includeClosed, currency: $currency)
             HStack {
-                Text(t("orders.count", ["count": String(docs.count)]))
+                Text(countText(docs))
                 Spacer()
                 if fixedKind == "transfer" {
                     Button(t("transfer.edit_selected")) { editSelected(docs) }
@@ -137,6 +154,17 @@ struct OrdersPage: View {
             OriginalsProgress(downloader: originals)
             table(docs)
         }
+    }
+
+    /// «12 phiếu»; the online tab adds what the orders in force come to, dong and yuan apart
+    private func countText(_ docs: [Row]) -> String {
+        guard online else { return t("orders.count", ["count": String(docs.count)]) }
+        var vnd = 0.0, cny = 0.0
+        for d in docs where Details.text(d, "status") == "active" {
+            let goods = Details.number(d, "goods_amount") ?? 0
+            if Details.text(d, "currency") == "CNY" { cny += goods } else { vnd += goods }
+        }
+        return t("online.count", ["count": String(docs.count), "vnd": Format.dong(vnd), "cny": Format.yuan(cny)])
     }
 
     private func editSelected(_ docs: [Row]) {
@@ -170,9 +198,10 @@ struct OrdersPage: View {
         }
     }
 
-    private static func cells(_ d: Row, money: Bool) -> [String] {
+    private static func cells(_ d: Row, money: Bool, online: Bool) -> [String] {
         var cells = [Format.date(Details.text(d, "doc_date")), Details.text(d, "code"), Details.text(d, "customer_name"),
-                     place(d), String((d["line_count"] as Int?) ?? 0), Format.quantity(Details.number(d, "total_qty"))]
+                     online ? Details.text(d, "ref_code") : place(d), String((d["line_count"] as Int?) ?? 0),
+                     Format.quantity(Details.number(d, "total_qty"))]
         if money {
             let sale = Details.text(d, "kind") == "delivery"
             let cur = Details.text(d, "currency")
@@ -182,7 +211,7 @@ struct OrdersPage: View {
             let yuan = cur == "CNY"
             let goodsText = sale ? Format.money(goods, currency: cur, rate: rate) : ""
             let feesText = sale && (fees ?? 0) != 0 ? Format.money(fees, currency: cur, rate: rate, approx: false) : ""
-            cells += [yuan ? "" : goodsText, yuan ? goodsText : "", feesText]
+            cells += [yuan ? "" : goodsText, yuan ? goodsText : ""] + (online ? [] : [feesText])
         }
         cells += [t("status.\(Details.text(d, "status"))"), Details.text(d, "source_file")]
         return cells
@@ -192,16 +221,17 @@ struct OrdersPage: View {
         // the goods and fees columns are always blank outside delivery notes: hidden in the fixed-kind windows
         let money = fixedKind == nil
         var columns = [Column(title: t("col.date"), width: 90), Column(title: t("col.doc_code"), width: 80),
-                       Column(title: t("col.customer"), width: 240), Column(title: t("col.place"), width: 150),
+                       Column(title: t(online ? "online.platform" : "col.customer"), width: online ? 160 : 240),
+                       Column(title: t(online ? "online.ref" : "col.place"), width: 150),
                        Column(title: t("col.lines"), width: 60, numeric: true),
                        Column(title: t("col.total_qty"), width: 90, numeric: true)]
         if money {
             columns += [Column(title: t("col.goods_vnd"), width: 120, numeric: true),
-                        Column(title: t("col.goods_cny"), width: 120, numeric: true),
-                        Column(title: t("col.fees"), width: 90, numeric: true)]
+                        Column(title: t("col.goods_cny"), width: 120, numeric: true)]
+            if !online { columns.append(Column(title: t("col.fees"), width: 90, numeric: true)) }
         }
         columns += [Column(title: t("col.status"), width: 110), Column(title: t("col.file"), width: 200)]
-        let rows = docs.map { Self.cells($0, money: money) }
+        let rows = docs.map { Self.cells($0, money: money, online: online) }
         let tones: [RowTone] = docs.map { Details.text($0, "status") == "active" ? .normal : .grey }
         // several rows may be selected only where there is something to do with several: downloading
         var pickMany: (([Int]) -> Void)? = nil
@@ -230,6 +260,7 @@ struct OrdersPage: View {
 struct OrdersFilterRows: View {
     @ObservedObject var model: AppModel
     let fixedKind: String?
+    var online = false
     @Binding var kind: String
     @Binding var allTime: Bool
     @Binding var from: String
@@ -252,7 +283,7 @@ struct OrdersFilterRows: View {
 
     private var periodRow: some View {
         HStack {
-            if fixedKind == nil {
+            if fixedKind == nil && !online {
                 Text(t("orders.kind"))
                 Picker("", selection: $kind) {
                     ForEach(OrdersPage.kinds, id: \.self) { k in Text(t("kind.\(k)_plural")).tag(k) }
@@ -293,7 +324,7 @@ struct OrdersFilterRows: View {
         let customers = customerChoices
         let products = productChoices
         return HStack {
-            if fixedKind == nil {
+            if fixedKind == nil && !online {
                 Text(t("col.customer"))
                 chooser(customers, text: $customerText, id: $customerId)
             }
@@ -306,8 +337,8 @@ struct OrdersFilterRows: View {
 
     private var textRow: some View {
         HStack {
-            ClearableField(placeholder: t("orders.text_filter"), text: $text)
-            if fixedKind == nil {
+            ClearableField(placeholder: t(online ? "online.text_filter" : "orders.text_filter"), text: $text)
+            if fixedKind == nil && !online {
                 Text(t("col.currency"))
                 Picker("", selection: $currency) {
                     Text(t("orders.currency_all")).tag("")
@@ -649,7 +680,7 @@ struct CountPage: View {
         }
         let typedCount = Set(counted.filter { parseNumber($0.value) != nil }.keys.map(\.productId)).count
         return VStack(alignment: .leading, spacing: 6) {
-            PageHeader(title: t("nav.count"), hint: t("count.hint"))
+            PageHeader(title: t("nav.count"), hint: t("count.hint_4"))
                 .onAppear { model.rescan(quiet: true) }  // notes dated before the count must be in first
             HStack {
                 Text(t("count.date"))

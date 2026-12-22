@@ -38,7 +38,7 @@ struct TransferForm: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Hint(t("transfer.hint"))
+            Hint(t("transfer.hint_4"))
             Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 6) {
                 GridRow {
                     Text(t("transfer.date") + ":")

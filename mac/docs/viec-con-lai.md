@@ -243,3 +243,9 @@ Danh sách cũ: cửa sổ Đơn hàng / Thống kê mở thêm cửa sổ mới
 
 - 04/12/2026 (Python `97495ee`, `6c47618`): chuỗi `settings.learned_hint`, `settings.confirm_forget` (nay có `{order}`), mới `settings.confirm_forget_only`, `settings.forgotten_only`; `Deliveries.forgetNameIn` (chỉ đơn của dòng); `Replica.apply` ghi phiếu đã đóng trước phiếu còn hiệu lực. Đã chép (golden scan + cloud sinh lại).
 - 08/12/2026: Kiểm kê: cột Quy cách sau Tên Trung (cột số bắt đầu ở 3), rê chuột vào tên: Mã, Đơn vị, Loại/màu, Nhóm hàng (bỏ Quy cách); mở trang xếp theo mã, bấm tên cột để xếp (Python `count_page._sort` xếp một lần, không xếp lại khi gõ). Chuỗi i18n: sửa `count.hint` (rê chuột: mã, đơn vị, loại/màu, nhóm hàng; bấm tên cột để xếp), đã sửa thẳng trong `Strings.swift`. Bước CI `count-type` x 800 → 900 (⚠ xem ảnh CI).
+
+## Bán online (22/12/2026)
+- Swift làm xong trước (bước 0–2 của plan). Còn lại: web + SQL 026 (bước 3), app Windows chép nghiệp vụ và golden (bước 4), README + ảnh (bước 5).
+- Phần dùng chung đã có ở Python: migration 015, is_online, ô «Mã đơn trên sàn» của phiếu, cột Kho sàn ở file danh mục, chuỗi i18n (kể cả *_4 chỉ Mac đang dùng).
+- Chuỗi online.*, gợi ý giá và quy tắc nơi Kho sàn: chép đúng từ mac/Sources (chưa có golden).
+
