@@ -208,3 +208,17 @@ def test_a_draft_order_goes_both_ways_between_the_app_and_the_web(conn, ws, good
     assert [(ln.product_id, ln.qty_main, ln.qty_office, ln.unit_price) for ln in back.lines] == [
         (paint, 10, 3, 6182.98), (sand, 2.5, 0, None), (None, 0, 4, 9000)]
     assert back.lines[2].new.name_vi == "Băng keo mới"
+
+
+def test_an_online_order_file_from_the_web_reads_in_the_app(conn, goods, tmp_path):
+    """22/12/2026: place 4 and the marketplace's order number survive the file; its own SW series."""
+    paint, _ = goods
+    products = {str(paint): dict(conn.execute("SELECT * FROM products WHERE id = ?", (paint,)).fetchone())}
+    src, out = tmp_path / "in.json", tmp_path / "out.json"
+    src.write_text(json.dumps({"products": products, "lines": [{"product_id": str(paint), "qty_online": 2,
+                                                                "unit_price": 100, "note": ""}]}), encoding="utf-8")
+    _node("rows", src, out)
+    head = {"code": "SW3", "doc_date": "2026-12-22", "customer": "Shopee", "ref_code": "241222ABC"}
+    note = read_delivery_note(_web_file(head, json.loads(out.read_text(encoding="utf-8")), tmp_path / "SW3.xlsx"))
+    assert (note.code, note.customer_name, note.ref_code, note.tax_code) == ("SW3", "Shopee", "241222ABC", "")
+    assert note.lines[0].places == ((4, 2.0),)

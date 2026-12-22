@@ -16,6 +16,10 @@
 
   const has = (list) => list && list.length > 0;
 
+  /** An online marketplace order, S12 (made in the app) or SW3 (made on the web): core/text.is_online. Its goods leave
+      stock like any note's, its money is never the shop's revenue. */
+  const isOnline = (code) => /^\s*[Ss][Ww]?[0-9]+\s*$/.test(String(code || ""));
+
   function productMatches(p, f) {
     if (has(f.productIds) && !f.productIds.includes(p.id)) return false;
     if (has(f.categories) && !f.categories.includes(p.category)) return false;
@@ -126,7 +130,7 @@
     const out = new Map();
     for (const l of data.lines) {
       const d = docById.get(l.document_id), p = productById.get(l.product_id);
-      if (!d || !p || (d.kind !== "delivery" && !isReturn(d)) || d.status !== "active") continue;
+      if (!d || !p || (d.kind !== "delivery" && !isReturn(d)) || d.status !== "active" || isOnline(d.code)) continue;
       if (d.doc_date < start || d.doc_date > end || l.amount === null || l.amount === undefined) continue;
       if (!productMatches(p, f) || !customerMatches(d, f)) continue;
       out.set(l.product_id, addMoney(out.get(l.product_id) || noMoney(), d, isReturn(d) ? -l.amount : l.amount));  // goods sent back come off
@@ -162,7 +166,7 @@
     const sold = { vnd: 0, cny: 0, approx: 0 }, back = { vnd: 0, cny: 0, approx: 0 };
     for (const l of data.lines) {
       const d = docById.get(l.document_id), p = productById.get(l.product_id);
-      if (!d || !p || d.status !== "active") continue;
+      if (!d || !p || d.status !== "active" || isOnline(d.code)) continue;
       if (d.doc_date < start || d.doc_date > end || !productMatches(p, f) || !customerMatches(d, f)) continue;
       if (isReturn(d)) { addMoney(back, d, l.amount || 0); continue; }
       if (d.kind !== "delivery") continue;
@@ -173,7 +177,7 @@
     if (!has(f.productIds) && !has(f.categories)) {
       fees = 0; feesCny = 0;
       for (const d of data.documents) {
-        if (d.kind === "delivery" && d.status === "active" && d.doc_date >= start && d.doc_date <= end &&
+        if (d.kind === "delivery" && !isOnline(d.code) && d.status === "active" && d.doc_date >= start && d.doc_date <= end &&
             customerMatches(d, f)) { if (isCny(d)) feesCny += d.fee_amount || 0; else fees += d.fee_amount || 0; }
       }
     }
@@ -204,7 +208,7 @@
     return out;
   }
 
-  const api = { IN_KINDS, OUT_KINDS, ADJ_KINDS, monthRange, quarterRange, yearRange, addDays, buckets, summary,
+  const api = { isOnline, IN_KINDS, OUT_KINDS, ADJ_KINDS, monthRange, quarterRange, yearRange, addDays, buckets, summary,
                 money, topOut, dailyOut };
   root.DibeStats = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;

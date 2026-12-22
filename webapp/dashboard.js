@@ -69,7 +69,7 @@ function customerRevenue(start, end) {
   const per = new Map();
   for (const d of data.documents) {
     if (d.status !== "active" || !d.customer_id || d.doc_date < start || d.doc_date > end) continue;
-    if (d.kind !== "delivery" && !isReturn(d)) continue;
+    if ((d.kind !== "delivery" && !isReturn(d)) || isOnline(d.code)) continue;
     const row = per.get(d.customer_id) || { id: d.customer_id, revenue: 0, orders: 0 };
     const sign = isReturn(d) ? -1 : 1;
     // one figure per customer: a note in yuan counts as dong at the rate kept with it (today's when it has none)
@@ -173,7 +173,7 @@ function renderDashboard() {
   const [start, end, ps, pe] = dashRange(sel.value);
   const model = statsModel();
   const money = DibeStats.money(model, start, end, {}), before = DibeStats.money(model, ps, pe, {});
-  const hasBefore = data.documents.some((d) => d.kind === "delivery" && d.status === "active" && d.doc_date <= pe);
+  const hasBefore = data.documents.some((d) => isShopSale(d) && d.status === "active" && d.doc_date <= pe);
   $("dash-range").textContent = tr("dash.range", { start: fmtDay(start), end: fmtDay(end), ps: fmtDay(ps), pe: fmtDay(pe) });
 
   const all = activeProducts();
@@ -225,12 +225,12 @@ function renderDashboard() {
     ? `<ul class="lines">` + short.map((p) => {
       const s = stockOf(p.id);
       return `<li class="click ${s.total < 0 ? "neg" : "low"}" data-open="p:${esc(p.id)}"><div class="line-main"><span class="line-name">${esc(productName(p))}</span>` +
-        `<span class="line-sub">${esc(tr("place.1"))} ${fmtQty(s[1])} · ${esc(tr("place.2"))} ${fmtQty(s[2])}</span></div>` +
+        `<span class="line-sub">${esc(tr("place.1"))} ${fmtQty(s[1])} · ${esc(tr("place.2"))} ${fmtQty(s[2])} · ${esc(tr("place.3"))} ${fmtQty(s[3])} · ${esc(tr("place.4"))} ${fmtQty(s[4])}</span></div>` +
         `<b class="line-fig">${fmtQty(s.total)}<small> ${esc(p.unit || "")}</small></b></li>`;
     }).join("") + `</ul>`
     : `<p class="hint dash-empty">${esc(lowDefault ? tr("dash.none_low") : tr("settings.low_off"))}</p>`);
 
-  const recent = data.documents.filter((d) => d.kind === "delivery" && d.status === "active")
+  const recent = data.documents.filter((d) => isShopSale(d) && d.status === "active")
     .sort((a, b) => b.doc_date.localeCompare(a.doc_date) || String(b.created_at).localeCompare(String(a.created_at))).slice(0, few || 6);
   $("dash-recent").innerHTML = panelHead(tr("dash.recent"), recent.length ? "orders" : "") + (recent.length
     ? `<ul class="lines">` + recent.map((d) => {

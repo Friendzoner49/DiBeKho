@@ -18,7 +18,7 @@
 /** The price of this product on the customer's latest priced order, else on anyone's, in `currency` (core/issues.last_price;
     the app breaks a tie of dates by its row number, the web by the time the order came in). A price of a note in the
     other currency is turned at `rate` (dong for one yuan), else the note's own rate; null when it cannot be. */
-function lastPrice(customerName, productId, currency = "VND", rate = null) {
+function lastPrice(customerName, productId, currency = "VND", rate = null, online = false) {
   if (!productId) return null;
   const name = String(customerName || "").replace(/\s+/g, " ").trim();
   let best = null, bestAny = null;
@@ -26,7 +26,7 @@ function lastPrice(customerName, productId, currency = "VND", rate = null) {
     (a.d.doc_date === b.d.doc_date && (String(a.d.created_at) > String(b.d.created_at) ||
       (String(a.d.created_at) === String(b.d.created_at) && a.l.line_no < b.l.line_no)));
   for (const d of data.documents) {
-    if (d.kind !== "delivery" || d.status !== "active") continue;
+    if (d.kind !== "delivery" || d.status !== "active" || isOnline(d.code) !== online) continue;
     for (const l of linesByDoc[d.id] || []) {
       if (l.product_id !== productId || l.unit_price === null || l.unit_price === undefined) continue;
       const hit = { d, l };
@@ -55,6 +55,9 @@ function letterhead() {
 
 /** The places a Phiếu xuất kho takes from, in the order of the window: Kho tổng, Văn phòng Hà Nội, Văn phòng Bắc Ninh. */
 const ISSUE_PLACES = [1, 2, 3];
+let issueOnline = false;  // the open window is an online order: the marketplace is the customer, goods from Kho sàn only
+const issuePlaces = () => (issueOnline ? [4] : ISSUE_PLACES);
+const PLATFORMS = ["Shopee", "TikTok Shop", "Lazada"];  // offered first, as in the app; any other name can be typed
 
 function issueRowHtml() {
   return `<tr class="ix-row"><td><input class="ix-product" list="products-dl" placeholder="${esc(tr("issue.pick_ph"))}">` +
@@ -62,16 +65,14 @@ function issueRowHtml() {
     `<input class="ix-new-vi hidden" placeholder="${esc(tr("issue.vi_name_ph"))}"></td>` +
     `<td><span class="ix-spec"></span><input class="ix-new-spec hidden" placeholder="${esc(tr("col.spec"))}"></td>` +
     `<td><span class="ix-unit"></span><input class="ix-new-unit hidden" placeholder="${esc(tr("col.unit"))}"></td>` +
-    `<td class="num ix-have" data-place="1"></td><td class="yellow"><input class="qty ix-qty" data-place="1" inputmode="decimal"></td>` +
-    `<td class="num ix-have" data-place="2"></td><td class="yellow"><input class="qty ix-qty" data-place="2" inputmode="decimal"></td>` +
-    `<td class="num ix-have" data-place="3"></td><td class="yellow"><input class="qty ix-qty" data-place="3" inputmode="decimal"></td>` +
+    issuePlaces().map((n) => `<td class="num ix-have" data-place="${n}"></td><td class="yellow"><input class="qty ix-qty" data-place="${n}" inputmode="decimal"></td>`).join("") +
     `<td><input class="qty ix-price" inputmode="decimal"></td><td class="num ix-amount"></td>` +
     `<td><input class="ix-note"></td><td><button class="flat ix-remove" title="${esc(tr("issue.remove"))}">✕</button></td></tr>`;
 }
 
 /** An order made by the app or the web (A160, W160): the owner may correct it (customer's request 19/11/2026; cloud 021). */
 const isIssueCode = (code) => /^\s*[AaWw]\d+\s*$/.test(String(code || ""));
-const canEditIssue = (d) => isOwner() && d.kind === "delivery" && d.status === "active" && isIssueCode(d.code);
+const canEditIssue = (d) => isOwner() && d.kind === "delivery" && d.status === "active" && (isIssueCode(d.code) || isOnline(d.code));
 
 /** The lines of a recorded note as the window shows them, like the app's issues.load: where each line was taken from
     comes from the stock movements (a line taken from several places has no place of its own). */
@@ -81,24 +82,24 @@ function issueLinesOf(d) {
   const lines = (linesByDoc[d.id] || []).filter((l) => l.product_id).slice().sort((a, b) => a.line_no - b.line_no);
   for (const l of lines) if (l.location_id) pool[`${l.product_id}|${l.location_id}`] = (pool[`${l.product_id}|${l.location_id}`] || 0) - l.qty;
   return lines.map((l) => {
-    const take = { 1: 0, 2: 0, 3: 0 };
+    const take = { 1: 0, 2: 0, 3: 0, 4: 0 };
     if (l.location_id) take[l.location_id] = l.qty;
     else {
       let left = l.qty;
-      for (const place of ISSUE_PLACES) {
+      for (const place of isOnline(d.code) ? [4] : ISSUE_PLACES) {
         const part = Math.min(left, Math.max(pool[`${l.product_id}|${place}`] || 0, 0));
         take[place] = part; pool[`${l.product_id}|${place}`] = (pool[`${l.product_id}|${place}`] || 0) - part; left -= part;
       }
-      if (left > 0) take[d.location_id || 1] += left;
+      if (left > 0) take[d.location_id || (isOnline(d.code) ? 4 : 1)] += left;
     }
-    return { product_id: l.product_id, main: take[1], office: take[2], bn: take[3], price: l.unit_price, note: l.note || "" };
+    return { product_id: l.product_id, main: take[1], office: take[2], bn: take[3], online: take[4], price: l.unit_price, note: l.note || "" };
   });
 }
 
 let issueEdit = null;  // {doc, customer, lines} while the window corrects a recorded note, else null
 /** The goods the note being corrected holds are free again for its new version. */
 const issueGiven = (productId, place) => (issueEdit ? issueEdit.lines.reduce(
-  (a, l) => a + (l.product_id === productId ? ({ 1: l.main, 2: l.office, 3: l.bn }[place] || 0) : 0), 0) : 0);
+  (a, l) => a + (l.product_id === productId ? ({ 1: l.main, 2: l.office, 3: l.bn, 4: l.online }[place] || 0) : 0), 0) : 0);
 const issueHave = (productId, place) => (stockOf(productId)[place] || 0) + issueGiven(productId, place);
 
 let issueCny = false;  // the open window makes a yuan note
@@ -116,34 +117,41 @@ function issueMoney(amount) {
 
 let issueDraft = null;  // the draft read back (DBK_XLSX.readDraft) the window was opened from, else null
 
-function openIssueForm(editDoc = null, draft = null) {
+function openIssueForm(editDoc = null, draft = null, online = false) {
+  issueOnline = editDoc ? isOnline(editDoc.code) : online;
   issueEdit = editDoc ? { doc: editDoc, customer: customerById[editDoc.customer_id] || {}, lines: issueLinesOf(editDoc) } : null;
   issueDraft = editDoc ? null : draft;
   issueCny = issueEdit ? isCny(editDoc) : issueDraft ? issueDraft.currency === "CNY" : moneyInCny();
   issueRate = (issueEdit && isCny(editDoc) && editDoc.fx_rate) || rateNow() || null;
   const heads = [tr("col.product"), tr("col.spec"), tr("col.unit"),
-                 ...ISSUE_PLACES.flatMap((n) => [tr("issue.have", { place: tr(`place.${n}`) }), tr("issue.take", { place: tr(`place.${n}`) })]),
+                 ...issuePlaces().flatMap((n) => [tr("issue.have", { place: tr(`place.${n}`) }), tr("issue.take", { place: tr(`place.${n}`) })]),
                  tr(issueCny ? "issue.price_cny" : "issue.price"),
                  tr(issueCny ? "issue.amount_cny" : "issue.amount"), tr("col.note"), ""];
-  const title = issueEdit ? tr("issue.edit_title", { code: editDoc.code })
+  const title = issueOnline ? (issueEdit ? tr("online.edit_title", { code: editDoc.code }) : tr("online.title"))
+    : issueEdit ? tr("issue.edit_title", { code: editDoc.code })
     : issueDraft ? tr("issue.draft_title", { code: issueDraft.code }) : tr("issue.title");
-  const hint = issueEdit ? tr("issue.edit_hint", { code: editDoc.code })
+  const hint = issueOnline ? (issueEdit ? tr("online.edit_hint", { code: editDoc.code }) : tr("online.form_hint"))
+    : issueEdit ? tr("issue.edit_hint", { code: editDoc.code })
     : issueDraft ? tr("issue.draft_hint", { code: issueDraft.code }) : tr("issue.hint");
-  const draftButtons = issueEdit ? [] : [{ label: tr("issue.from_draft"), run: pickDraft }, { label: tr("issue.save_draft"), run: saveDraft }];
+  const shopOnly = issueOnline ? " hidden" : "";  // an online order has no phone, address, MST or e-mail
+  const platforms = [...new Set([...PLATFORMS, ...data.documents.filter((d) => d.kind === "delivery" && isOnline(d.code))
+    .map((d) => (customerById[d.customer_id] || {}).name).filter(Boolean)])];
+  const draftButtons = issueEdit || issueOnline ? [] : [{ label: tr("issue.from_draft"), run: pickDraft }, { label: tr("issue.save_draft"), run: saveDraft }];
   const body = openDialog(title,
     `<p class="hint">${esc(hint)}${issueCny ? " " + esc(tr("issue.cny_hint", { rate: issueRate ? Math.round(issueRate).toLocaleString("vi-VN") : "—" })) : ""}</p>
      <div class="form2">
        <label>${esc(tr("issue.date"))}</label><input id="ix-date" type="date" value="${esc(todayLocal())}">
-       <label>${esc(tr("col.customer"))}</label><div class="row"><span class="suggest grow"><input id="ix-customer" autocomplete="off" placeholder="${esc(tr("issue.customer_ph"))}"><div id="ix-customer-sg" class="suggest-list" hidden></div></span><button id="ix-new-customer" class="flat" title="${esc(tr("issue.new_customer_tip"))}">${esc(tr("issue.new_customer"))}</button></div>
-       <label>${esc(tr("col.phone"))}</label><input id="ix-phone" autocomplete="off">
-       <label>${esc(tr("col.contact"))}</label><input id="ix-contact" autocomplete="off">
-       <label>${esc(tr("col.address"))}</label><input id="ix-address" autocomplete="off">
-       <label>${esc(tr("col.tax_code"))}</label><input id="ix-tax" autocomplete="off">
-       <label>${esc(tr("col.email"))}</label><input id="ix-email" type="email" autocomplete="off">
+       <label>${esc(tr(issueOnline ? "online.platform" : "col.customer"))}</label><div class="row"><span class="suggest grow"><input id="ix-customer" autocomplete="off" ${issueOnline ? 'list="platforms-dl" ' : ""}placeholder="${esc(tr(issueOnline ? "online.platform_placeholder" : "issue.customer_ph"))}"><div id="ix-customer-sg" class="suggest-list" hidden></div></span><button id="ix-new-customer" class="flat${shopOnly}" title="${esc(tr("issue.new_customer_tip"))}">${esc(tr("issue.new_customer"))}</button></div>
+       ${issueOnline ? `<label>${esc(tr("online.ref"))}</label><input id="ix-ref" autocomplete="off"><datalist id="platforms-dl">${platforms.map((n) => `<option value="${esc(n)}">`).join("")}</datalist>` : ""}
+       <label class="${shopOnly}">${esc(tr("col.phone"))}</label><input id="ix-phone" class="${shopOnly}" autocomplete="off">
+       <label class="${shopOnly}">${esc(tr("col.contact"))}</label><input id="ix-contact" class="${shopOnly}" autocomplete="off">
+       <label class="${shopOnly}">${esc(tr("col.address"))}</label><input id="ix-address" class="${shopOnly}" autocomplete="off">
+       <label class="${shopOnly}">${esc(tr("col.tax_code"))}</label><input id="ix-tax" class="${shopOnly}" autocomplete="off">
+       <label class="${shopOnly}">${esc(tr("col.email"))}</label><input id="ix-email" class="${shopOnly}" type="email" autocomplete="off">
      </div>
-     <p class="hint">${esc(tr("issue.frequent"))}</p>
+     <p class="hint${shopOnly}">${esc(tr("issue.frequent"))}</p>
      <div class="scroll tall"><table class="edit"><thead><tr>${heads.map((h, i) =>
-       `<th class="${i === 4 || i === 6 ? "yellow" : i === 3 || i === 5 || i === 8 ? "num" : ""}">${esc(h)}</th>`).join("")}</tr></thead>
+       `<th class="${i >= 3 && i < 3 + 2 * issuePlaces().length ? (i % 2 ? "num" : "yellow") : i === 3 + 2 * issuePlaces().length + 1 ? "num" : ""}">${esc(h)}</th>`).join("")}</tr></thead>
        <tbody id="ix-lines">${issueRowHtml()}${issueRowHtml()}${issueRowHtml()}</tbody></table></div>
      <div class="row"><button id="ix-add" class="flat">${esc(tr("issue.add_row"))}</button><span class="spacer"></span>
        <span id="ix-total" class="hint"></span></div>`,
@@ -157,7 +165,7 @@ function openIssueForm(editDoc = null, draft = null) {
     const price = tr_.querySelector(".ix-price");
     if (price.dataset.typed || price.dataset.keep) return;  // the user's own price, or the one on the note being corrected, is kept
     const p = rowProduct(tr_);
-    const v = p ? lastPrice($("ix-customer").value, p.id, issueCny ? "CNY" : "VND", issueRate) : null;
+    const v = p ? lastPrice($("ix-customer").value, p.id, issueCny ? "CNY" : "VND", issueRate, issueOnline) : null;
     price.value = v === null ? "" : fmtQty(v);
   };
   const refresh = () => {
@@ -166,7 +174,7 @@ function openIssueForm(editDoc = null, draft = null) {
     const taken = {};  // the rows of one product take from its stock together
     for (const tr_ of $("ix-lines").querySelectorAll("tr")) {
       const p = rowProduct(tr_);
-      for (const place of ISSUE_PLACES) {
+      for (const place of issuePlaces()) {
         const asked = parseQty(tr_.querySelector(`.ix-qty[data-place="${place}"]`).value);
         if (p && asked > 0) taken[`${p.id}|${place}`] = (taken[`${p.id}|${place}`] || 0) + asked;
       }
@@ -178,7 +186,7 @@ function openIssueForm(editDoc = null, draft = null) {
       for (const sel of [".ix-newtag", ".ix-new-spec", ".ix-new-unit"]) tr_.querySelector(sel).classList.toggle("hidden", !isNew);
       tr_.querySelector(".ix-new-vi").classList.toggle("hidden", !(isNew && LANG === "zh"));
       let qty = 0;
-      for (const place of ISSUE_PLACES) {
+      for (const place of issuePlaces()) {
         const have = tr_.querySelector(`.ix-have[data-place="${place}"]`);
         const box = tr_.querySelector(`.ix-qty[data-place="${place}"]`);
         const asked = parseQty(box.value);
@@ -204,7 +212,7 @@ function openIssueForm(editDoc = null, draft = null) {
   const showSuggestions = (typed) => {
     const box = $("ix-customer-sg");
     const hits = data.customers.filter((c) => matches(typed, customerLabel(c))).slice(0, 20);
-    if (!typed.trim() || !hits.length) return hideSuggestions();
+    if (issueOnline || !typed.trim() || !hits.length) return hideSuggestions();  // online: the platform list instead
     box.innerHTML = hits.map((c) => `<div data-name="${esc(c.name)}">${esc(customerLabel(c))}</div>`).join("");
     box.hidden = false;
   };
@@ -260,15 +268,15 @@ function openIssueForm(editDoc = null, draft = null) {
   if (issueEdit) {  // the note's own date, customer and lines, prices as recorded
     const c = issueEdit.customer;
     $("ix-date").value = editDoc.doc_date;
+    if (issueOnline) $("ix-ref").value = editDoc.ref_code || "";
     for (const [id, v] of [["ix-customer", c.name], ["ix-phone", c.phone], ["ix-contact", c.contact], ["ix-address", c.address], ["ix-tax", c.tax_code], ["ix-email", c.email]]) $(id).value = v || "";
     $("ix-lines").innerHTML = "";
     for (const l of issueEdit.lines) {
       $("ix-lines").insertAdjacentHTML("beforeend", issueRowHtml());
       const row = $("ix-lines").lastElementChild, p = productById[l.product_id];
       row.querySelector(".ix-product").value = p ? productLabel(p) : "";
-      row.querySelector(".ix-qty[data-place='1']").value = l.main ? fmtQty(l.main) : "";
-      row.querySelector(".ix-qty[data-place='2']").value = l.office ? fmtQty(l.office) : "";
-      row.querySelector(".ix-qty[data-place='3']").value = l.bn ? fmtQty(l.bn) : "";
+      const taken = { 1: l.main, 2: l.office, 3: l.bn, 4: l.online };
+      for (const n of issuePlaces()) row.querySelector(`.ix-qty[data-place='${n}']`).value = taken[n] ? fmtQty(taken[n]) : "";
       const price = row.querySelector(".ix-price");
       if (l.price !== null && l.price !== undefined) {
         price.value = fmtQty(l.price);
@@ -350,15 +358,17 @@ async function pickDraft() {
 /** The window's content checked like core/issues.problems; throws the first problem. */
 function readIssueForm() {
   const customer = $("ix-customer").value.replace(/\s+/g, " ").trim();
-  if (!customer) fail(tr("issue.need_customer"));
+  if (!customer) fail(tr(issueOnline ? "online.need_platform" : "issue.need_customer"));
   const date = $("ix-date").value;
   if (!date) fail(tr("issue.need_date"));
   const lines = [];
   for (const tr_ of $("ix-lines").querySelectorAll("tr")) {
     const label = tr_.querySelector(".ix-product").value.trim();
-    const [main, office, bn] = ISSUE_PLACES.map((n) => parseQty(tr_.querySelector(`.ix-qty[data-place='${n}']`).value));
+    // an online order has the box of place 4 only, a shop note those of 1-3
+    const [main, office, bn, ship] = [1, 2, 3, 4].map((n) => { const box = tr_.querySelector(`.ix-qty[data-place='${n}']`); return box ? parseQty(box.value) : null; });
+    const all = (main || 0) + (office || 0) + (bn || 0) + (ship || 0);
     const price = issuePrice(tr_.querySelector(".ix-price"));
-    if (!label && main === null && office === null && bn === null) continue;
+    if (!label && [main, office, bn, ship].every((v) => v === null)) continue;
     if (!label) fail(tr("issue.unknown_product", { text: "?" }));
     const p = productFromLabel(label);
     const clean = (s) => String(s || "").replace(/\s+/g, " ").trim();
@@ -369,38 +379,40 @@ function readIssueForm() {
                                name_zh: zh ? clean(label) : "", spec: clean(tr_.querySelector(".ix-new-spec").value),
                                unit: clean(tr_.querySelector(".ix-new-unit").value) };
     const name = p ? productName(p) : "★ " + clean(label);
-    if (fresh && !fresh.name_vi && ((main || 0) + (office || 0) + (bn || 0) > 0)) {
+    if (fresh && !fresh.name_vi && all > 0) {
       tr_.querySelector(".ix-new-vi").focus();
       fail(tr("issue.need_vi_name", { product: clean(label) }));
     }
-    if ([main, office, bn, price].some((v) => Number.isNaN(v))) fail(tr("issue.not_number", { product: name }));
-    if ([main, office, bn, price].some((v) => v !== null && v < 0)) fail(tr("issue.negative", { product: name }));
-    if (!((main || 0) + (office || 0) + (bn || 0) > 0)) continue;
+    if ([main, office, bn, ship, price].some((v) => Number.isNaN(v))) fail(tr("issue.not_number", { product: name }));
+    if ([main, office, bn, ship, price].some((v) => v !== null && v < 0)) fail(tr("issue.negative", { product: name }));
+    if (!(all > 0)) continue;
     lines.push({ product: p, product_id: p ? p.id : null, new: fresh, label: name, row: tr_, qty_main: main || 0,
-                 qty_office: office || 0, qty_bn: bn || 0, unit_price: price, note: tr_.querySelector(".ix-note").value });
+                 qty_office: office || 0, qty_bn: bn || 0, qty_online: ship || 0, unit_price: price, note: tr_.querySelector(".ix-note").value });
   }
   if (!lines.length) fail(tr("issue.need_lines"));
-  return { date, customer, phone: $("ix-phone").value.replace(/\s+/g, " ").trim(),
-           contact: $("ix-contact").value.replace(/\s+/g, " ").trim(), address: $("ix-address").value.replace(/\s+/g, " ").trim(),
-           tax_code: $("ix-tax").value.replace(/\s+/g, " ").trim(), email: $("ix-email").value.replace(/\s+/g, " ").trim(), lines };
+  const text = (id) => (issueOnline ? "" : $(id).value.replace(/\s+/g, " ").trim());  // hidden on an online order
+  return { date, customer, phone: text("ix-phone"), contact: text("ix-contact"), address: text("ix-address"),
+           tax_code: text("ix-tax"), email: text("ix-email"), lines,
+           online: issueOnline, ref_code: issueOnline ? $("ix-ref").value.replace(/\s+/g, " ").trim() : "" };
 }
 
 /** What the edit changes on the recorded note, in words (the app's IssueForm._changes). */
 function issueChanges(f) {
   const clean = (s) => String(s || "").replace(/\s+/g, " ").trim();
   const was = issueEdit, c = was.customer;
-  const head = (date, name, x) => [[tr("issue.date"), date], [tr("col.customer"), clean(name)], [tr("col.phone"), clean(x.phone)],
+  const head = (date, name, x, ref) => [[tr("issue.date"), date], [tr(issueOnline ? "online.platform" : "col.customer"), clean(name)],
+    ...(issueOnline ? [[tr("online.ref"), clean(ref)]] : []), [tr("col.phone"), clean(x.phone)],
     [tr("col.contact"), clean(x.contact)], [tr("col.address"), clean(x.address)], [tr("col.tax_code"), clean(x.tax_code)],
     [tr("col.email"), clean(x.email)]];
   const item = (key, name, takes, price, note) => ({ key, name, fields: [
-    ...ISSUE_PLACES.map((n, i) => [tr(`place.${n}`), takes[i] ? fmtQty(takes[i]) : ""]),
+    ...issuePlaces().map((n) => [tr(`place.${n}`), takes[n] ? fmtQty(takes[n]) : ""]),
     [tr(issueCny ? "issue.price_cny" : "issue.price"), price ? issueMoney(price) : ""], [tr("col.note"), clean(note)]] });
   const nameOf = (id) => (productById[id] ? productLabel(productById[id]) : "?");
   return DibeChanges.text(DibeChanges.compare(
-    head(was.doc.doc_date, c.name, c), head(f.date, f.customer, f),
-    was.lines.map((l) => item(l.product_id, nameOf(l.product_id), [l.main, l.office, l.bn], l.price, l.note)),
+    head(was.doc.doc_date, c.name, c, was.doc.ref_code), head(f.date, f.customer, f, f.ref_code),
+    was.lines.map((l) => item(l.product_id, nameOf(l.product_id), { 1: l.main, 2: l.office, 3: l.bn, 4: l.online }, l.price, l.note)),
     f.lines.map((l) => item(l.new ? `new ${JSON.stringify(l.new)}` : l.product_id, l.new ? l.label : nameOf(l.product_id),
-                            [l.qty_main, l.qty_office, l.qty_bn], l.unit_price, l.note))), tr);
+                            { 1: l.qty_main, 2: l.qty_office, 3: l.qty_bn, 4: l.qty_online }, l.unit_price, l.note))), tr);
 }
 
 async function saveIssue() {
@@ -420,7 +432,7 @@ async function saveIssue() {
   const short = [], asked = new Map();  // the lines of one product count together
   for (const ln of f.lines) {
     if (!ln.product) continue;  // a new product has nothing yet: it goes below zero, the user was told
-    for (const [place, qty] of [[1, ln.qty_main], [2, ln.qty_office], [3, ln.qty_bn]]) {
+    for (const [place, qty] of [[1, ln.qty_main], [2, ln.qty_office], [3, ln.qty_bn], [4, ln.qty_online]]) {
       if (!(qty > 0)) continue;
       const key = `${ln.product.id}|${place}`;
       asked.set(key, { product: ln.product, place, qty: ((asked.get(key) || {}).qty || 0) + qty });
@@ -447,20 +459,25 @@ async function saveIssue() {
     const { data: version, error: vErr } = await sb.rpc("web_api_version");
     if (vErr || !(Number(version) >= 23)) fail(tr("issue.bn_sql"));
   }
+  if (issueOnline && isOwner()) {
+    // online orders need cloud step 026: the older web_issue would record a shop order without goods
+    const { data: version, error: vErr } = await sb.rpc("web_api_version");
+    if (vErr || !(Number(version) >= 26)) fail(tr("online.sql"));
+  }
   const summary = rows.map((r, i) => `• ${r.code ? r.code + " " : ""}${f.lines[i].label}: ${fmtQty(r.qty)} ${r.unit} · ` +
     r.places.map(([place, qty]) => `${tr(`place.${place}`)} ${fmtQty(qty)}`).join(" + ") +
     (r.amount !== null ? ` · ${both(r.amount)}` : "")).join("\n");
   const fresh = f.lines.some((ln) => ln.new) ? `\n\n${tr(isOwner() ? "issue.confirm_new" : "issue.confirm_new_staff")}` : "";
   const changed = issueEdit ? `${issueChanges(f)}\n\n${tr("changes.after")}\n` : "";  // first what the edit changes, then the whole note
-  if (!confirm(`${changed}${issueEdit ? tr("issue.confirm_edit", { code: issueEdit.doc.code, customer: f.customer }) : tr("issue.confirm", { customer: f.customer })}\n\n${summary}\n\n${tr("issue.total", { money: both(total) })}${fresh}`)) return false;
+  if (!confirm(`${changed}${issueEdit ? tr(f.online ? "online.confirm_edit" : "issue.confirm_edit", { code: issueEdit.doc.code, customer: f.customer }) : tr(f.online ? "online.confirm" : "issue.confirm", { customer: f.customer })}\n\n${summary}\n\n${tr("issue.total", { money: both(total) })}${fresh}`)) return false;
   let code;
   if (issueEdit) {
     // a note corrected (cloud 021): the old one is deleted and this one recorded with the same code, in one go
     const lines = f.lines.map((ln) => ({ product_id: ln.product_id, new: ln.new || undefined, qty_main: ln.qty_main,
-                                         qty_office: ln.qty_office, qty_bn: ln.qty_bn, unit_price: ln.unit_price, note: ln.note }));
+                                         qty_office: ln.qty_office, qty_bn: ln.qty_bn, qty_online: ln.qty_online, unit_price: ln.unit_price, note: ln.note }));
     const { data: made, error } = await sb.rpc("web_issue_edit", { p: { replaces: issueEdit.doc.id, doc_date: f.date,
       customer: f.customer, phone: f.phone, contact: f.contact, address: f.address, tax_code: f.tax_code, email: f.email, lines,
-      ...money } });
+      online: f.online, ref_code: f.ref_code, ...money } });
     if (error) fail(error.message || String(error));
     code = made.code;
     if (f.lines.some((ln) => ln.new)) {
@@ -474,10 +491,10 @@ async function saveIssue() {
     // reference data); the server hands out the code (W + next order number) under the write lock, and makes the
     // new products (019)
     const lines = f.lines.map((ln) => ({ product_id: ln.product_id, new: ln.new || undefined, qty_main: ln.qty_main,
-                                         qty_office: ln.qty_office, qty_bn: ln.qty_bn, unit_price: ln.unit_price, note: ln.note }));
+                                         qty_office: ln.qty_office, qty_bn: ln.qty_bn, qty_online: ln.qty_online, unit_price: ln.unit_price, note: ln.note }));
     // a yuan note goes through web_issue_money (022), which also keeps its currency
     const args = { p: { doc_date: f.date, customer: f.customer, phone: f.phone, contact: f.contact, address: f.address,
-                        tax_code: f.tax_code, email: f.email, lines, ...money } };
+                        tax_code: f.tax_code, email: f.email, lines, online: f.online, ref_code: f.ref_code, ...money } };
     const { data: made, error } = await (issueCny ? sb.rpc("web_issue_money", args) : sb.rpc("web_issue", args));
     if (error) fail(error.message || String(error));
     code = made.code;
@@ -489,10 +506,10 @@ async function saveIssue() {
       rows = DBK_XLSX.noteRows(productById, known);
     }
   } else {
-    code = DBK_XLSX.nextCode(data.documents.filter((d) => d.kind === "delivery").map((d) => d.code));
+    code = DBK_XLSX.nextCode(data.documents.filter((d) => d.kind === "delivery").map((d) => d.code), f.online ? "SW" : "W");
   }
   const head = { code, doc_date: f.date, customer: f.customer, phone: f.phone, contact: f.contact, address: f.address,
-                 tax_code: f.tax_code, email: f.email, letterhead: letterhead(), currency: money.currency };
+                 tax_code: f.tax_code, email: f.email, ref_code: f.ref_code, letterhead: letterhead(), currency: money.currency };
   const bytes = DBK_XLSX.issueNote(fflate, head, rows);
   const name = `PhieuXuat_${code}.xlsx`;
   saveFile(name, bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");

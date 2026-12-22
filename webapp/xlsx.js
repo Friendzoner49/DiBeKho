@@ -26,13 +26,15 @@ const DBK_XLSX = (() => {
     contact: "联系人( Người liên hệ )：",
     date: "送货日期 ( Ngày giao hàng )：",
     address: "地址( Địa chỉ):  ",
+    ref_code: "平台订单号 ( Mã đơn trên sàn )： ",  // online orders: stands where MST is
   };
   const HEADERS = ["编 号\nSTT", "商 品 全 名\nTên hàng", "规格\nQUY CÁCH ", "数 量\nSố lượng", "单 价\nVND", "金 额\nVND",
                    "备 注\nGhi chú", "货号\nMã hàng", "取货地点\nLấy từ kho"];
   // a yuan note (the ₫ | ¥ switch on ¥, user 21/11/2026): the signs the app's reader takes for yuan (issue_note.HEADERS_CNY)
   const HEADERS_CNY = [...HEADERS.slice(0, 4), "单 价\nCNY", "金 额\nCNY", ...HEADERS.slice(6)];
   // as excel/issue_note.PLACES; 2 was written "Văn phòng 办公室" before 25/11/2026 (one office): still read as Hà Nội
-  const PLACES = { 1: "Kho tổng 总仓", 2: "Văn phòng Hà Nội 河内办公室", 3: "Văn phòng Bắc Ninh 北宁办公室" };
+  const PLACES = { 1: "Kho tổng 总仓", 2: "Văn phòng Hà Nội 河内办公室", 3: "Văn phòng Bắc Ninh 北宁办公室", 4: "Kho sàn TMĐT 电商仓" };
+  const isOnline = (code) => /^\s*[Ss][Ww]?[0-9]+\s*$/.test(String(code || ""));  // core/text.is_online
   const PLACES_OLD = { 2: "Văn phòng 办公室" };
   const WORDS_LABEL = "总计大写\n (Tổng cộng viết bằng chữ)";
   const QTY_LABEL = "页小计 \n( Tổng số lượng ):\n";
@@ -129,7 +131,7 @@ const DBK_XLSX = (() => {
     put(5, 1, `${LABELS.customer} ${head.customer}`, { font: SONG, size: 20, align: "left" });
     put(5, 3, LABELS.phone + (head.phone || ""), { size: 14, align: "left", wrap: false });
     put(5, 6, LABELS.code + head.code, { font: SONG, size: 14, align: "left" });
-    put(6, 3, LABELS.tax_code + (head.tax_code || ""), { size: 14, align: "left", wrap: false });
+    put(6, 3, isOnline(head.code) ? LABELS.ref_code + (head.ref_code || "") : LABELS.tax_code + (head.tax_code || ""), { size: 14, align: "left", wrap: false });
     put(6, 6, LABELS.email + (head.email || ""), { font: SONG, size: 14, align: "left" });
     put(7, 3, LABELS.contact + (head.contact || ""), { size: 14, align: "left", wrap: false });
     put(7, 6, `${LABELS.date}${pad(d)}-${pad(m)}-${y}`, { font: SONG, size: 14, align: "left", wrap: false });
@@ -299,8 +301,8 @@ const DBK_XLSX = (() => {
     return lines.map((ln) => {
       const p = (ln.product_id && productById[ln.product_id]) || ln.new;
       const nameVi = [p.name_vi, p.variant].filter(Boolean).join(" ");
-      const places = [[1, ln.qty_main], [2, ln.qty_office], [3, ln.qty_bn]].filter(([, q]) => q > 0);
-      const qty = (ln.qty_main || 0) + (ln.qty_office || 0) + (ln.qty_bn || 0);
+      const places = [[1, ln.qty_main], [2, ln.qty_office], [3, ln.qty_bn], [4, ln.qty_online]].filter(([, q]) => q > 0);
+      const qty = (ln.qty_main || 0) + (ln.qty_office || 0) + (ln.qty_bn || 0) + (ln.qty_online || 0);
       const amount = ln.unit_price === null || ln.unit_price === undefined ? null : Math.round(qty * ln.unit_price * 100) / 100;
       return { code: p.code || "", name_vi: nameVi, name_zh: p.name_zh || "", spec: p.spec || "", unit: p.unit || "", qty, places,
                unit_price: ln.unit_price ?? null, amount, note: String(ln.note || "").replace(/\s+/g, " ").trim() };
@@ -311,8 +313,10 @@ const DBK_XLSX = (() => {
       core/issues.next_code. The web writes W160, the app A160 (user's choice 14/11/2026). */
   function nextCode(codes, prefix = "W") {
     let max = 0;
+    // two series: the shop's (A…, W…, numbers) and the online orders' (S…, SW…)
+    const series = prefix.startsWith("S") ? /^\s*[Ss][Ww]?0*(\d{1,9})\s*$/ : /^\s*[AaWw]?\s*0*(\d{1,9})\s*$/;
     for (const c of codes) {
-      const m = /^\s*[AaWw]?\s*0*(\d{1,9})\s*$/.exec(String(c ?? ""));
+      const m = series.exec(String(c ?? ""));
       if (m) max = Math.max(max, Number(m[1]));
     }
     return `${prefix}${max + 1}`;

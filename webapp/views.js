@@ -137,10 +137,11 @@ function orderDetailHtml(d) {
   const info = [
     [tr("col.kind"), kindName(d.kind)], [tr("col.code"), d.code], [tr("col.date"), d.doc_date],
     [tr("col.status"), tr(`status.${d.status}_long`)],
-    ...(c ? [[tr("col.customer"), [c.name, c.contact, c.phone, c.address].filter(Boolean).join(" · ")]] : []),
+    ...(c && isOnline(d.code) ? [[tr("online.platform"), c.name], [tr("online.ref"), d.ref_code]]
+      : c ? [[tr("col.customer"), [c.name, c.contact, c.phone, c.address].filter(Boolean).join(" · ")]] : []),
     ...(d.kind === "receipt" ? [[tr("col.source"), d.supplier_name || (d.receipt_source === "return" ? tr("source.return") : "")],
                                 [tr("detail.ref_code"), d.ref_code]] : []),
-    [d.kind === "receipt" ? tr("col.into") : d.kind === "transfer" ? tr("detail.transfer") : tr("detail.taken_from"), placeOf(d)],
+    [d.kind === "receipt" ? tr("col.into") : d.kind === "transfer" ? tr("detail.transfer") : tr("detail.taken_from"), isOnline(d.code) ? "" : placeOf(d)],
     [tr("col.note"), d.note],
     ...(d.fee_amount ? [[tr("detail.fees"), fmtNative(d.fee_amount, d, false)]] : []),
     ...(d.note_total !== null && d.note_total !== undefined ? [[tr("detail.note_total"), fmtNative(d.note_total, d)]] : []),
@@ -179,7 +180,7 @@ function orderDetailHtml(d) {
 function showOrder(id) {
   const d = docById[id];
   if (!d) return;
-  const buttons = canEditIssue(d) ? [{ label: tr("issue.edit_btn"), run: async () => { openIssueForm(d); return false; } }] : [];
+  const buttons = canEditIssue(d) ? [{ label: tr(isOnline(d.code) ? "online.edit_btn" : "issue.edit_btn"), run: async () => { openIssueForm(d); return false; } }] : [];
   if (canEditCosts(d)) buttons.push({ label: tr("cost.edit_btn"), run: async () => { openCostForm(d); return false; } });
   openDialog(`${kindName(d.kind)} ${d.code || ""}`.trim(), orderDetailHtml(d), buttons, buttons.length ? tr("btn.close") : null);
 }
@@ -270,7 +271,7 @@ function productHistory(id) {
 function showProduct(id) {
   const p = productById[id];
   if (!p) return;
-  const st = stockByProduct[id] || { total: 0, 1: 0, 2: 0, 3: 0 };
+  const st = stockByProduct[id] || { total: 0, 1: 0, 2: 0, 3: 0, 4: 0 };
   const history = productHistory(id);
   const top = topCustomersOfProduct(id);
   const box = openDetail(
@@ -280,7 +281,8 @@ function showProduct(id) {
     `<div class="cards"><div class="stat"><span>${esc(tr("col.stock"))}</span><b>${fmtQty(st.total)}</b></div>` +
     `<div class="stat"><span>${esc(tr("place.1"))}</span><b>${fmtQty(st[1])}</b></div>` +
     `<div class="stat"><span>${esc(tr("place.2"))}</span><b>${fmtQty(st[2])}</b></div>` +
-    `<div class="stat"><span>${esc(tr("place.3"))}</span><b>${fmtQty(st[3] || 0)}</b></div></div>` +
+    `<div class="stat"><span>${esc(tr("place.3"))}</span><b>${fmtQty(st[3] || 0)}</b></div>` +
+    `<div class="stat"><span>${esc(tr("place.4"))}</span><b>${fmtQty(st[4] || 0)}</b></div></div>` +
     `<h3>${esc(tr("product.history"))}</h3><div id="ph-table"></div>` +
     `<h3>${esc(tr("product.top_customers"))}</h3><div id="ph-top"></div>`);
   const newest = history.slice().reverse();
@@ -303,7 +305,7 @@ function topCustomersOfProduct(productId, limit = 10) {
   for (const l of data.lines) {
     if (l.product_id !== productId) continue;
     const d = docs.get(l.document_id);
-    if (!d || (d.kind !== "delivery" && !isReturn(d)) || d.status !== "active" || !customerById[d.customer_id]) continue;
+    if (!d || (d.kind !== "delivery" && !isReturn(d)) || isOnline(d.code) || d.status !== "active" || !customerById[d.customer_id]) continue;
     const row = per.get(d.customer_id) || { name: customerById[d.customer_id].name, qty: 0, docs: new Set(), last: "", money: noMoney() };
     if (isReturn(d)) {  // sent back: only the money comes off (queries.product_top_customers)
       if (l.amount !== null && l.amount !== undefined) addMoney(row.money, d, -l.amount);
@@ -321,7 +323,7 @@ function topCustomersOfProduct(productId, limit = 10) {
 /* ---------------------------------------------------------------- customer detail */
 
 function customerStats(id, from, to) {
-  const docs = data.documents.filter((d) => d.customer_id === id && d.kind === "delivery" && d.status === "active" &&
+  const docs = data.documents.filter((d) => d.customer_id === id && isShopSale(d) && d.status === "active" &&
                                            (!from || d.doc_date >= from) && (!to || d.doc_date <= to));
   // the notes in dong and the notes in yuan apart ({vnd, cny, approx}), like queries.customer_money
   const goods = { vnd: 0, cny: 0, approx: 0 }, fees = { vnd: 0, cny: 0, approx: 0 }, returned = { vnd: 0, cny: 0, approx: 0 };

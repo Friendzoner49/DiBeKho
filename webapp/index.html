@@ -35,6 +35,7 @@
     <button data-page="search" class="nav" data-i18n="nav.search"></button>
     <button data-page="receipts" class="nav" data-i18n="nav.receipts"></button>
     <button data-page="count" class="nav" data-i18n="nav.count"></button>
+    <button data-page="online" class="nav" data-i18n="nav.online"></button>
     <button data-page="settings" class="nav" data-i18n="nav.settings"></button>
     <span class="spacer"></span>
     <div class="cur-switch" data-i18n-title="fx.title">
@@ -59,6 +60,7 @@
         <button data-ph="dashboard" data-i18n="nav.dashboard"></button>
         <button data-ph="stock" data-i18n="nav.stock"></button>
         <button data-ph="orders" data-i18n="nav.orders"></button>
+        <button data-ph="online" data-i18n="nav.online"></button>
         <button data-ph="customers" data-i18n="nav.customers"></button>
         <button data-ph="stats" data-i18n="nav.stats"></button>
         <span class="spacer"></span>
@@ -226,6 +228,19 @@
       <div class="row"><input id="count-filter" class="grow" data-i18n-ph="count.filter"></div>
       <div id="count-pins" class="pinbar row wrap not-phone"><span data-i18n="stock.pin" data-i18n-title="stock.pin_tip"></span></div>
       <div id="count-table"></div>
+    </div>
+
+    <!-- Bán online -->
+    <div id="page-online" class="page hidden">
+      <h1 data-i18n="nav.online"></h1>
+      <p class="hint not-phone" data-i18n="online.hint"></p>
+      <div class="row wrap">
+        <button id="online-new" class="primary only-maker not-phone" data-i18n="online.new"></button>
+        <input id="online-filter" class="grow" data-i18n-ph="online.text_filter">
+        <label class="check"><input id="online-closed" type="checkbox"> <span data-i18n="orders.closed"></span></label>
+      </div>
+      <div id="online-table"></div>
+      <p id="online-count" class="hint"></p>
     </div>
 
     <!-- Cài đặt -->

@@ -28,7 +28,9 @@ const EMAIL_DOMAIN = "dibekho.local";
 const KIND_ORDER = ["delivery", "receipt", "stock_count", "transfer", "trial"];
 const kindName = (k) => tr(`kind.${k}`);
 const statusName = (s) => (s === "active" ? "" : tr(`status.${s}`));
-const placeName = (id) => (id === 1 || id === 2 || id === 3 ? tr(`place.${id}`) : "");
+const placeName = (id) => ([1, 2, 3, 4].includes(id) ? tr(`place.${id}`) : "");
+const isOnline = (code) => DibeStats.isOnline(code);
+const isShopSale = (d) => d.kind === "delivery" && !isOnline(d.code);
 
 const $ = (id) => document.getElementById(id);
 const data = { products: [], customers: [], suppliers: [], documents: [], lines: [], movements: [], costs: [], meta: {} };
@@ -152,7 +154,7 @@ function productLabel(p) {
   return [p.code, pn(p), p.spec, p.variant, pnOther(p)].filter(Boolean).join(" · ");
 }
 
-const stockOf = (id) => stockByProduct[id] || { total: 0, 1: 0, 2: 0, 3: 0 };
+const stockOf = (id) => stockByProduct[id] || { total: 0, 1: 0, 2: 0, 3: 0, 4: 0 };
 const activeProducts = () => data.products.filter((p) => p.active)
   .sort((a, b) => (a.category || "").localeCompare(b.category || "", "vi") || a.name_vi.localeCompare(b.name_vi, "vi") ||
                   (a.spec || "").localeCompare(b.spec || "", "vi"));
@@ -282,7 +284,7 @@ const PHONE = new URLSearchParams(location.search).get("phone") === "1" ||
   (window.matchMedia("(pointer: coarse)").matches && Math.min(window.screen.width, window.screen.height) <= 760);
 if (PHONE) document.body.classList.add("phone");
 const ownerPhone = () => PHONE && isOwner();
-const PHONE_PAGES = ["dashboard", "stock", "orders", "customers", "stats"];
+const PHONE_PAGES = ["dashboard", "stock", "orders", "online", "customers", "stats"];
 
 function setRole(role, name, accountAdmin = false) {
   userRole = role || "";
@@ -410,7 +412,7 @@ function setData(d) {
   }
   for (const l of data.lines) (linesByDoc[l.document_id] ||= []).push(l);
   for (const m of data.movements) {
-    const t = stockByProduct[m.product_id] ||= { total: 0, 1: 0, 2: 0, 3: 0, lastOut: "" };
+    const t = stockByProduct[m.product_id] ||= { total: 0, 1: 0, 2: 0, 3: 0, 4: 0, lastOut: "" };
     t.total += m.qty; t[m.location_id] = (t[m.location_id] || 0) + m.qty;
     if (m.kind === "delivery_out" && m.occurred_on > t.lastOut) t.lastOut = m.occurred_on;
   }
@@ -538,7 +540,7 @@ document.addEventListener("touchcancel", () => { swipe = null; }, { passive: tru
    (user, 13/11/2026: Thống kê stayed empty). */
 function renderAll() {
   const failed = [];
-  const parts = [renderDashboard, renderStock, renderPendingUnplaced, renderSearch, renderOrders, renderCustomers,
+  const parts = [renderDashboard, renderStock, renderPendingUnplaced, renderSearch, renderOrders, renderOnline, renderCustomers,
                  renderReceipts, renderCount, renderCatalog, renderSettingsInfo, renderCompany,
                  function renderStatsPage() { if (!$("page-stats").dataset.ready) { initStats(); $("page-stats").dataset.ready = "1"; } else { syncStatsControls(); renderStats(); } }];
   for (const part of parts) {
@@ -658,7 +660,7 @@ function renderStock() {
       const s = stockOf(p.id), cls = s.total < 0 ? " neg" : isLow(p) ? " low" : "";
       const sub = [p.code, p.spec, p.variant].filter(Boolean).map(esc).join(" · ");
       return `<div class="pcard${cls}"><div class="pc-main"><div class="pc-name">${esc(pn(p))}</div>` +
-        `<div class="pc-sub">${sub}</div><div class="pc-sub">${esc(tr("place.1"))} ${fmtQty(s[1])} · ${esc(tr("place.2"))} ${fmtQty(s[2])} · ${esc(tr("place.3"))} ${fmtQty(s[3])}</div>` +
+        `<div class="pc-sub">${sub}</div><div class="pc-sub">${esc(tr("place.1"))} ${fmtQty(s[1])} · ${esc(tr("place.2"))} ${fmtQty(s[2])} · ${esc(tr("place.3"))} ${fmtQty(s[3])} · ${esc(tr("place.4"))} ${fmtQty(s[4])}</div>` +
         (priced && price(p).cost !== null ? `<div class="pc-sub">${esc(tr("col.cost"))} ${esc(priceText(p))} · ${esc(tr("col.stock_value"))} ${esc(valueText(p))}</div>` : "") + "</div>" +
         `<div class="pc-total"><span>${fmtQty(s.total)}</span><small>${esc(p.unit || "")}</small></div></div>`;
     }).join("") + "</div>";
@@ -680,6 +682,7 @@ function renderStock() {
     { label: tr("place.1"), get: (p) => stockOf(p.id)[1], num: true, cls: "num", html: (p) => fmtQty(stockOf(p.id)[1]) },
     { label: tr("place.2"), get: (p) => stockOf(p.id)[2], num: true, cls: "num", html: (p) => fmtQty(stockOf(p.id)[2]) },
     { label: tr("place.3"), get: (p) => stockOf(p.id)[3], num: true, cls: "num", html: (p) => fmtQty(stockOf(p.id)[3]) },
+    { label: tr("place.4"), get: (p) => stockOf(p.id)[4], num: true, cls: "num", html: (p) => fmtQty(stockOf(p.id)[4]) },
     { label: tr("col.last_out"), get: (p) => stockOf(p.id).lastOut || "" },
   ], items, {
     rowClass: (p) => (stockOf(p.id).total < 0 ? "neg" : isLow(p) ? "low" : ""),
@@ -748,7 +751,7 @@ function renderOrders() {
   const kind = kindSel.value, f = $("orders-filter").value, withClosed = $("orders-closed").checked;
   const cur = kind === "delivery" ? $("orders-currency").value : "";  // orders in dong / in yuan (user, 15/11/2026)
   $("orders-currency").closest("label").hidden = kind !== "delivery";
-  const items = data.documents.filter((d) => (kind === "all" || d.kind === kind) && (withClosed || d.status === "active") &&
+  const items = data.documents.filter((d) => (kind === "all" || d.kind === kind) && !isOnline(d.code) && (withClosed || d.status === "active") &&
       (!cur || isCny(d) === (cur === "CNY")) &&
       (!f || matches(f, `${d.code} ${(customerById[d.customer_id] || {}).name || ""} ${d.supplier_name} ${d.note}`)))
     .sort((a, b) => b.doc_date.localeCompare(a.doc_date) || String(b.code).localeCompare(String(a.code), "vi", { numeric: true }));
@@ -818,7 +821,7 @@ function renderCustomers() {
     .sort((a, b) => a.name.localeCompare(b.name, "vi"));
   const revenue = {};
   for (const d of data.documents) {
-    if ((d.kind !== "delivery" && !isReturn(d)) || d.status !== "active" || !d.customer_id) continue;
+    if ((d.kind !== "delivery" && !isReturn(d)) || isOnline(d.code) || d.status !== "active" || !d.customer_id) continue;
     const sign = isReturn(d) ? -1 : 1;  // goods the customer sent back come off the revenue
     for (const l of linesByDoc[d.id] || []) if (l.amount !== null && l.amount !== undefined) revenue[d.customer_id] = addMoney(revenue[d.customer_id] || noMoney(), d, sign * l.amount);
   }
@@ -827,7 +830,7 @@ function renderCustomers() {
     // the owner's phone: who bought the most first, the name in full, the revenue on the right
     const value = (c) => moneyValue(rev(c).vnd, rev(c).cny, rev(c).approx) || 0;
     const orders = {};
-    for (const d of data.documents) if (d.kind === "delivery" && d.status === "active" && d.customer_id) orders[d.customer_id] = (orders[d.customer_id] || 0) + 1;
+    for (const d of data.documents) if (isShopSale(d) && d.status === "active" && d.customer_id) orders[d.customer_id] = (orders[d.customer_id] || 0) + 1;
     const sorted = items.slice().sort((a, b) => value(b) - value(a) || a.name.localeCompare(b.name, "vi"));
     $("customers-table").innerHTML = sorted.length ? `<section class="panel"><ul class="lines">` + sorted.map((c) =>
       `<li class="click" data-open="${esc(c.id)}"><div class="line-main"><span class="line-name">${esc(c.name)}</span>` +
@@ -843,6 +846,27 @@ function renderCustomers() {
     { label: tr("col.revenue"), get: (c) => moneyValue(rev(c).vnd, rev(c).cny, rev(c).approx), num: true, cls: "num",
       html: (c) => esc(fmtBoth(rev(c).vnd, rev(c).cny, rev(c).approx)) },
   ], items, { open: (c) => showCustomer(c.id) });
+}
+
+/* ---------------------------------------------------------------- Bán online */
+
+function renderOnline() {
+  const f = $("online-filter").value, withClosed = $("online-closed").checked;
+  const who = (d) => (customerById[d.customer_id] || {}).name || "";
+  const sum = (d) => (linesByDoc[d.id] || []).reduce((a, l) => a + (l.amount || 0), 0);
+  const items = data.documents.filter((d) => d.kind === "delivery" && isOnline(d.code) && (withClosed || d.status === "active") &&
+      (!f || matches(f, `${d.code} ${who(d)} ${d.ref_code || ""}`)))
+    .sort((a, b) => b.doc_date.localeCompare(a.doc_date) || String(b.created_at).localeCompare(String(a.created_at)));
+  const live = items.filter((d) => d.status === "active");
+  const total = (cny) => live.filter((d) => isCny(d) === cny).reduce((a, d) => a + sum(d), 0);
+  $("online-count").textContent = tr("online.count", { count: live.length, vnd: fmtVnd(total(false)), cny: fmtCny(total(true)) });
+  buildTable("online-table", [
+    { label: tr("col.date"), get: (d) => d.doc_date }, { label: tr("col.order_code"), get: (d) => d.code },
+    { label: tr("online.platform"), get: who }, { label: tr("online.ref"), get: (d) => d.ref_code || "" },
+    { label: tr("col.total_qty"), num: true, cls: "num", get: (d) => (linesByDoc[d.id] || []).reduce((a, l) => a + l.qty, 0),
+      html: (d) => fmtQty((linesByDoc[d.id] || []).reduce((a, l) => a + l.qty, 0)) },
+    { label: tr("col.amount"), num: true, cls: "num", get: sum, html: (d) => esc(fmtNative(sum(d), d)) },
+  ], items, { select: "one", open: (d) => showOrder(d.id), rowClass: (d) => (d.status !== "active" ? "closed" : ""), empty: tr("online.none") });
 }
 
 /* ---------------------------------------------------------------- Hàng về */
@@ -905,7 +929,7 @@ function renderCount() {
     { label: tr("col.product"), get: pn, tip: details }, { label: tr("col.other_name"), get: pnOther, tip: details },
     { label: tr("col.spec"), get: (p) => p.spec },
     place(1, "count.short_main", "count.app_main"), place(2, "count.short_office", "count.app_office"),
-    place(3, "count.short_bn", "count.app_bn"),
+    place(3, "count.short_bn", "count.app_bn"), place(4, "count.short_online", "count.app_online"),
     { label: tr("count.short_total"), title: tr("count.app_total"), get: (p) => stockOf(p.id).total, num: true, cls: "num strong", html: (p) => fmtQty(stockOf(p.id).total) },
     { label: tr("count.short_note"), title: tr("col.stock_note"), get: (p) => p.stock_note },
   ], items, { select: "one", open: (p) => showProduct(p.id), after: watchPins });
@@ -1015,6 +1039,9 @@ $("search-input").addEventListener("input", renderSearch);
 $("orders-kind").addEventListener("change", renderOrders);
 $("orders-filter").addEventListener("input", renderOrders);
 $("orders-closed").addEventListener("change", renderOrders);
+$("online-filter").addEventListener("input", renderOnline);
+$("online-closed").addEventListener("change", renderOnline);
+$("online-new").addEventListener("click", () => { if (canMakeIssue()) openIssueForm(null, null, true); });
 $("orders-currency").addEventListener("change", renderOrders);
 $("customers-filter").addEventListener("input", renderCustomers);
 $("catalog-filter").addEventListener("input", renderCatalog);
