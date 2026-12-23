@@ -22,7 +22,7 @@ jobs:
   mac_swift:
     runs-on: macos-15  # Apple Silicon (arm64)
     timeout-minutes: 30
-    steps:
+    steps: &mac_steps
       - uses: actions/checkout@v5
         with:
           ref: Mac_swift
@@ -36,6 +36,15 @@ jobs:
         with:
           name: DiBeKho-Swift-mac
           path: build/DiBeKho-Swift-mac-arm64.dmg
+
+  # GitHub often has no arm64 Mac free: mac_swift then ends after 15 minutes without one step run. The same steps on
+  # an Intel Mac (make_app.sh builds for arm64 on either). A real error in the code fails here too: no release.
+  mac_swift_backup:
+    needs: mac_swift
+    if: always() && needs.mac_swift.result != 'success'
+    runs-on: macos-15-intel
+    timeout-minutes: 30
+    steps: *mac_steps
 
   windows:
     runs-on: windows-latest
@@ -55,8 +64,10 @@ jobs:
             dist/*.zip
 
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: [mac_swift, windows]
+    if: >-
+      always() && startsWith(github.ref, 'refs/tags/v') && needs.windows.result == 'success' &&
+      (needs.mac_swift.result == 'success' || needs.mac_swift_backup.result == 'success')
+    needs: [mac_swift, mac_swift_backup, windows]
     runs-on: ubuntu-latest
     permissions:
       contents: write
