@@ -37,7 +37,7 @@
   function toOrder(model, today) {
     const products = inUse(model), from = since(today);
     const docs = new Map(model.documents.filter((d) => d.status === "active" && d.doc_date <= today &&
-      (d.kind === "delivery" || (d.kind === "receipt" && d.receipt_source === "return"))).map((d) => [d.id, d]));
+      (d.kind === "delivery" || (d.kind === "receipt" && ["return", "online_return"].includes(d.receipt_source)))).map((d) => [d.id, d]));
     const sold = new Map(), first = new Map(), stock = new Map();
     for (const l of model.lines) {
       const d = docs.get(l.document_id);

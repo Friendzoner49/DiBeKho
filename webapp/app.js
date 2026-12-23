@@ -30,6 +30,7 @@ const kindName = (k) => tr(`kind.${k}`);
 const statusName = (s) => (s === "active" ? "" : tr(`status.${s}`));
 const placeName = (id) => ([1, 2, 3, 4].includes(id) ? tr(`place.${id}`) : "");
 const isOnline = (code) => DibeStats.isOnline(code);
+const isOnlineReturn = (d) => d.receipt_source === "online_return";  // sent back from an online order: Kho sàn, not the shop's money
 const isShopSale = (d) => d.kind === "delivery" && !isOnline(d.code);
 
 const $ = (id) => document.getElementById(id);
@@ -751,7 +752,7 @@ function renderOrders() {
   const kind = kindSel.value, f = $("orders-filter").value, withClosed = $("orders-closed").checked;
   const cur = kind === "delivery" ? $("orders-currency").value : "";  // orders in dong / in yuan (user, 15/11/2026)
   $("orders-currency").closest("label").hidden = kind !== "delivery";
-  const items = data.documents.filter((d) => (kind === "all" || d.kind === kind) && !isOnline(d.code) && (withClosed || d.status === "active") &&
+  const items = data.documents.filter((d) => (kind === "all" || d.kind === kind) && !isOnline(d.code) && !isOnlineReturn(d) && (withClosed || d.status === "active") &&
       (!cur || isCny(d) === (cur === "CNY")) &&
       (!f || matches(f, `${d.code} ${(customerById[d.customer_id] || {}).name || ""} ${d.supplier_name} ${d.note}`)))
     .sort((a, b) => b.doc_date.localeCompare(a.doc_date) || String(b.code).localeCompare(String(a.code), "vi", { numeric: true }));
@@ -850,21 +851,25 @@ function renderCustomers() {
 
 /* ---------------------------------------------------------------- Bán online */
 
+/** The orders, or (second tab) the goods customers sent back from them: two lists with nothing in common. */
 function renderOnline() {
+  const back = document.querySelector('[data-stab="online-returns"]').classList.contains("active");
+  $("online-return-hint").classList.toggle("hidden", !back);
+  const none = tr(back ? "online.return_none" : "online.none");
   const f = $("online-filter").value, withClosed = $("online-closed").checked;
   const who = (d) => (customerById[d.customer_id] || {}).name || "";
   const sum = (d) => (linesByDoc[d.id] || []).reduce((a, l) => a + (l.amount || 0), 0);
-  const items = data.documents.filter((d) => d.kind === "delivery" && isOnline(d.code) && (withClosed || d.status === "active") &&
+  const items = data.documents.filter((d) => (back ? isOnlineReturn(d) : d.kind === "delivery" && isOnline(d.code)) && (withClosed || d.status === "active") &&
       (!f || matches(f, `${d.code} ${who(d)} ${d.ref_code || ""}`)))
     .sort((a, b) => b.doc_date.localeCompare(a.doc_date) || String(b.created_at).localeCompare(String(a.created_at)));
   const live = items.filter((d) => d.status === "active");
   const total = (cny) => live.filter((d) => isCny(d) === cny).reduce((a, d) => a + sum(d), 0);
-  $("online-count").textContent = tr("online.count", { count: live.length, vnd: fmtVnd(total(false)), cny: fmtCny(total(true)) });
+  $("online-count").textContent = tr(back ? "online.return_count" : "online.count", { count: live.length, vnd: fmtVnd(total(false)), cny: fmtCny(total(true)) });
   if (ownerPhone()) {  // the whole table does not fit a phone: the money would be off screen
     $("online-table").innerHTML = items.length ? `<section class="panel"><ul class="lines">` + items.map((d) =>
       `<li class="click" data-open="${esc(d.id)}"><div class="line-main"><span class="line-name">${esc([d.code, who(d)].join(" · "))}</span>` +
       `<span class="line-sub">${esc([d.doc_date, d.ref_code, d.status === "active" ? "" : statusName(d.status)].filter(Boolean).join(" · "))}</span></div>` +
-      `<b class="line-fig">${esc(fmtNative(sum(d), d))}</b></li>`).join("") + `</ul></section>` : `<p class="hint dash-empty">${esc(tr("online.none"))}</p>`;
+      `<b class="line-fig">${esc(fmtNative(sum(d), d))}</b></li>`).join("") + `</ul></section>` : `<p class="hint dash-empty">${esc(none)}</p>`;
     return;
   }
   buildTable("online-table", [
@@ -873,7 +878,7 @@ function renderOnline() {
     { label: tr("col.total_qty"), num: true, cls: "num", get: (d) => (linesByDoc[d.id] || []).reduce((a, l) => a + l.qty, 0),
       html: (d) => fmtQty((linesByDoc[d.id] || []).reduce((a, l) => a + l.qty, 0)) },
     { label: tr("col.amount"), num: true, cls: "num", get: sum, html: (d) => esc(fmtNative(sum(d), d)) },
-  ], items, { select: "one", open: (d) => showOrder(d.id), rowClass: (d) => (d.status !== "active" ? "closed" : ""), empty: tr("online.none") });
+  ], items, { select: "one", open: (d) => showOrder(d.id), rowClass: (d) => (d.status !== "active" ? "closed" : ""), empty: none });
 }
 
 /* ---------------------------------------------------------------- Hàng về */
@@ -897,7 +902,7 @@ function renderOrderTips() {
 function renderReceipts() {
   renderOrderTips();
   // only active receipts are listed, like the app: replaced (edited) and cancelled ones are left out (user, 13/11/2026)
-  const items = data.documents.filter((d) => d.kind === "receipt" && d.status === "active")
+  const items = data.documents.filter((d) => d.kind === "receipt" && !isOnlineReturn(d) && d.status === "active")
     .sort((a, b) => b.doc_date.localeCompare(a.doc_date) || String(b.code).localeCompare(String(a.code), "vi", { numeric: true }));
   const priced = isOwner();
   const { ix, newest } = priced ? costData() : { ix: null, newest: null };
@@ -1046,6 +1051,7 @@ $("search-input").addEventListener("input", renderSearch);
 $("orders-kind").addEventListener("change", renderOrders);
 $("orders-filter").addEventListener("input", renderOrders);
 $("orders-closed").addEventListener("change", renderOrders);
+for (const btn of document.querySelectorAll("#page-online .stab")) btn.addEventListener("click", renderOnline);
 $("online-filter").addEventListener("input", renderOnline);
 $("online-closed").addEventListener("change", renderOnline);
 $("online-table").addEventListener("click", (e) => { const li = e.target.closest("[data-open]"); if (li) showOrder(li.dataset.open); });

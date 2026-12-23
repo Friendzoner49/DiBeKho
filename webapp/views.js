@@ -137,10 +137,10 @@ function orderDetailHtml(d) {
   const info = [
     [tr("col.kind"), kindName(d.kind)], [tr("col.code"), d.code], [tr("col.date"), d.doc_date],
     [tr("col.status"), tr(`status.${d.status}_long`)],
-    ...(c && isOnline(d.code) ? [[tr("online.platform"), c.name], [tr("online.ref"), d.ref_code]]
+    ...(c && (isOnline(d.code) || isOnlineReturn(d)) ? [[tr("online.platform"), c.name], [tr("online.ref"), d.ref_code]]
       : c ? [[tr("col.customer"), [c.name, c.contact, c.phone, c.address].filter(Boolean).join(" · ")]] : []),
-    ...(d.kind === "receipt" ? [[tr("col.source"), d.supplier_name || (d.receipt_source === "return" ? tr("source.return") : "")],
-                                [tr("detail.ref_code"), d.ref_code]] : []),
+    ...(d.kind === "receipt" ? [[tr("col.source"), d.supplier_name || (isReturn(d) || isOnlineReturn(d) ? tr("source.return") : "")],
+                                [tr("detail.ref_code"), isOnlineReturn(d) ? "" : d.ref_code]] : []),
     [d.kind === "receipt" ? tr("col.into") : d.kind === "transfer" ? tr("detail.transfer") : tr("detail.taken_from"), isOnline(d.code) ? "" : placeOf(d)],
     [tr("col.note"), d.note],
     ...(d.fee_amount ? [[tr("detail.fees"), fmtNative(d.fee_amount, d, false)]] : []),
@@ -171,7 +171,7 @@ function orderDetailHtml(d) {
     const sum = DibeCosts.total(worth);
     total = `<p><b>${esc(tr("cost.receipt_total", { total: costText(sum.sums) }))}</b>` +
       (sum.unpriced ? esc(` · ${tr("cost.unpriced", { count: sum.unpriced })}`) : "") + "</p>" +
-      `<p class="hint">${esc(tr(isReturn(d) ? "cost.return_hint" : "cost.receipt_hint"))}</p>`;
+      `<p class="hint">${esc(tr(isReturn(d) || isOnlineReturn(d) ? "cost.return_hint" : "cost.receipt_hint"))}</p>`;
   }
   return `<dl class="info">${info.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl>` +
     plainTable(head, rows, perLine ? 4 : 3) + total;
@@ -182,12 +182,12 @@ function showOrder(id) {
   if (!d) return;
   const buttons = canEditIssue(d) ? [{ label: tr(isOnline(d.code) ? "online.edit_btn" : "issue.edit_btn"), run: async () => { openIssueForm(d); return false; } }] : [];
   if (canEditCosts(d)) buttons.push({ label: tr("cost.edit_btn"), run: async () => { openCostForm(d); return false; } });
-  openDialog(`${kindName(d.kind)} ${d.code || ""}`.trim(), orderDetailHtml(d), buttons, buttons.length ? tr("btn.close") : null);
+  openDialog(`${isOnlineReturn(d) ? tr("source.return") : kindName(d.kind)} ${d.code || ""}`.trim(), orderDetailHtml(d), buttons, buttons.length ? tr("btn.close") : null);
 }
 
 /* "Sửa giá nhập" (the owner, 29/11/2026; cloud 025): currency and unit prices only, never the goods or the stock. */
 
-const canEditCosts = (d) => isOwner() && d.kind === "receipt" && d.status === "active" && !isReturn(d);
+const canEditCosts = (d) => isOwner() && d.kind === "receipt" && d.status === "active" && !isReturn(d) && !isOnlineReturn(d);
 
 function openCostForm(d) {
   const { ix } = costData();

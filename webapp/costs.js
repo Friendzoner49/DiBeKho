@@ -41,12 +41,14 @@
     return mine;
   }
 
+  /** Sent back by a customer, of the shop or of an online order: no import price of its own. */
+  const isReturn = (d) => ["return", "online_return"].includes(d.receipt_source);
   const codeNumber = (d) => parseInt(String(d.code || "").slice(2), 10) || 0;
 
   /** product id -> {cost, currency} of the newest goods-in receipt in force that has one. */
   function latest(ix) {
     const found = new Map();
-    const docs = ix.docs.filter((d) => d.kind === "receipt" && d.status === "active" && d.receipt_source !== "return")
+    const docs = ix.docs.filter((d) => d.kind === "receipt" && d.status === "active" && !isReturn(d))
       .sort((a, b) => b.doc_date.localeCompare(a.doc_date) || codeNumber(b) - codeNumber(a) || String(b.created_at).localeCompare(String(a.created_at)));
     for (const d of docs) {
       const prices = ofReceipt(ix, d);
@@ -62,7 +64,7 @@
 
   /** {line_id, cost, currency, amount} of each line in line order; a customer's return at the latest prices. */
   function receiptLines(ix, doc, newest) {
-    const returned = doc.receipt_source === "return";
+    const returned = isReturn(doc);
     const prices = returned ? null : ofReceipt(ix, doc);
     return (ix.lines.get(doc.id) || []).map((l) => {
       const p = (returned ? newest.get(l.product_id) : prices.get(l.id)) || { cost: null, currency: "" };
