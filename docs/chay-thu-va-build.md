@@ -24,13 +24,13 @@ powershell -ExecutionPolicy Bypass -File packaging\build_windows.ps1
 
 ## Bản Mac
 
-Từ 21/11/2026 bản cho Mac là **DiBeKho Swift** (repo riêng, bản chụp công khai ở nhánh `Mac_swift`). Bản Python không còn được dựng cho Mac; file `.dmg` Python cũ vẫn ở Release v0.6.2 trở về trước.
+Từ 21/11/2026 bản cho Mac là **DiBeKho Swift** (mã ở thư mục `mac/`, dựng từ nhánh `Mac_swift`). Bản Python không còn được dựng cho Mac; file `.dmg` Python cũ vẫn ở Release v0.6.2 trở về trước.
 
 ## Build trên máy của GitHub
 
 File `.github/workflows/build.yml` build bản Windows có bộ cài (từ `main`) và bản Mac Swift (từ nhánh `Mac_swift`, máy Apple Silicon của GitHub; GitHub hết loại máy này thì tự dựng trên máy Mac Intel, file ra vẫn cho Apple Silicon).
 
-1. Đẩy code lên một repo GitHub **private**.
+1. Đẩy code lên repo GitHub.
 2. **Phát hành:** đẩy tag phiên bản, ví dụ `git tag -a v0.1.1 -m "DiBeKho 0.1.1" && git push origin v0.1.1`.
    Khoảng 10 phút sau, bản Mac và bộ cài Windows tự xuất hiện ở mục **Releases** với tên cố định
    `DiBeKho-Swift-mac-arm64.dmg`, `DiBeKho-windows-setup.exe` và `DiBeKho-windows-setup.zip` (bộ cài nén zip, để Edge không chặn file .exe chưa ký) → hai nút tải ở đầu README (Windows: bộ cài .exe; bản .zip nằm trong bảng "Các bản tải về") luôn trỏ tới bản mới nhất.

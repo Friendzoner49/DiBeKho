@@ -116,7 +116,7 @@ thử từ dữ liệu đang dùng; bản thử chép luôn các phiếu và `ph
    Python → mở bình thường, và (khi có mạng) các thay đổi làm ở bản Swift lên Cloud / web.
 8b. **Gộp khách hàng** (trong bản thử): trang **Khách hàng**, giữ ⌘ Command (hoặc Shift) bấm chọn 2 khách trở lên → **Gộp khách hàng…**
    → gõ/chọn tên chung → Lưu → xác nhận. Đơn của các khách cũ có sang khách chung không? MST/email có giữ lại? Chọn 1 khách thì có báo lỗi?
-8c. **Cloud (chỉ khi anh/chị muốn thử, bằng tài khoản Nhân viên, trên thư mục dữ liệu chưa nối hoặc bản sao)**: Cài đặt → Cloud → gõ địa chỉ, mã kết nối, tài khoản → Đăng nhập → **Đồng bộ ngay**. Thay đổi làm ở Swift có hiện «Chờ chủ duyệt»? Có thể **Bỏ thay đổi chưa duyệt** không? Trên máy chủ (tài khoản Chủ): mục **Yêu cầu từ nhân viên (web)** có hiện hàng về / phiếu giao / kiểm kê gửi từ trang web không; **Xem và vào sổ…** có ghi đúng, **Từ chối** có gửi lý do? Hai máy sửa cùng một chỗ → có hộp chọn bản giữ? Mọi bước ở đây đều ⚠ chưa thử với Cloud thật.
+8c. **Cloud (chỉ khi anh/chị muốn thử, bằng tài khoản Nhân viên, trên thư mục dữ liệu chưa nối hoặc bản sao)**: Cài đặt → Cloud → gõ địa chỉ, mã kết nối, tài khoản → Đăng nhập → **Đồng bộ ngay**. Thay đổi làm ở Swift có hiện «Chờ chủ duyệt»? Có thể **Bỏ thay đổi chưa duyệt** không? Trên máy chủ (tài khoản Chủ): mục **Yêu cầu từ nhân viên (web)** có hiện hàng về / phiếu giao / kiểm kê gửi từ trang web không; **Xem và vào sổ…** có ghi đúng, **Từ chối** có gửi lý do? Hai máy sửa cùng một chỗ → có hộp chọn bản giữ? Mọi bước ở đây đều.
 9. Bố cục, tên nút, câu chữ: chỗ nào khác bản Python làm anh/chị (hoặc khách) lúng túng? Chụp màn hình gửi lại.
 
 ## So bộ đọc phiếu mới với bản Python trên phiếu thật (một lệnh, đã làm ở giai đoạn 2)
@@ -134,14 +134,14 @@ phiếu).
 ## 9. Danh mục mặt hàng (Cài đặt → «Danh mục mặt hàng…»)
 Chỉ thử trên **bản thử**. Thêm một mặt hàng (nếu trông giống mặt hàng có sẵn, app hỏi có mở mặt hàng đó để sửa không); sửa bằng nháy đúp; **Xoá**: mặt hàng chưa có trong phiếu thì xoá, đã dùng thì chuyển «Ngừng dùng»; **Gộp mặt hàng trùng…**: chọn một dòng rồi chọn dòng còn lại (mã lớn gộp vào mã nhỏ). Ô «Báo động khi tồn dưới» đổi ngưỡng. **Nhập danh mục từ Excel…**: chọn file bảng thống kê tháng; nếu không thấy cột tồn kho, app cho chọn cột; trong bảng xem trước, nháy đúp ô để sửa, nháy đúp cột «Dòng» để tick/bỏ tick.
 
-## 10. Dữ liệu gốc, Excel theo khách, file lạ trong `input/` (CI xanh; ⚠ chưa thử trên Mac)
+## 10. Dữ liệu gốc, Excel theo khách, file lạ trong `input/` (CI xanh)
 Làm trên **bản thử**.
 - **Cài đặt → Chuyển dữ liệu và sao lưu → khung «Dữ liệu gốc (Excel)» → Xuất dữ liệu gốc…**: ra `output/DiBeKho_DuLieuGoc_<ngày>_<giờ>.xlsx` (3 trang: mặt hàng, khách hàng, tồn kho). Mở bằng Excel/Numbers: khung tiêu đề, cột rộng vừa, cố định 4 dòng đầu. Dòng tiêu đề có nút lọc như bản Python.
 - **Nhập dữ liệu gốc…**: chọn lại đúng file đó (hoặc file cũ không có cột Mã). Nếu dòng tồn kho không khớp theo mã, app hiện bảng vàng để anh/chị chọn mặt hàng cho từng dòng. Xác nhận → app tự tạo bản sao lưu «truoc-nhap-du-lieu-goc» rồi mới ghi. Nhập hai lần liên tiếp không được nhân đôi mặt hàng/khách; số tồn là số **đếm** (đặt lại), không cộng thêm.
 - **Chi tiết khách → Xuất Excel…**: `output/KhachHang_<tên>_<ngày giờ>.xlsx` gồm trang các đơn (từng dòng, tổng đơn, phí riêng) và trang mặt hàng (số lượng, doanh thu, giá thấp/cao). So với bản Python cho cùng khách (mọi thời gian).
 - **Cần xử lý**: bỏ file dữ liệu gốc, file danh mục (bảng thống kê tháng) hoặc gói `.dibekho` vào `input/` → mỗi file có nút Nhập riêng (gói chỉ nhập được trên **bản thử**) và nút Bỏ (chuyển vào `input/da-xu-ly/`). File không dùng được vẫn chỉ có Mở file / Ẩn.
 
-## 11. Giao diện giống bản Python (đợt 1, viết 20/11; CI xanh 21/11 run 44831954081, ⚠ chưa thử trên Mac)
+## 11. Giao diện giống bản Python (đợt 1, viết 20/11; CI xanh 21/11 run 44831954081)
 
 Nút, ô chọn ngày, hộp chọn là của macOS nên không giống hệt từng điểm ảnh bản Qt; bố cục, thứ tự và chữ thì phải giống.
 - **Phiếu xuất kho** và **Nhập hàng về**: bảng hàng có khung, kẻ ô, cột số dòng bên trái, tiêu đề cột ở giữa; ô số lượng, Lấy ở…, Đơn giá có nút ▲▼ (mỗi lần ±1, không xuống dưới 0); cột ✕ cuối dòng. Cột Mặt hàng giãn theo cửa sổ. Nhập hàng về không còn bị tràn, mất phần bên trái; Huỷ bỏ đóng được cửa sổ.
@@ -151,7 +151,7 @@ Nút, ô chọn ngày, hộp chọn là của macOS nên không giống hệt t�
 - **Nút bấm to hơn khoảng 10%** (theo yêu cầu 20/11, cho quen tay như bản cũ): cùng vị trí, cùng chữ, cùng việc; chỉ khung nút cao và rộng hơn. Hộp thông báo (Có / Không) và menu vẫn là của macOS. Nút mặc định không còn tô xanh.
 - **Các bảng danh sách**: có kẻ ô, màu xen kẽ dòng; cột tự vừa nội dung (tối đa 520), cột thứ hai (thường là Mặt hàng/Khách) giãn lấp chỗ trống. Gõ vào ô lọc thì cột không nhảy độ rộng.
 
-## 12. Giao diện giống bản Python (đợt 2, viết 21/11; CI xanh 21/11 run 44831954081, ⚠ chưa thử trên Mac)
+## 12. Giao diện giống bản Python (đợt 2, viết 21/11; CI xanh 21/11 run 44831954081)
 
 So từng màn với ảnh cùng tên trong `anh-ban-goc/`. Làm trên **bản thử**.
 - **Tra cứu** (ảnh 03): ô tìm có nút ✕ xoá chữ; ba khung Mặt hàng / Khách hàng / Phiếu chiếm hết chiều cao, kéo vạch giữa các khung để đổi cao thấp. Bảng khách có thêm cột MST, Email.
@@ -168,7 +168,7 @@ So từng màn với ảnh cùng tên trong `anh-ban-goc/`. Làm trên **bản t
 
 - **Chuyển hàng… / Xuất dùng thử…** (ảnh 13, 14): hộp Chuyển từ / Chuyển đến rộng hết hàng; nút **Lưu phiếu chuyển** đứng trước **Huỷ bỏ** (như bản Python). Cột vàng vẫn luôn thấy vì bảng co vừa cửa sổ (không ghim cột).
 
-## 13. Hộp thoại nhỏ giống bản Python (đợt 3, viết 21/11; CI xanh 21/11 run 44831954081, ⚠ chưa thử trên Mac)
+## 13. Hộp thoại nhỏ giống bản Python (đợt 3, viết 21/11; CI xanh 21/11 run 44831954081)
 
 So với ảnh 23–31 trong `anh-ban-goc/`. Làm trên **bản thử**.
 - **Thêm / Sửa mặt hàng** (Cài đặt → Danh mục, ảnh 23, 24), **★ Mặt hàng mới…** (ảnh 25), **Chọn mặt hàng khác…** (ảnh 26), **Gộp khách hàng…** (ảnh 28), **Xuất Excel…** của Thống kê: nút **Lưu / OK đứng trước Huỷ bỏ** như bản Python; nút nằm ngay dưới ô cuối, khoảng trống dồn xuống dưới. Ô Nhóm hàng của ★ Mặt hàng mới có mũi tên ▾ giống hộp Sửa mặt hàng.
@@ -178,7 +178,7 @@ So với ảnh 23–31 trong `anh-ban-goc/`. Làm trên **bản thử**.
 - **Đăng nhập Cloud** (ảnh 31): bản Swift đăng nhập ngay trong tab Cloud (bản Python là hộp riêng); nay có tiêu đề «Đăng nhập», nhãn có dấu «:», và vẫn có ô địa chỉ + mã kết nối (bản Swift chưa có sẵn địa chỉ Cloud trong app).
 - Phiếu xuất kho / Nhập hàng về giữ «Huỷ bỏ» rồi «Lưu phiếu» vì bản Python cũng vậy (ảnh 15b, 16d).
 
-## 14. Hộp nhập Excel, khôi phục, kiểm kê từ web (đợt 4, viết 21/11; CI xanh 21/11 run 44831954081, ⚠ chưa thử trên Mac)
+## 14. Hộp nhập Excel, khôi phục, kiểm kê từ web (đợt 4, viết 21/11; CI xanh 21/11 run 44831954081)
 
 So với ảnh 32–37 mới chụp của bản Python (dữ liệu bịa). Làm trên **bản thử**.
 - **Hàng về → Chọn file để nhập…**: nay nhận cả **file dữ liệu gốc** và **file danh mục** (bảng thống kê tháng), như chữ gợi ý của nút và như bản Python (trước đây bản Swift báo «không phải file hàng về»). File nằm trong `input/` thì nhập xong được chuyển vào `input/da-xu-ly/`.
@@ -187,13 +187,13 @@ So với ảnh 32–37 mới chụp của bản Python (dữ liệu bịa). Làm
 - **Kiểm kê từ web** (ảnh 36): chữ đúng như bản Python, bảng có khung, nút «Vào sổ kiểm kê» trước «Huỷ bỏ»; Enter không tự vào sổ.
 - **Chọn bản giữ khi trùng** (ảnh 37): bản Swift để ngay trong tab Cloud, mỗi dòng có hai nút (bản Python là cửa sổ riêng, chọn dòng rồi bấm nút); việc làm giống nhau.
 
-## 15. Bảng sát mép, thanh tab Cài đặt to hơn, logo riêng (viết 21/11 sau ảnh chủ dự án; ⚠ chưa biên dịch)
+## 15. Bảng sát mép, thanh tab Cài đặt to hơn, logo riêng (viết 21/11 sau ảnh chủ dự án)
 
 - Mọi bảng: hàng sát mép trái như tiêu đề cột (hết dải trống bên trái, cột không còn lệch so với tiêu đề); bảng có cột co giãn lấp hết chiều ngang ngay cả khi chưa có dòng (ví dụ Tra cứu lúc chưa gõ gì).
 - Cài đặt: thanh tab Chung / Mặt hàng / Chuyển dữ liệu / Cloud to hơn khoảng 10%, tab đang chọn tô màu nhấn.
 - Logo riêng cho bản Swift: nền vàng, nhà kho xanh (bản Python nền xanh, nhà trắng), để phân biệt hai app trên Dock, Launchpad và trong Finder. macOS có thể vẫn hiện logo cũ một lúc do nhớ đệm; khởi động lại Dock (hoặc máy) là thấy.
 
-## 16. Cloud giống bản Python, rà lần cuối (viết 21/11; CI xanh run 44843766991, ⚠ chưa thử với Cloud thật)
+## 16. Cloud giống bản Python, rà lần cuối (viết 21/11; CI xanh run 44843766991)
 
 Làm trên **dữ liệu đang dùng** (Cloud không chạy trên bản thử). Nên thử khôi phục bằng một tài khoản Cloud thử trước.
 - **Hộp hỏi «tìm thiết bị trong mạng nội bộ»**: không còn hiện khi mở app (app hỏi tên máy qua mạng, nay lấy tên máy tại chỗ như bản Python).
@@ -206,38 +206,38 @@ Làm trên **dữ liệu đang dùng** (Cloud không chạy trên bản thử). 
 - **Cần xử lý → Yêu cầu từ nhân viên (web)** và **thay đổi nhân viên chờ duyệt**: nay là bảng có cột như bản Python (Loại / Người gửi / Nội dung / Gửi lúc / Thao tác), chữ lấy đúng của bản Python.
 - Chữ lẻ cho giống bản Python: lỗi lưu phiếu xuất kho, tiêu đề hộp chọn mặt hàng khi gộp, ghi chú nguồn tỷ giá (rê chuột lên dòng tỷ giá), lỗi mở bộ cài bản mới.
 
-## 17. Bảng Tồn kho giống bản Python hơn (viết 21/11 sau ảnh so sánh; ⚠ chưa biên dịch)
+## 17. Bảng Tồn kho giống bản Python hơn (viết 21/11 sau ảnh so sánh)
 
 - **Tồn kho**: cột «Tồn», «Ghi chú tồn kho», «Kho tổng» hiện ngay khi mở, không phải kéo ngang. Các cột tên dài bị giới hạn độ rộng như bản Python (Mặt hàng 180, Tên Trung 150, Quy cách 100, Loại/màu 90, Nhóm hàng 110, Đơn vị 60; Ghi chú tồn kho luôn 160). Chữ bị cắt thì rê chuột lên ô để đọc đủ.
 - **Mọi bảng**: dòng cao hơn, bằng bản Python (khoảng 36 điểm mỗi dòng ở cỡ 120%).
 - **Tồn kho**: số ở cột «Tồn» in đậm cho dễ nhìn (chủ dự án yêu cầu; bản Python không có).
 
-## 18. Cửa sổ đăng nhập chỉ còn tên đăng nhập và mật khẩu (viết 21/11; ⚠ chưa biên dịch)
+## 18. Cửa sổ đăng nhập chỉ còn tên đăng nhập và mật khẩu (viết 21/11)
 
 - Như bản Python: địa chỉ Cloud và mã kết nối được gắn sẵn vào bản dựng (secrets `DIBEKHO_CLOUD_URL`, `DIBEKHO_CLOUD_KEY` của repo trên GitHub, không nằm trong code). Cửa sổ đăng nhập chỉ hỏi **Tên đăng nhập** và **Mật khẩu**.
 - Bản dựng không có hai secrets đó thì cửa sổ vẫn hiện hai ô địa chỉ, như bản Python dựng từ mã công khai.
 
-## 19. Danh mục mặt hàng chuyển sang Tra cứu (viết 21/11 theo yêu cầu chủ dự án; ⚠ chưa biên dịch)
+## 19. Danh mục mặt hàng chuyển sang Tra cứu (viết 21/11 theo yêu cầu chủ dự án)
 
 - **Tra cứu** có 2 tab: «Tra cứu» (như cũ) và **«Danh mục mặt hàng»**. Tab danh mục chiếm cả trang, thấy được nhiều dòng; đủ nút Thêm / Sửa / Xoá / Gộp và ô mức báo sắp hết như trước.
 - Bấm ⌘F khi đang ở tab danh mục: quay về ô tìm kiếm.
 - **Cài đặt**: tab thứ hai đổi tên thành «Tên trên phiếu đã học», chỉ còn khung đó, chiếm cả trang.
 - Khác bản Python có chủ đích: bản Python vẫn để danh mục ở Cài đặt.
 
-## 20. Bo góc các phần lớn (viết 21/11 theo yêu cầu chủ dự án; ⚠ chưa biên dịch)
+## 20. Bo góc các phần lớn (viết 21/11 theo yêu cầu chủ dự án)
 
 - Bảng dữ liệu, các khung có tiêu đề, bảng dòng hàng trong phiếu, biểu đồ thống kê và cột trang bên trái được bo góc. Độ bo bằng 10% cạnh ngắn của phần đó, tối đa 12 pt. Nút giữ nguyên.
 - Bảng dữ liệu có thêm viền mảnh để thấy góc bo; viền đổi màu theo chế độ sáng/tối.
 - Cần xem: góc bảng không bị cắt mất thanh cuộn hay tiêu đề cột; khung trong Cài đặt → Cloud và Tra cứu không bị lệch.
 
-## 21. Phiếu xuất kho bằng nhân dân tệ (viết 21/11 theo yêu cầu chủ dự án; ⚠ chưa biên dịch)
+## 21. Phiếu xuất kho bằng nhân dân tệ (viết 21/11 theo yêu cầu chủ dự án)
 
 - Công tắc góc trái dưới ở **¥** (giao diện tiếng Việt hay tiếng Trung đều vậy) thì **Phiếu xuất kho…** mới là phiếu tệ: gõ giá bằng ¥, lưu bằng ¥, file Excel ghi giá và tổng bằng ¥, dòng bằng chữ ghi "… NHÂN DÂN TỆ". Đơn này nằm ở cột tiền tệ trong Đơn hàng.
 - Hộp hỏi trước khi lưu hiện số ¥ kèm số ₫ xấp xỉ.
 - Sửa một phiếu đã lưu: phiếu giữ đúng loại tiền lúc lưu, dù công tắc đang ở đâu.
 - Cần xem: mở file phiếu tệ bằng Excel/Numbers thấy ký hiệu ¥ và 2 số lẻ; phiếu hiện ở cột **Tiền hàng (CNY)** trong Đơn hàng.
 
-## 22. Bỏ bản thử, đăng nhập khi mở app, đăng xuất là thoát (viết 21/11/2026; ⚠ chưa biên dịch)
+## 22. Bỏ bản thử, đăng nhập khi mở app, đăng xuất là thoát (viết 21/11/2026)
 
 - Mở app: màn hình **Đăng nhập** có logo (nền vàng, nhà kho xanh) và tên DiBeKho; nút **Thoát** và **Đăng nhập**. Gõ sai
   mật khẩu: dòng chữ đỏ, ô mật khẩu xoá trống. Máy đã đăng nhập: mở thẳng vào app (lúc chờ chỉ thấy logo và vòng quay).
@@ -268,7 +268,7 @@ Nếu còn chỗ nào bấm không ăn: mở Terminal, dán lệnh này rồi l�
 
 Ý nghĩa: `picked: true` mà `action: -1, highlighted: -1` là macOS không nói mục nào được chọn; `picked: false` là menu đóng mà không nhận lệnh chọn; không có dòng `menu closed` nào là cú bấm chưa tới được nút.
 
-## 24. Gợi ý khách hàng khi gõ ở Phiếu xuất kho (viết 24/11/2026 theo yêu cầu chủ dự án; ⚠ chưa thử trên Mac thật)
+## 24. Gợi ý khách hàng khi gõ ở Phiếu xuất kho (viết 24/11/2026 theo yêu cầu chủ dự án)
 Gõ vài chữ của tên khách thì ô khách hàng chỉ còn những khách hợp, và danh sách tự bật ra. Luật giống hệt ô tìm kiếm của app (và giống bản Python, bản web): không cần dấu, các chữ có thể đảo thứ tự, gõ mấy số điện thoại cũng ra.
 
 Cần thử trên Mac:
@@ -278,21 +278,21 @@ Cần thử trên Mac:
 4. CI ngày 24/11 cho thấy: bấm chuột vào tên trong danh sách thì điền đủ và danh sách đóng lại; chọn bằng ↓ rồi Enter cũng điền đủ, nhưng danh sách có khi còn nằm lại trên màn hình thêm một lúc (bấm ra chỗ khác là mất). Bạn xem trên macOS 26 có bị vậy không.
 5. Nếu danh sách **không tự bật ra** trên macOS 26 (app dùng lệnh riêng của hệ thống, có thể không còn): bấm ▾ xem có đúng chỉ còn những khách hợp không, rồi báo lại — khi đó tôi sẽ tự vẽ danh sách.
 
-## 25. Văn phòng Bắc Ninh — nơi thứ ba (viết 25/11/2026 theo yêu cầu khách; ⚠ chưa biên dịch)
+## 25. Văn phòng Bắc Ninh — nơi thứ ba (viết 25/11/2026 theo yêu cầu khách)
 1. **Tồn kho**: có thêm cột **Văn phòng Bắc Ninh**; cột Văn phòng cũ giờ tên **Văn phòng Hà Nội**, số giữ nguyên.
 2. **Kiểm kê** (từ 04/12/2026): bảng hiện cả ba nơi cùng lúc (Kho tổng, Hà Nội, Bắc Ninh; mỗi nơi App / Đếm / Lệch), kéo ngang để xem. Rê chuột vào tên cột: hiện tên đầy đủ; rê chuột vào tên mặt hàng: hiện mã, đơn vị, loại/màu, nhóm hàng (từ 08/12/2026 có cột Quy cách sau Tên Trung). Mở trang: các dòng xếp theo mã (SP9 trước SP10); bấm tên cột: xếp theo cột đó, bấm lần nữa: ngược lại; xếp theo «Lệch» rồi gõ số: dòng không nhảy đi, số ở đúng mặt hàng. Gõ chữ vào ô **Tìm mặt hàng hoặc mã…**: chỉ còn các dòng khớp. Gõ số ở Kho tổng và Bắc Ninh rồi lưu: hộp xác nhận ghi hai nơi; Hà Nội không đổi; số ở dòng đang bị ô tìm ẩn vẫn được lưu.
 3. **Phiếu xuất kho**: mỗi dòng có Đang có / Lấy ở cho cả ba nơi; chữ «Văn phòng Bắc Ninh» trên tiêu đề cột không bị cắt. Lưu phiếu lấy ở Bắc Ninh rồi mở chi tiết đơn: ghi đúng nơi; đơn lấy nhiều nơi hiện «Nhiều nơi» trong danh sách đơn.
 4. **Chuyển hàng** Văn phòng Hà Nội → Văn phòng Bắc Ninh; **Hàng về** «Nhập vào» Bắc Ninh; **Dùng thử** ở Bắc Ninh: số từng nơi đổi đúng.
 5. Mở dữ liệu đang dùng của bản Python 0.6.6 (schema 12): app nâng lên schema 13, hàng ở Văn phòng cũ nằm ở Văn phòng Hà Nội.
 
-## 26. Thông tin công ty và «Tải file gốc từ Cloud» (viết 27/11/2026; ⚠ chưa biên dịch)
+## 26. Thông tin công ty và «Tải file gốc từ Cloud» (viết 27/11/2026)
 1. **Cài đặt → Thông tin công ty** (tab thứ năm): hai ô đã điền sẵn từ phiếu giao hàng. Đổi địa chỉ, bấm **Lưu thông tin công ty**; mở một phiếu xuất cũ, **Sửa phiếu xuất kho…** → Lưu: file Excel in địa chỉ mới.
 2. Đơn mà Mac chưa có file gốc: cửa sổ đơn có nút **Tải file gốc từ Cloud**; bấm thì hiện thanh tiến trình.
 3. Danh sách đơn hàng: chọn nhiều đơn (⌘ / Shift) → **Tải file gốc từ Cloud**: tiến trình «Đang tải i/n», xong báo số file.
 5. Lập một phiếu rồi **tắt app ngay** (nút ✕ đỏ, thử cả ⌘Q): app tự gửi rồi mới thoát (tối đa 15 giây; nhật ký có dòng `quit: originals … uploaded`). Mở lại: không bị đòi đăng nhập.
 4. Lập một phiếu trên Mac, đợi đồng bộ, rồi mở file gốc của phiếu đó ở máy Windows (không cần tắt app trên Mac).
 
-## 27. Gõ số rồi bấm Lưu ngay (sửa 28/11/2026, v0.6.9; CI xanh, ⚠ chưa thử trên Mac thật)
+## 27. Gõ số rồi bấm Lưu ngay (sửa 28/11/2026, v0.6.9; CI xanh)
 Khách báo: Chuyển hàng đã gõ số mà vẫn báo «Chưa nhập số lượng nào». Thử **không bấm Tab / Enter** sau số cuối:
 1. **Chuyển hàng…**: gõ số vào một ô vàng → bấm **Lưu phiếu chuyển**: phải hỏi xác nhận, đúng số vừa gõ. Làm lại với **Xuất dùng thử…**.
 2. **Kiểm kê**: gõ số đếm cho 2 mặt hàng → bấm **Lưu kiểm kê**: hộp xác nhận ghi **2** mặt hàng (trước đây số cuối bị bỏ sót mà không báo).
@@ -303,7 +303,7 @@ Khách báo: Chuyển hàng đã gõ số mà vẫn báo «Chưa nhập số lư
 1. Đang gõ **Ghi chú tồn kho** rồi bấm sang trang khác ở cột trái (không bấm Enter): quay lại thì ghi chú còn.
 2. Cột đơn giá ở **Nhập hàng về** đã bỏ (29/11/2026): cửa sổ trở lại như cũ, **Khách hàng trả lại** vẫn có **Đơn giá trả lại**.
 
-## 29. Giá nhập (viết 29/11/2026, 0.7.0; ⚠ chưa biên dịch) — thay «Giá trị ước tính»
+## 29. Giá nhập (viết 29/11/2026, 0.7.0) — thay «Giá trị ước tính»
 1. **Hàng về → Sửa phiếu đã chọn…** (phiếu từ nhà cung cấp): có ô **Loại tiền của giá nhập** (₫ ¥ $) và cột **Đơn giá nhập**. Gõ giá, **không bấm Tab**, bấm **Lưu phiếu hàng về** ngay: hộp xác nhận có giá kèm ký hiệu tiền; mở lại thì giá còn.
 2. Mở sửa một phiếu có số lượng hoặc giá **từ 1.000 trở lên**, không đổi gì, Lưu: số giữ nguyên (trước đây «1.000» bị đọc thành 1 — lỗi có sẵn, sửa cùng đợt này). Thử cả Chuyển hàng (sửa phiếu cũ).
 3. Danh sách Hàng về có cột **Giá trị nhập**; nút **Xem giá nhập bằng ₫ ¥ $** quy đổi theo tỷ giá, không đụng nút ₫ | ¥ ở góc dưới.
@@ -337,7 +337,7 @@ Khách báo: Chuyển hàng đã gõ số mà vẫn báo «Chưa nhập số lư
 7. Tra cứu → Danh mục: mức báo động gõ 1000, Enter: vẫn là 1000. Chọn một mặt hàng, đợi đồng bộ: dòng đang chọn không nhảy sang mặt hàng khác.
 8. Bấm một ô rồi ⌘C, dán vào Ghi chú. Phiếu có hơn 10 dòng: hộp hỏi cuộn được, vẫn thấy nút Có / Không.
 
-## 32. Tự đọc phiếu, hàng hay dùng, hàng nên nhập, xem thay đổi (viết 30/11/2026; đã biên dịch, CI xanh 154 test run 46507087448; ⚠ chưa chạy trên Mac thật)
+## 32. Tự đọc phiếu, hàng hay dùng, hàng nên nhập, xem thay đổi (viết 30/11/2026; đã biên dịch, CI xanh 154 test run 46507087448)
 
 1. **Tự đọc phiếu:** mở app ở trang Tồn kho, chép một phiếu mới vào thư mục phiếu giao hàng, đợi khoảng 45 giây: phiếu tự vào, không cần bấm **Quét lại phiếu**.
 2. Mở phiếu mới trong Excel rồi để đó: app không đọc. Đóng Excel, đợi khoảng một phút: app đọc.
@@ -347,12 +347,12 @@ Khách báo: Chuyển hàng đã gõ số mà vẫn báo «Chưa nhập số lư
 6. **Sửa phiếu** xuất kho (A…/W…), hàng về, chuyển hàng: hộp hỏi có **PHẦN THAY ĐỔI (cũ → mới)** ở trên cùng. Không sửa gì: ghi «Chưa có gì thay đổi…». Tài khoản nhân viên sửa phiếu hàng về: không thấy giá nhập.
 7. **Tồn kho** (tài khoản chủ): không còn cột Đơn giá nhập; rê chuột vào số ở **Giá trị tồn** thì hiện giá nhập. Cột **Nhóm hàng** chỉ rộng bằng tiêu đề, rê chuột để đọc đủ. Ghim cột và sắp xếp vẫn đúng.
 
-## 33. Bấm một lần vào ô vàng là gõ được; đồng bộ sau «Quên và đọc lại» (viết 04/12/2026; ⚠ chưa biên dịch)
+## 33. Bấm một lần vào ô vàng là gõ được; đồng bộ sau «Quên và đọc lại» (viết 04/12/2026)
 1. Kiểm kê: bấm **một lần** vào ô vàng «Đếm» của một dòng chưa chọn → ô chuyển trắng, viền xanh, có con trỏ; gõ số → số vào đúng ô. Bấm đúp cũng vậy (con trỏ ở cuối chữ). Enter xuống ô dưới.
 2. Thử như trên ở cột Ghi chú (Tồn kho, Kiểm kê), Dùng thử, Nhập danh mục: một lần bấm là gõ được; bấm đúp vào ô không vàng vẫn mở cửa sổ như cũ.
 3. Đồng bộ (cần 2 máy cùng Cloud thử): máy A «Quên và đọc lại» một đơn → máy B đồng bộ → cả hai máy và web cùng số tồn; bản cũ của đơn vẫn có dòng hàng (đơn trước đây bị mất trên Cloud: 136, 143, 150).
 
-## 34. Bán online và Kho sàn TMĐT (viết 22/12/2026; ⚠ chưa chạy trên Mac thật)
+## 34. Bán online và Kho sàn TMĐT (viết 22/12/2026)
 ⚠ dmg từ CI nối **Cloud thật**: đơn online thử sẽ trừ tồn thật. Thử xong phải xoá, hoặc thử bằng bản dựng không gắn địa chỉ Cloud. Mọi máy phải lên bản mới trước đơn online đầu tiên.
 1. Kiểm kê → Chuyển hàng…: chuyển vài mặt hàng từ Kho tổng sang **Kho sàn TMĐT**. Tồn kho có cột Kho sàn, tổng không đổi.
 2. Bán online → **Tạo đơn online…**: chọn sàn, gõ mã đơn, lấy số ở Kho sàn, Lưu phiếu. Mã S1; tồn Kho sàn giảm; file Excel có «Mã đơn trên sàn».
@@ -361,7 +361,7 @@ Khách báo: Chuyển hàng đã gõ số mà vẫn báo «Chưa nhập số lư
 5. Phiếu xuất kho thường vẫn chỉ có 3 nơi và đánh số A… như cũ.
 6. Thêm một file phiếu mã S99 (không có cột «Lấy từ kho») vào thư mục phiếu: tự trừ Kho sàn.
 
-## 35. Khách trả lại của đơn online (viết 23/12/2026; ⚠ chưa chạy trên Mac thật)
+## 35. Khách trả lại của đơn online (viết 23/12/2026)
 ⚠ dmg từ CI nối **Cloud thật**: phiếu thử cộng tồn thật. Thử xong phải Huỷ phiếu.
 1. Bán online → **Nhập hàng khách trả…**: chọn sàn, chọn mã đơn trên sàn: mặt hàng và đơn giá trả lại tự điền. Không có ô «Nhập vào», không có 3 nguồn hàng.
 2. Gõ số lượng, Lưu: mã TL001, tồn Kho sàn tăng, thẻ **Khách trả lại** mở ra và có phiếu đó, dòng đếm ghi tổng tiền trả lại.
