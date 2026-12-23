@@ -28,7 +28,7 @@ Từ 21/11/2026 bản cho Mac là **DiBeKho Swift** (repo riêng, bản chụp c
 
 ## Build trên máy của GitHub
 
-File `.github/workflows/build.yml` build bản Windows có bộ cài (từ `main`) và bản Mac Swift (từ nhánh `Mac_swift`, máy Apple Silicon của GitHub).
+File `.github/workflows/build.yml` build bản Windows có bộ cài (từ `main`) và bản Mac Swift (từ nhánh `Mac_swift`, máy Apple Silicon của GitHub; GitHub hết loại máy này thì tự dựng trên máy Mac Intel, file ra vẫn cho Apple Silicon).
 
 1. Đẩy code lên một repo GitHub **private**.
 2. **Phát hành:** đẩy tag phiên bản, ví dụ `git tag -a v0.1.1 -m "DiBeKho 0.1.1" && git push origin v0.1.1`.
