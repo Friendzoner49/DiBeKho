@@ -7,7 +7,6 @@ import math
 from dataclasses import dataclass
 from datetime import date, timedelta
 
-from dibekho.core.queries import RETURNED
 
 DAYS = 90
 FREQUENT = 10
@@ -53,13 +52,13 @@ def to_order(conn, today: date | None = None) -> list[OrderTip]:
     end = today.isoformat()
     tips = []
     for r in conn.execute(
-            f"""
+            """
             SELECT p.id, p.code,
                    (SELECT COALESCE(SUM(m.qty), 0) FROM stock_movements m WHERE m.product_id = p.id) AS stock,
                    SUM(CASE WHEN d.doc_date >= ? THEN CASE WHEN d.kind = 'delivery' THEN l.qty ELSE -l.qty END END) AS sold,
                    MIN(CASE WHEN d.kind = 'delivery' THEN d.doc_date END) AS first_out
             FROM document_lines l JOIN documents d ON d.id = l.document_id JOIN products p ON p.id = l.product_id
-            WHERE (d.kind = 'delivery' OR {RETURNED}) AND d.status = 'active' AND p.active = 1 AND d.doc_date <= ?
+            WHERE (d.kind = 'delivery' OR d.receipt_source IN ('return', 'online_return')) AND d.status = 'active' AND p.active = 1 AND d.doc_date <= ?
             GROUP BY p.id
             """, (_since(today), end)).fetchall():
         if (r["sold"] or 0) <= 0 or not r["first_out"]:

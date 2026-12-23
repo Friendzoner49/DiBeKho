@@ -6,6 +6,9 @@ the catalog yet can be entered on its row. Nothing is written until 'Lưu'; then
 action is logged, and the receipt is written to an Excel file in output/hang-ve/.
 
 The same window edits a saved receipt (the old one is marked replaced).
+
+online: goods sent back from an online order (tab Bán online, 23/12/2026): the marketplace instead of the customer,
+always into Kho sàn, nothing to do with the receipts of Hàng về.
 """
 
 from datetime import date
@@ -28,8 +31,9 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from dibekho.core import activity, catalog, changes, costs, fx, receipts
-from dibekho.core.receipts import NAMED, OTHER, RETURN, SUPPLIER, NewProduct, ReceiptInput, ReceiptLineInput
+from dibekho.core import activity, catalog, changes, costs, fx, issues, receipts
+from dibekho.core.receipts import NAMED, ONLINE_RETURN, OTHER, RETURN, RETURNS, SUPPLIER, NewProduct, ReceiptInput, ReceiptLineInput
+from dibekho.core.stock import ONLINE
 from dibekho.core.text import clean, fmt_money, fmt_qty, unaccent
 from dibekho.i18n import language, t
 from dibekho.ui import cost_switch
@@ -115,13 +119,18 @@ class _Row:
 
 
 class ReceiptForm(QDialog):
-    def __init__(self, ctx, parent=None, doc_id: int | None = None, draft: ReceiptInput | None = None):
+    def __init__(self, ctx, parent=None, doc_id: int | None = None, draft: ReceiptInput | None = None,
+                 online: bool = False):
         super().__init__(parent)
         self.ctx, self.doc_id = ctx, doc_id
+        self.old = receipts.load(ctx.conn, doc_id) if doc_id else None  # what the edit is compared with
+        self.online = self.old.source == ONLINE_RETURN if self.old else online
         self.dropped = 0  # rows of a resumed draft whose product no longer exists
         self.saved_doc: int | None = None
         self.setWindowFlag(Qt.WindowMaximizeButtonHint, True)
-        self.setWindowTitle(t("receipt_form.title_edit") if doc_id else t("receipt_form.title"))
+        titles = ("online.return_edit_title", "online.return_title") if self.online else ("receipt_form.title_edit",
+                                                                                          "receipt_form.title")
+        self.setWindowTitle(t(titles[0] if doc_id else titles[1]))
         fit_window(self, 1150, 760)
         self.products = {p["id"]: p for p in catalog.products(ctx.conn, include_inactive=True)}
         self.rows: list[_Row] = []
@@ -132,7 +141,8 @@ class ReceiptForm(QDialog):
         lay.addWidget(title_label(self.windowTitle()))
 
         # 1. where from
-        lay.addWidget(QLabel(t("receipt_form.step_source")))
+        step = QLabel(t("receipt_form.step_source"))
+        lay.addWidget(step)
         src_row = QHBoxLayout()
         self.src_supplier = QRadioButton(t("receipt_form.source_supplier"))
         self.src_return = QRadioButton(t("receipt_form.source_return"))
@@ -147,13 +157,17 @@ class ReceiptForm(QDialog):
             src_row.addWidget(b)
         src_row.addStretch()
         lay.addLayout(src_row)
-        lay.addWidget(hint_label(t("receipt_form.fix_stock_hint")))
+        lay.addWidget(hint_label(t("online.return_form_hint" if self.online else "receipt_form.fix_stock_hint")))
+        if self.online:
+            for w in (step, self.src_supplier, self.src_return, self.src_other):
+                w.hide()
 
         form = QFormLayout()
         self.date = date_edit(date.today(), NoWheelDate)
         form.addRow(t("receipt_form.date") + ":", self.date)
         self.location = location_combo()
         form.addRow(t("loc.put_in") + ":", self.location)
+        form.setRowVisible(self.location, not self.online)  # always Kho sàn
 
         self.supplier = NoWheelCombo()
         self.supplier.setEditable(True)
@@ -180,17 +194,20 @@ class ReceiptForm(QDialog):
         self.customer = NoWheelCombo()
         self.customer.setEditable(True)
         self.customer.addItem("", None)
-        for c in ctx.conn.execute("SELECT id, name, phone FROM customers ORDER BY name"):
+        if self.online:
+            self.customer.addItems(issues.platforms(ctx.conn))
+        for c in [] if self.online else ctx.conn.execute("SELECT id, name, phone FROM customers ORDER BY name"):
             self.customer.addItem(" · ".join(x for x in (c["name"], c["phone"]) if x), c["id"])
-        self.customer.lineEdit().setPlaceholderText(t("receipt_form.customer_placeholder"))
+        self.customer.lineEdit().setPlaceholderText(
+            t("online.platform_placeholder" if self.online else "receipt_form.customer_placeholder"))
         self.customer.setMinimumWidth(520)
-        self.customer_label = QLabel(t("receipt_form.customer") + ":")
+        self.customer_label = QLabel(t(self._who_key()) + ":")
         form.addRow(self.customer_label, self.customer)
 
         self.order = NoWheelCombo()
         self.order.setEditable(True)
         self.order.lineEdit().setPlaceholderText(t("receipt_form.order_placeholder"))
-        self.order_label = QLabel(t("receipt_form.order") + ":")
+        self.order_label = QLabel(t(self._order_key()) + ":")
         form.addRow(self.order_label, self.order)
 
         self.currency = NoWheelCombo()
@@ -218,7 +235,7 @@ class ReceiptForm(QDialog):
             self.table.setColumnWidth(col, width)
         self.table.verticalHeader().setDefaultSectionSize(40)
         lay.addWidget(self.table)
-        self.price_hint = hint_label(t("receipt_form.return_price_hint"))
+        self.price_hint = hint_label(t("online.return_price_hint" if self.online else "receipt_form.return_price_hint"))
         lay.addWidget(self.price_hint)
         self.cost_hint = hint_label(t("receipt_form.cost_hint"))
         lay.addWidget(self.cost_hint)
@@ -249,7 +266,6 @@ class ReceiptForm(QDialog):
         buttons.addWidget(self.save_btn)
         lay.addLayout(buttons)
 
-        self.old = receipts.load(ctx.conn, doc_id) if doc_id else None  # what the edit is compared with
         if self.old:
             self._load(self.old)
         elif draft is not None:
@@ -266,7 +282,8 @@ class ReceiptForm(QDialog):
         self._loading = False
         self.sources.buttonToggled.connect(lambda *_: self._context_changed())
         self.supplier.currentTextChanged.connect(lambda _: self._context_changed())
-        self.customer.currentIndexChanged.connect(lambda _: self._customer_changed())
+        (self.customer.currentTextChanged if self.online else self.customer.currentIndexChanged).connect(
+            lambda _: self._customer_changed())
         self.order.currentTextChanged.connect(lambda _: self._context_changed())
         self._show_source()
         if not doc_id and draft is None:
@@ -275,14 +292,26 @@ class ReceiptForm(QDialog):
 
     # ---- state -----------------------------------------------------------------------------------------------
 
+    def _who_key(self) -> str:
+        return "online.platform" if self.online else "receipt_form.customer"
+
+    def _order_key(self) -> str:
+        return "online.ref" if self.online else "receipt_form.order"
+
     def source(self) -> str:
+        if self.online:
+            return ONLINE_RETURN
         return RETURN if self.src_return.isChecked() else OTHER if self.src_other.isChecked() else SUPPLIER
 
     def costed(self) -> bool:
         """The import prices are typed here: the owner's receipt, not a customer's return."""
-        return cost_switch.shown(self.ctx) and self.source() != RETURN
+        return cost_switch.shown(self.ctx) and self.source() not in RETURNS
 
     def customer_id(self) -> int | None:
+        if self.online:  # a marketplace is known by its name, picked or typed
+            row = self.ctx.conn.execute("SELECT id FROM customers WHERE unaccent(name) = ?",
+                                        (unaccent(clean(self.customer.currentText())),)).fetchone()
+            return row[0] if row else None
         i = self.customer.currentIndex()
         if i > 0 and self.customer.itemText(i) == self.customer.currentText():
             return self.customer.itemData(i)
@@ -295,10 +324,10 @@ class ReceiptForm(QDialog):
             customer_name=self.customer.currentText().split(" · ")[0].strip(), customer_id=self.customer_id(),
             ref_code=self.order.currentText().strip(), note=self.note.text().strip(),
             lines=[ReceiptLineInput(r.qty.value(), r.product_id, r.new, r.note.text(),
-                                    unit_price=(r.price.value() or None) if self.source() == RETURN else None,
+                                    unit_price=(r.price.value() or None) if self.source() in RETURNS else None,
                                     unit_cost=(r.cost.value() or None) if self.costed() else None)
                    for r in self.rows],
-            location_id=self.location.currentData(),
+            location_id=ONLINE if self.online else self.location.currentData(),
             cost_currency=self.currency.currentData() if self.costed() else None)
 
     def dirty(self) -> bool:
@@ -310,7 +339,7 @@ class ReceiptForm(QDialog):
         self.date.setDate(to_qdate(data.doc_date))
         self.location.setCurrentIndex(max(self.location.findData(data.location_id), 0))
         self.supplier.setCurrentText(data.supplier_name)
-        if data.customer_id:
+        if data.customer_id and not self.online:
             i = self.customer.findData(data.customer_id)
             if i >= 0:
                 self.customer.setCurrentIndex(i)
@@ -392,9 +421,10 @@ class ReceiptForm(QDialog):
         if row.price_typed or self._loading:
             return
         price = None
-        if self.source() == RETURN and row.product_id:
+        if self.source() in RETURNS and row.product_id:
             price = receipts.return_price(self.ctx.conn, self.customer_id(), row.product_id,
-                                          self.order.currentText().strip(), from_qdate(self.date.date()))
+                                          self.order.currentText().strip(), from_qdate(self.date.date()),
+                                          online=self.online)
         row.price.setValue(price or 0)
 
     def _set_product(self, row: _Row, product_id: int | None, new: NewProduct | None = None):
@@ -453,7 +483,7 @@ class ReceiptForm(QDialog):
     # ---- supplier / customer ---------------------------------------------------------------------------------
 
     def _show_source(self):
-        ret = self.source() == RETURN
+        ret = self.source() in RETURNS
         for w in (self.supplier, self.supplier_label):
             w.setVisible(not ret)
         self.recent_box.setVisible(self.source() == OTHER and bool(self.recent_buttons))
@@ -485,7 +515,7 @@ class ReceiptForm(QDialog):
         self.order.addItem("")
         cid = self.customer_id()
         if cid:
-            self.order.addItems(receipts.customer_orders(self.ctx.conn, cid))
+            self.order.addItems(receipts.customer_orders(self.ctx.conn, cid, online=self.online))
         self.order.setCurrentText(text if self.order.findText(text) >= 0 else "")
         self.order.blockSignals(False)
 
@@ -560,7 +590,7 @@ class ReceiptForm(QDialog):
             except OSError:
                 pass  # only a preference
         if not self.doc_id:
-            self.ctx.receipt_draft = None
+            setattr(self.ctx, _draft_slot(self.online), None)
         self.ctx.notify()
         code = self.ctx.conn.execute("SELECT code FROM documents WHERE id = ?", (doc,)).fetchone()[0]
         try:
@@ -577,16 +607,16 @@ class ReceiptForm(QDialog):
         if data.source in NAMED:
             who = t(f"receipt_form.source_{data.source}") + ": " + data.supplier_name
         else:
-            who = t("receipt_form.source_return") + ": " + data.customer_name
+            who = t(f"receipt_form.source_{data.source}") + ": " + data.customer_name
             if data.ref_code:
-                who += " · " + t("receipt_form.order") + " " + data.ref_code
+                who += " · " + t(self._order_key()) + " " + data.ref_code
         who += "\n" + t("loc.put_in") + ": " + location_name(data.location_id)
         lines = []
         for ln in data.filled():
             name = ("★ " + ln.new.label()) if ln.new else catalog.long_label(self.products[ln.product_id])
             unit = ln.new.unit if ln.new else self.products[ln.product_id]["unit"]
             money = (f" × {fmt_money(ln.unit_price)} = {fmt_money(receipts.line_amount(ln.qty, ln.unit_price))}"
-                     if data.source == RETURN and ln.unit_price else "")
+                     if data.source in RETURNS and ln.unit_price else "")
             if costs_too and data.cost_currency and ln.unit_cost:  # the sign shows a wrong currency before it is saved
                 cur = data.cost_currency
                 money = (f" × {fx.own_text(ln.unit_cost, cur, language())} = "
@@ -605,15 +635,15 @@ class ReceiptForm(QDialog):
 
     def _changes(self, data: ReceiptInput) -> list:
         def head(d: ReceiptInput):
-            ret = d.source == RETURN
+            ret = d.source in RETURNS
             return [(t("receipt_form.date"), d.doc_date.strftime("%d/%m/%Y")), (t("loc.put_in"), location_name(d.location_id)),
                     (t("receipt_form.source"), t(f"receipt_form.source_{d.source}")),
                     (t("receipt_form.supplier"), "" if ret else clean(d.supplier_name)),
-                    (t("receipt_form.customer"), clean(d.customer_name) if ret else ""),
-                    (t("receipt_form.order"), clean(d.ref_code) if ret else ""), (t("col.note"), clean(d.note))]
+                    (t(self._who_key()), clean(d.customer_name) if ret else ""),
+                    (t(self._order_key()), clean(d.ref_code) if ret else ""), (t("col.note"), clean(d.note))]
 
         def item(d: ReceiptInput, ln):
-            price = ln.unit_price if d.source == RETURN else None
+            price = ln.unit_price if d.source in RETURNS else None
             cost = ln.unit_cost if cost_switch.shown(self.ctx) and d.cost_currency else None  # never shown to staff
             return changes.Item(
                 ln.new or ln.product_id,
@@ -662,19 +692,25 @@ class ReceiptForm(QDialog):
             data = self.data()
             codes = {ln.product_id: self.products[ln.product_id]["code"] for ln in data.lines
                      if ln.product_id in self.products}
-            self.ctx.receipt_draft = (data, codes)
-            info(self, t("receipt_form.draft_kept"))
+            setattr(self.ctx, _draft_slot(self.online), (data, codes))
+            info(self, t("online.return_draft_kept" if self.online else "receipt_form.draft_kept"))
         elif self.saved_doc is None and self.dirty() and not ask(self, t("receipt_form.confirm_close")):
             return
         super().reject()
 
 
-def open_receipt_form(ctx, parent, doc_id: int | None = None) -> int | None:
-    """Returns the id of the saved receipt, or None if the user closed the window."""
+def _draft_slot(online: bool) -> str:
+    """Where an unfinished receipt waits: goods in and online returns never offer each other's."""
+    return "online_return_draft" if online else "receipt_draft"
+
+
+def open_receipt_form(ctx, parent, doc_id: int | None = None, online: bool = False) -> int | None:
+    """online: a new return of an online order (an edit knows it from the receipt). Returns the id of the saved receipt, or None if the user closed the window."""
     draft = None
-    if doc_id is None and ctx.receipt_draft is not None:
-        kept, codes = ctx.receipt_draft
-        ctx.receipt_draft = None
+    slot = _draft_slot(online)
+    if doc_id is None and getattr(ctx, slot) is not None:
+        kept, codes = getattr(ctx, slot)
+        setattr(ctx, slot, None)
         if ask(parent, t("receipt_form.resume_draft", lines=len(kept.filled()))):
             draft = kept
             for ln in draft.lines:  # back to today's ids; a product gone since then is dropped by _load
@@ -686,7 +722,7 @@ def open_receipt_form(ctx, parent, doc_id: int | None = None) -> int | None:
                 row = ctx.conn.execute("SELECT name FROM customers WHERE id = ?", (draft.customer_id,)).fetchone()
                 if row is None or unaccent(row[0]) != unaccent(draft.customer_name):
                     draft.customer_id = None
-    form = ReceiptForm(ctx, parent, doc_id, draft)
+    form = ReceiptForm(ctx, parent, doc_id, draft, online)
     if form.dropped:
         info(parent, t("receipt_form.draft_dropped", count=form.dropped))
     form.exec()

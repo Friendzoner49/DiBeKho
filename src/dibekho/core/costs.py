@@ -69,7 +69,7 @@ def latest(conn) -> dict[int, tuple[float, str]]:
     """product id -> (unit cost, currency) of the newest goods-in receipt in force that has one."""
     found: dict[int, tuple[float, str]] = {}
     docs = conn.execute(
-        "SELECT id FROM documents WHERE kind = 'receipt' AND status = 'active' AND receipt_source <> 'return' "
+        "SELECT id FROM documents WHERE kind = 'receipt' AND status = 'active' AND receipt_source NOT IN ('return', 'online_return') "
         "ORDER BY doc_date DESC, CAST(SUBSTR(code, 3) AS INTEGER) DESC, id DESC").fetchall()
     for (doc_id,) in docs:
         prices = of_receipt(conn, doc_id)
@@ -106,7 +106,7 @@ def receipt_lines(conn, doc_id: int, newest: dict | None = None) -> list[tuple[i
     """(line id, unit cost, currency, amount) of each line of a receipt, in line order. A goods-in receipt: its own
     prices. A customer's return: the latest price of each product (newest: latest(conn), passed in for a list)."""
     head = conn.execute("SELECT receipt_source FROM documents WHERE id = ?", (doc_id,)).fetchone()
-    returned = head is not None and head["receipt_source"] == "return"
+    returned = head is not None and head["receipt_source"] in ("return", "online_return")
     if returned:
         newest = latest(conn) if newest is None else newest
     prices = {} if returned else of_receipt(conn, doc_id)

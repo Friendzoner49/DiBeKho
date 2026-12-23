@@ -19,6 +19,9 @@ RETURNED = "(d.kind = 'receipt' AND d.receipt_source = 'return')"
 # a delivery of the shop itself: online orders are apart from revenue, customers and order counts
 SHOP_DELIVERY = "(d.kind = 'delivery' AND NOT is_online(d.code))"
 SALE_OR_RETURN = f"({SHOP_DELIVERY} OR {RETURNED})"
+# an online order, or goods sent back from one (a receipt with source 'online_return'): neither is the shop's money
+ONLINE_DELIVERY = "(d.kind = 'delivery' AND is_online(d.code))"
+ONLINE_DOC = f"({ONLINE_DELIVERY} OR d.receipt_source = 'online_return')"
 # A note may be priced in yuan (documents.currency = 'CNY'; user, 15/11/2026): the two currencies are never added
 # together. Every sum comes three times: X in dong (notes in dong only), X_cny in yuan (notes in yuan only) and
 # X_approx = the yuan part as dong at the rate kept with each note (only for the "about ..." in brackets).
@@ -61,12 +64,12 @@ def _period(where: list, args: list, date_from: date | None, date_to: date | Non
 def documents(conn, kind="delivery", date_from: date | None = None, date_to: date | None = None,
               customer_id=None, product_id=None, include_closed=False, text="", online: bool | None = None):
     """online: None = all; True = the Bán online tab (its search also finds the marketplace's order number);
-    False = shop orders."""
+    False = shop orders and the receipts of 'Hàng về'."""
     where, args = ["d.kind = ?"], [kind]
     if not include_closed:
         where.append("d.status = 'active'")
     if online is not None:
-        where.append("is_online(d.code)" if online else "NOT is_online(d.code)")
+        where.append(ONLINE_DOC if online else f"NOT {ONLINE_DOC}")
     _period(where, args, date_from, date_to)
     if customer_id:
         where.append("d.customer_id = ?")

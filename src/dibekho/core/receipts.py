@@ -16,15 +16,21 @@ from pathlib import Path
 from dibekho import db
 from dibekho.core import catalog, costs
 from dibekho.core.deliveries import file_hash
-from dibekho.core.queries import SHOP_DELIVERY
-from dibekho.core.stock import MAIN, Line, close_document, insert_document, low_stock_default
+from dibekho.core.queries import ONLINE_DELIVERY, SHOP_DELIVERY
+from dibekho.core.stock import MAIN, ONLINE, Line, close_document, insert_document, low_stock_default
 from dibekho.core.text import clean, unaccent
 from dibekho.core.workspace import Workspace
 
 SUPPLIER = "supplier"  # border gate / parent company
 RETURN = "return"      # goods a customer sent back
 OTHER = "other"        # another supplier, its name typed (user's request 13/11/2026)
-SOURCES = (SUPPLIER, RETURN, OTHER)
+# goods sent back from an online order (customer, 23/12/2026): the same receipt, but its own numbers, always into
+# Kho sàn, and never off the shop's revenue (queries.RETURNED looks for 'return' only)
+ONLINE_RETURN = "online_return"
+RETURNS = (RETURN, ONLINE_RETURN)
+SOURCES = (SUPPLIER, RETURN, OTHER, ONLINE_RETURN)
+PREFIX = "HV"
+ONLINE_RETURN_PREFIX = "TL"  # trả lại
 NAMED = (SUPPLIER, OTHER)  # sources whose supplier is a typed name (suppliers table)
 RECENT = 3                # recent other suppliers offered as one-click buttons
 FOLDER = "hang-ve"     # output/hang-ve/
@@ -50,7 +56,7 @@ class ReceiptLineInput:
     product_id: int | None = None
     new: NewProduct | None = None  # a product that is not in the catalog yet, created on save
     note: str = ""
-    unit_price: float | None = None  # source 'return' only: what the customer gets back per unit; None = not known,
+    unit_price: float | None = None  # a customer's return only: what the customer gets back per unit; None = not known,
     #                                  the line then takes nothing off the revenue
     unit_cost: float | None = None  # any other source: the import price per unit (core/costs); None = left blank
 
@@ -94,10 +100,19 @@ def supplier_names(conn, source: str | None = None, limit: int | None = None) ->
     return [r[0] for r in conn.execute(sql, args)]
 
 
-def customer_orders(conn, customer_id: int, limit: int = 20) -> list[str]:
+def _sold(online: bool) -> str:
+    return ONLINE_DELIVERY if online else SHOP_DELIVERY
+
+
+_OF_ORDER = " AND ? IN (d.code, d.ref_code)"  # an online order is named by the marketplace's number or by ours
+
+
+def customer_orders(conn, customer_id: int, limit: int = 20, online: bool = False) -> list[str]:
+    """The customer's latest orders; online: those of a marketplace, by its own order number when known."""
     return [r[0] for r in conn.execute(
-        "SELECT code FROM documents WHERE kind = 'delivery' AND NOT is_online(code) AND status = 'active' AND customer_id = ? "
-        "ORDER BY doc_date DESC, id DESC LIMIT ?", (customer_id, limit))]
+        f"SELECT {"COALESCE(NULLIF(d.ref_code, ''), d.code)" if online else 'd.code'} FROM documents d "
+        f"WHERE {_sold(online)} AND d.status = 'active' AND d.customer_id = ? "
+        "ORDER BY d.doc_date DESC, d.id DESC LIMIT ?", (customer_id, limit))]
 
 
 def suggestions(conn, source: str, supplier_name: str = "", customer_id: int | None = None,
@@ -106,15 +121,15 @@ def suggestions(conn, source: str, supplier_name: str = "", customer_id: int | N
     Return: the products of that order, else of the customer's last orders.
     Supplier: what usually comes from this supplier, then what usually comes in at all, then what is running out,
     then what went out most lately, so the very first receipt still opens with 3 products."""
-    if source == RETURN:
+    if source in RETURNS:
         if not customer_id:
             return []
         sql = ("SELECT l.product_id FROM document_lines l JOIN documents d ON d.id = l.document_id "
                "JOIN products p ON p.id = l.product_id "
-               f"WHERE {SHOP_DELIVERY} AND d.status = 'active' AND p.active = 1 AND d.customer_id = ?")
+               f"WHERE {_sold(source == ONLINE_RETURN)} AND d.status = 'active' AND p.active = 1 AND d.customer_id = ?")
         args: list = [customer_id]
         if ref_code:
-            sql += " AND d.code = ?"
+            sql += _OF_ORDER
             args.append(ref_code)
         rows = conn.execute(sql + " ORDER BY d.doc_date DESC, d.id DESC, l.line_no", args)
         return _first(rows, n)
@@ -161,17 +176,17 @@ def _first(rows, n: int) -> list[int]:
 # ---- goods a customer sent back: their money comes off the revenue --------------------------------------------
 
 def return_price(conn, customer_id: int | None, product_id: int | None, ref_code: str = "",
-                 on: date | None = None) -> float | None:
+                 on: date | None = None, online: bool = False) -> float | None:
     """What this customer paid for this product: on the order the goods came back from (ref_code) when it has the
     product with a price, else on their latest order up to the day of the return. None = never bought with a price."""
     if not customer_id or not product_id:
         return None
     base = ("SELECT l.unit_price FROM document_lines l JOIN documents d ON d.id = l.document_id "
-            f"WHERE {SHOP_DELIVERY} AND d.status = 'active' AND d.customer_id = ? AND l.product_id = ? "
+            f"WHERE {_sold(online)} AND d.status = 'active' AND d.customer_id = ? AND l.product_id = ? "
             "AND l.unit_price IS NOT NULL")
     order = " ORDER BY d.doc_date DESC, d.id DESC, l.line_no LIMIT 1"
     if clean(ref_code):
-        row = conn.execute(base + " AND d.code = ?" + order, (customer_id, product_id, clean(ref_code))).fetchone()
+        row = conn.execute(base + _OF_ORDER + order, (customer_id, product_id, clean(ref_code))).fetchone()
         if row:
             return row[0]
     args: list = [customer_id, product_id]
@@ -182,18 +197,19 @@ def return_price(conn, customer_id: int | None, product_id: int | None, ref_code
     return row[0] if row else None
 
 
-def return_currency(conn, customer_id: int | None, ref_code: str = "", on: date | None = None) -> tuple[str, float | None]:
+def return_currency(conn, customer_id: int | None, ref_code: str = "", on: date | None = None,
+                    online: bool = False) -> tuple[str, float | None]:
     """(currency, rate) of the money a customer gets back: those of the order the goods came back from (ref_code),
     else of their latest priced order up to the day of the return (where return_price looks). ('', None) when that
     order's currency is not known yet; ('VND', None) when there is no such order."""
     if not customer_id:
         return "VND", None
-    base = (f"SELECT d.currency, d.fx_rate FROM documents d WHERE {SHOP_DELIVERY} AND d.status = 'active' "
+    base = (f"SELECT d.currency, d.fx_rate FROM documents d WHERE {_sold(online)} AND d.status = 'active' "
             "AND d.customer_id = ?")
     order = " ORDER BY d.doc_date DESC, d.id DESC LIMIT 1"
     row = None
     if clean(ref_code):
-        row = conn.execute(base + " AND d.code = ?" + order, (customer_id, clean(ref_code))).fetchone()
+        row = conn.execute(base + _OF_ORDER + order, (customer_id, clean(ref_code))).fetchone()
     if row is None:
         base += " AND EXISTS (SELECT 1 FROM document_lines l WHERE l.document_id = d.id AND l.unit_price IS NOT NULL)"
         args: list = [customer_id]
@@ -243,8 +259,8 @@ def problems(data: ReceiptInput) -> list[str]:
         found.append(("receipt_form.need_supplier", {}))
     elif data.source == OTHER and not clean(data.supplier_name):
         found.append(("receipt_form.need_supplier_other", {}))
-    elif data.source == RETURN and not (data.customer_id or clean(data.customer_name)):
-        found.append(("receipt_form.need_customer", {}))
+    elif data.source in RETURNS and not (data.customer_id or clean(data.customer_name)):
+        found.append(("receipt_form.need_customer" if data.source == RETURN else "online.need_platform", {}))
     lines = data.filled()
     if not lines:
         found.append(("receipt_form.need_lines", {}))
@@ -291,19 +307,19 @@ def same_as_existing(conn, data: ReceiptInput) -> list[tuple[ReceiptLineInput, o
 
 # ---- saving -------------------------------------------------------------------------------------------------
 
-def next_code(conn, ws: Workspace | None = None) -> str:
-    """HV001, HV002… Files already in output/hang-ve/ count too: after an Undo the database forgets a receipt
+def next_code(conn, ws: Workspace | None = None, prefix: str = PREFIX) -> str:
+    """HV001, HV002… (TL001… for returns of online orders). Files already in output/hang-ve/ count too: after an Undo the database forgets a receipt
     but its file stays, and a new receipt must not get the code of that file."""
     row = conn.execute(
-        "SELECT MAX(CAST(SUBSTR(code, 3) AS INTEGER)) FROM documents WHERE kind = 'receipt' AND code GLOB 'HV[0-9]*'"
+        "SELECT MAX(CAST(SUBSTR(code, 3) AS INTEGER)) FROM documents WHERE kind = 'receipt' AND code GLOB ?", (f"{prefix}[0-9]*",)
     ).fetchone()
     highest = row[0] or 0
     if ws is not None and (ws.output / FOLDER).exists():
-        for f in (ws.output / FOLDER).glob("HangVe_HV*_*.xlsx"):
-            m = re.match(r"HangVe_HV(\d+)_", f.name)
+        for f in (ws.output / FOLDER).glob(f"HangVe_{prefix}*_*.xlsx"):
+            m = re.match(rf"HangVe_{prefix}(\d+)_", f.name)
             if m:
                 highest = max(highest, int(m.group(1)))
-    return f"HV{highest + 1:03d}"
+    return f"{prefix}{highest + 1:03d}"
 
 
 def _supplier_id(conn, name: str) -> int:
@@ -320,7 +336,8 @@ def save(conn, data: ReceiptInput, replaces: int | None = None, ws: Workspace | 
     if problems(data):
         raise ValueError("Phiếu hàng về chưa đủ thông tin.")
     with db.transaction(conn):
-        code = next_code(conn, ws)
+        returned, online = data.source in RETURNS, data.source == ONLINE_RETURN
+        code = next_code(conn, ws, ONLINE_RETURN_PREFIX if online else PREFIX)
         if replaces:
             old = conn.execute("SELECT code, kind FROM documents WHERE id = ?", (replaces,)).fetchone()
             if old is None or old["kind"] != "receipt":
@@ -339,22 +356,23 @@ def save(conn, data: ReceiptInput, replaces: int | None = None, ws: Workspace | 
                 n = ln.new
                 product_id = catalog.create_product(conn, n.name_vi, n.name_zh, n.spec, unit=n.unit,
                                                     category=n.category, variant=n.variant)
-            price = ln.unit_price if data.source == RETURN and ln.unit_price is not None and ln.unit_price >= 0 else None
+            price = ln.unit_price if returned and ln.unit_price is not None and ln.unit_price >= 0 else None
             lines.append(Line(product_id, ln.qty, note=clean(ln.note), unit_price=price,
                               amount=line_amount(ln.qty, price)))
         doc_id = insert_document(conn, "receipt", data.doc_date, lines, code=code, code_norm=code,
-                                 customer_id=customer_id, note=clean(data.note), location_id=data.location_id)
-        if data.source != RETURN and data.cost_currency:
+                                 customer_id=customer_id, note=clean(data.note),
+                                 location_id=ONLINE if online else data.location_id)
+        if not returned and data.cost_currency:
             typed = [ln.unit_cost for ln in data.filled()]
             if any(c is not None for c in typed) or (replaces and costs.of_receipt(conn, replaces)):
                 costs.write(conn, doc_id, data.cost_currency, dict(enumerate(typed, start=1)))
         # prices_read = 1: the prices of this return are the user's (backfill_return_prices leaves it alone)
         conn.execute("UPDATE documents SET receipt_source = ?, supplier_id = ?, ref_code = ?, prices_read = ? "
                      "WHERE id = ?", (data.source, supplier_id,
-                                      clean(data.ref_code) if data.source == RETURN else "",
-                                      1 if data.source == RETURN else 0, doc_id))
-        if data.source == RETURN:
-            currency, rate = return_currency(conn, customer_id, data.ref_code, data.doc_date)
+                                      clean(data.ref_code) if returned else "",
+                                      1 if returned else 0, doc_id))
+        if returned:
+            currency, rate = return_currency(conn, customer_id, data.ref_code, data.doc_date, online)
             conn.execute("UPDATE documents SET currency = ?, fx_rate = ? WHERE id = ?", (currency, rate, doc_id))
         db.log(conn, "receipt_edited" if replaces else "receipt_entered", f"{code} #{doc_id}")
     return doc_id
@@ -366,7 +384,7 @@ def load(conn, doc_id: int) -> ReceiptInput:
         "SELECT d.*, s.name AS supplier_name, c.name AS customer_name FROM documents d "
         "LEFT JOIN suppliers s ON s.id = d.supplier_id LEFT JOIN customers c ON c.id = d.customer_id WHERE d.id = ?",
         (doc_id,)).fetchone()
-    prices = {} if d["receipt_source"] == RETURN else costs.of_receipt(conn, doc_id)
+    prices = {} if d["receipt_source"] in RETURNS else costs.of_receipt(conn, doc_id)
     lines = [ReceiptLineInput(r["qty"], r["product_id"], note=r["note"], unit_price=r["unit_price"],
                               unit_cost=prices.get(r["id"], (None, ""))[0]) for r in conn.execute(
         "SELECT * FROM document_lines WHERE document_id = ? ORDER BY line_no", (doc_id,))]

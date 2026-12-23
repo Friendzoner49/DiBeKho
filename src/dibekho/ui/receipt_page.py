@@ -161,7 +161,7 @@ class ReceiptPage(Page):
         self.tips.setVisible(bool(tips))
         # only active receipts are listed: replaced (edited) and cancelled ones are left out (user, 13/11/2026; the edit keeps
         # the code, and the old version stays in the database and in Chi tiết mặt hàng's history)
-        docs = queries.documents(self.ctx.conn, "receipt")
+        docs = queries.documents(self.ctx.conn, "receipt", online=False)
         newest = costs.latest(self.ctx.conn)
         values = {d["id"]: costs.receipt_total(self.ctx.conn, d["id"], newest) for d in docs}
         self.costs.sync({c for v in values.values() for c in v.sums})

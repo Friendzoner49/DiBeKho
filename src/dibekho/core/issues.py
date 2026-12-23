@@ -30,6 +30,7 @@ from pathlib import Path
 
 from dibekho import db
 from dibekho.core import catalog
+from dibekho.core.queries import ONLINE_DOC
 from dibekho.core.receipts import NewProduct
 from dibekho.core.stock import BAC_NINH, LOCATIONS, MAIN, OFFICE, ONLINE, stock_levels
 from dibekho.core.text import clean, is_online, matches_words, unaccent
@@ -205,7 +206,7 @@ def platforms(conn) -> list[str]:
     """What the marketplace box of an online order offers: the big three, then every name already used on one."""
     used = [r[0] for r in conn.execute(
         "SELECT DISTINCT c.name FROM documents d JOIN customers c ON c.id = d.customer_id "
-        "WHERE d.kind = 'delivery' AND is_online(d.code) ORDER BY c.name")]
+        f"WHERE {ONLINE_DOC} ORDER BY c.name")]
     return [*PLATFORMS, *(n for n in used if n not in PLATFORMS)]
 
 

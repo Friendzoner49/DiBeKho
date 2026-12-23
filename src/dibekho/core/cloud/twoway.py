@@ -24,6 +24,7 @@ from datetime import datetime
 from dibekho import db
 from dibekho.core import catalog
 from dibekho.core.cloud import replica
+from dibekho.core.receipts import ONLINE_RETURN_PREFIX
 from dibekho.db.sync_schema import BY_NAME, SYNCED
 
 CURSOR_KEY = "sync_cursor"  # per machine (not in SHARED_META): the highest cloud rev merged here
@@ -248,7 +249,8 @@ def _renumber_documents(conn, tables: dict, out: Merged) -> None:
                                 (kind, code)).fetchone()
             if mine is None or replica.uid_for(conn, "documents", mine[0], create=False) in pulled_uids:
                 continue
-            new = f"{prefix}{_next_number(codes, prefix):03d}"
+            own = ONLINE_RETURN_PREFIX if code.startswith(ONLINE_RETURN_PREFIX) else prefix  # a series of its own
+            new = f"{own}{_next_number(codes, own):03d}"
             ids = [r[0] for r in conn.execute("SELECT id FROM documents WHERE kind = ? AND code = ?", (kind, code))
                    if replica.uid_for(conn, "documents", r[0], create=False) not in pulled_uids]
             for doc_id in ids:  # every version of it (an edited receipt keeps its code on the replaced one)

@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
 
 from dibekho import db
 from dibekho.core import activity, costs, deliveries, issues, queries, receipts
+from dibekho.core.receipts import RETURNS
 from dibekho.excel import report
 from dibekho.core.stock import MAIN, SHOP_LOCATIONS, close_document, is_mixed, set_location
 from dibekho.core.text import fmt_qty, is_online
@@ -96,6 +97,8 @@ class DocumentDialog(_Base):
 
         if kind == "delivery":
             title = t("doc.title_delivery", code=head["code"])
+        elif head["receipt_source"] == "online_return":
+            title = t("doc.title_online_return", code=head["code"])
         elif kind == "receipt" and head["code"]:
             title = t("doc.title_receipt", code=head["code"])
         else:
@@ -144,11 +147,12 @@ class DocumentDialog(_Base):
         if kind == "receipt" and head["receipt_source"]:
             form.addRow(t("receipt_form.source") + ":",
                         QLabel(t(f"receipt_form.source_short_{head['receipt_source']}")))
-            if head["receipt_source"] == "return":
+            if head["receipt_source"] in RETURNS:
+                back = head["receipt_source"] == "online_return"
                 if head["customer_id"]:
-                    form.addRow(t("col.customer") + ":", _link(head["customer_name"], self.open_customer))
+                    form.addRow(t("online.platform" if back else "col.customer") + ":", _link(head["customer_name"], self.open_customer))
                 if head["ref_code"]:
-                    form.addRow(t("receipt_form.order") + ":", _selectable(head["ref_code"]))
+                    form.addRow(t("online.ref" if back else "receipt_form.order") + ":", _selectable(head["ref_code"]))
             else:
                 form.addRow(t("receipt_form.supplier") + ":", _selectable(head["supplier_name"]))
         if head["note"]:
@@ -212,7 +216,7 @@ class DocumentDialog(_Base):
             self.layout_.addWidget(QLabel(cost_switch.total_text(ctx, "cost.receipt_total", total)))
             self.layout_.addWidget(switch)
             self.layout_.addWidget(hint_label(
-                t("cost.return_hint" if head["receipt_source"] == "return" else "cost.receipt_hint")))
+                t("cost.return_hint" if head["receipt_source"] in RETURNS else "cost.receipt_hint")))
         if kind == "delivery" and head["order_total"] is not None:
             cur, rate = head["currency"], head["fx_rate"]
             self.layout_.addWidget(QLabel(t("doc.money", goods=show_money(head["goods_amount"] or 0, cur, rate, False),

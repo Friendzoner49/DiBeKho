@@ -12,7 +12,7 @@ import calendar
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 
-from dibekho.core.queries import CNY, SALE_OR_RETURN, SHOP_DELIVERY, returned_amounts, signed_sums
+from dibekho.core.queries import CNY, ONLINE_DOC, SALE_OR_RETURN, SHOP_DELIVERY, returned_amounts, signed_sums
 
 IN_KINDS = ("receipt_in", "receipt_reverse")
 OUT_KINDS = ("delivery_out", "delivery_reverse")
@@ -314,8 +314,8 @@ def detail_lines(conn, start: date, end: date, filters: Filters | None = None):
                c.name AS customer_name, p.code AS product_code, p.name_vi, p.name_zh, p.spec, p.variant, p.unit,
                COALESCE(x.note, (SELECT note FROM document_lines l WHERE l.document_id = d.id
                                  AND l.product_id = p.id LIMIT 1)) AS note,
-               CASE WHEN NOT is_online(d.code) THEN x.unit_price END AS unit_price,
-               CASE WHEN is_online(d.code) THEN NULL WHEN m.kind = 'receipt_in' THEN -x.amount ELSE x.amount END AS amount,
+               CASE WHEN NOT {ONLINE_DOC} THEN x.unit_price END AS unit_price,
+               CASE WHEN {ONLINE_DOC} THEN NULL WHEN m.kind = 'receipt_in' THEN -x.amount ELSE x.amount END AS amount,
                d.currency
         FROM mv m
         LEFT JOIN ln x ON m.kind IN ('delivery_out', 'receipt_in') AND x.document_id = m.document_id AND x.product_id = m.product_id

@@ -102,6 +102,7 @@ def write_template(path: Path, products, today: date) -> Path:
 SOURCE_LABELS = {
     "supplier": "Cửa khẩu / công ty mẹ  口岸/母公司",
     "return": "Khách hàng trả lại  客户退货",
+    "online_return": "Khách trả lại (sàn TMĐT)  电商退货",
     "other": "Nhà cung cấp khác  其他供应商",
 }
 _THIN = Side(style="thin", color="999999")
@@ -137,10 +138,12 @@ def write_receipt(path: Path, head, lines) -> Path:
         ("Ghi chú  备注:", head["note"]),
         ("Số phiếu  单号:", head["code"]),
         ("Nguồn hàng  来源:", SOURCE_LABELS.get(source, "")),
-        ("Nhà cung cấp  供应商:" if named else "Khách hàng  客户:", who or ""),
+        ("Nhà cung cấp  供应商:" if named else "Sàn  平台:" if source == "online_return" else "Khách hàng  客户:", who or ""),
     ]
     if source == "return" and head["ref_code"]:
         rows.append(("Đơn gốc  原订单:", head["ref_code"]))
+    if source == "online_return" and head["ref_code"]:
+        rows.append(("Đơn trên sàn  平台订单:", head["ref_code"]))
     for r, (label, value) in enumerate(rows, start=3):
         ws.cell(row=r, column=1, value=label).font = bold
         ws.cell(row=r, column=2, value=value)

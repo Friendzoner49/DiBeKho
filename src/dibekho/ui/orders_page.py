@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QMenu,
     QPushButton,
+    QTabBar,
     QVBoxLayout,
 )
 
@@ -65,13 +66,21 @@ def _place(d) -> str:
 
 class OrdersPage(Page):
     def __init__(self, ctx, fixed_kind: str | None = None, online: bool = False):
-        """online: the 'Bán online' tab, the marketplace orders only (they are left out of 'Đơn hàng')."""
+        """online: the 'Bán online' tab, the marketplace orders only (they are left out of 'Đơn hàng'),
+        and beside them the goods customers sent back from those orders: two lists with nothing in common."""
         fixed_kind = "delivery" if online else fixed_kind
         if online:
             super().__init__(ctx, t("nav.online"), t("online.hint"))
         else:
             super().__init__(ctx, t(f"kind.{fixed_kind}_plural") if fixed_kind else t("nav.orders"), t("orders.hint"))
         self.fixed_kind, self.online = fixed_kind, online
+        if online:
+            self.view = QTabBar()
+            self.view.setExpanding(False)
+            for key in ("online.tab_orders", "online.tab_returns"):
+                self.view.addTab(t(key))
+            self.view.currentChanged.connect(self._show_view)
+            self.layout_.addWidget(self.view)
         grid = QGridLayout()
         self.kind = QComboBox()
         for k in KINDS:
@@ -127,9 +136,15 @@ class OrdersPage(Page):
         self.count = QLabel()
         top.addWidget(self.count, 1)
         if online:
-            new = QPushButton(t("online.new"))
+            self.new_order = new = QPushButton(t("online.new"))
             new.clicked.connect(self.new_online_order)
-            top.addWidget(new)
+            self.edit_return = QPushButton(t("receipts.edit_selected"))
+            self.edit_return.clicked.connect(self.edit_return_selected)
+            self.edit_return.hide()
+            back = QPushButton(t("online.return_new"))
+            back.clicked.connect(self.new_online_return)
+            for b in (self.edit_return, new, back):
+                top.addWidget(b)
         if fixed_kind == "transfer":
             edit = QPushButton(t("transfer.edit_selected"))
             edit.clicked.connect(self.edit_transfer_selected)
@@ -159,6 +174,12 @@ class OrdersPage(Page):
                     self.text.textChanged, self.closed.toggled, self.currency.currentIndexChanged):
             sig.connect(self._load)
 
+    def _show_view(self, i: int):
+        """Bán online: the orders (0) or the returns (1)."""
+        self.edit_return.setVisible(i == 1)
+        self.new_order.setVisible(i == 0)
+        self.kind.setCurrentIndex(self.kind.findData("receipt" if i == 1 else "delivery"))  # loads the list
+
     def refresh(self):
         conn = self.ctx.conn
         for combo, items in (
@@ -185,7 +206,7 @@ class OrdersPage(Page):
             self.ctx.conn, self.kind.currentData(), start, end,
             customer_id=self.customer.currentData(), product_id=self.product.currentData(),
             include_closed=self.closed.isChecked(), text=self.text.text().strip(),
-            online=self.online if self.kind.currentData() == "delivery" else None,
+            online=self.online if self.kind.currentData() in ("delivery", "receipt") else None,
         )
         self.download_button.setVisible(self.kind.currentData() == "delivery" and originals.allowed(self.ctx.cfg))
         want = self.currency.currentData() if self.kind.currentData() == "delivery" else ""
@@ -193,7 +214,7 @@ class OrdersPage(Page):
             docs = [d for d in docs if (d["currency"] == "CNY") == (want == "CNY")]
         rows, colors = [], []
         for d in docs:
-            sale, cur, rate = d["kind"] == "delivery", d["currency"], d["fx_rate"]
+            sale, cur, rate = d["kind"] == "delivery" or self.online, d["currency"], d["fx_rate"]
             yuan = cur == "CNY"
             rows.append([date_item(d["doc_date"]), d["code"], d["customer_name"],
                          d["ref_code"] if self.online else _place(d),
@@ -212,7 +233,8 @@ class OrdersPage(Page):
         if self.online:  # the two currencies are never added together; cancelled orders are not money
             sums = {cny: sum(d["goods_amount"] or 0 for d in docs
                              if d["status"] == "active" and (d["currency"] == "CNY") == cny) for cny in (False, True)}
-            self.count.setText(t("online.count", count=len(docs), vnd=fmt_money(sums[False]),
+            key = "online.count" if self.kind.currentData() == "delivery" else "online.return_count"
+            self.count.setText(t(key, count=len(docs), vnd=fmt_money(sums[False]),
                                  cny=fx.cny_text(sums[True], i18n.language())))
         else:
             self.count.setText(t("orders.count", count=len(docs)))
@@ -222,6 +244,27 @@ class OrdersPage(Page):
 
         if open_issue_form(self.ctx, self, online=True) is not None:
             self.ctx.notify()
+
+    def new_online_return(self):
+        from dibekho.ui.receipt_form import open_receipt_form
+
+        if open_receipt_form(self.ctx, self, online=True) is not None:
+            self.view.setCurrentIndex(1)  # show what was just recorded
+            self._load()
+
+    def edit_return_selected(self):
+        from dibekho.ui.receipt_form import open_receipt_form
+
+        rows = self.table.selectionModel().selectedRows()
+        if not rows:
+            error(self, t("orders.select_first"))
+            return
+        doc_id = row_id(self.table, rows[0].row())
+        if self.ctx.conn.execute("SELECT status FROM documents WHERE id = ?", (doc_id,)).fetchone()[0] != "active":
+            error(self, t("receipts.not_active"))
+            return
+        if open_receipt_form(self.ctx, self, doc_id):
+            self._load()
 
     def download_selected(self):
         ids = [row_id(self.table, i.row()) for i in sorted(self.table.selectionModel().selectedRows(),

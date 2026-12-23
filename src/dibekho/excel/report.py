@@ -161,8 +161,8 @@ def _details(wb, conn, start, end, filters, info):
     header_row = r - 1
     for m in stats.detail_lines(conn, start, end, filters):
         kind = kinds.get(m["kind"], m["kind"])
-        if m["receipt_source"] == "return" and m["kind"] in ("receipt_in", "receipt_reverse"):
-            kind += " · " + t("receipt_form.source_short_return")
+        if m["receipt_source"] in ("return", "online_return") and m["kind"] in ("receipt_in", "receipt_reverse"):
+            kind += " · " + t(f"receipt_form.source_short_{m['receipt_source']}")
         values = [date.fromisoformat(m["occurred_on"]), kind, m["code"], m["customer_name"], _place(m["location_id"]),
                   m["product_code"], m["name_vi"], m["name_zh"], m["spec"], m["variant"], m["unit"], m["qty"],
                   m["unit_price"], m["amount"], m["note"]]

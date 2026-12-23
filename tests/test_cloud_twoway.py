@@ -139,6 +139,21 @@ def test_online_orders_made_offline_on_both_machines_stay_online(tmp_path, cloud
         assert sorted((r[1], r[2], r[3]) for r in self_check) == [("S1", "active", 4), ("S1#2", "active", 4)]
 
 
+def test_online_returns_made_offline_on_both_machines_stay_online_returns(tmp_path, cloud):
+    """Both make 'TL001': one becomes TL002, never a receipt of Hàng về (HV…)."""
+    from dibekho.core import receipts
+
+    a, b = _two(tmp_path, cloud)
+    for conn, qty in ((a, 1), (b, 2)):
+        receipts.save(conn, receipts.ReceiptInput(date(2026, 11, 2), receipts.ONLINE_RETURN, customer_name="Shopee",
+                                                  lines=[receipts.ReceiptLineInput(qty, _pid(conn, "SP001"), unit_price=1000)]))
+    _settle(a, b, cloud)
+    for conn in (a, b):
+        assert sorted(d["code"] for d in queries.documents(conn, "receipt", online=True)) == ["TL001", "TL002"]
+        assert _by_code(conn)[("SP001", stock.ONLINE)] == 3
+        assert stats.money(conn, date(2026, 11, 1), date(2026, 11, 30)).returned == 0
+
+
 def test_products_created_offline_on_both_machines_get_different_codes(tmp_path, cloud):
     a, b = _two(tmp_path, cloud)
     with db.transaction(a):

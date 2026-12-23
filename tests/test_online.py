@@ -9,6 +9,7 @@ import pytest
 from dibekho import db
 from dibekho.core import advice, catalog, deliveries, issues, queries, receipts, stats
 from dibekho.core.issues import IssueInput, IssueLineInput
+from dibekho.core.receipts import ONLINE_RETURN, ReceiptInput, ReceiptLineInput
 from dibekho.core.stock import MAIN, ONLINE, set_location, stock_count, stock_levels
 from dibekho.core.text import is_online
 from dibekho.excel import master_data
@@ -223,3 +224,121 @@ def test_a_data_package_keeps_the_online_warehouse(tmp_path):
     transfer.after_import(conn_b, manifest)
     assert stock_levels(conn_b, by_location=True) == stock_levels(conn_a, by_location=True)
     assert conn_b.execute("SELECT ref_code FROM documents WHERE code = 'S1'").fetchone()[0] == "241222ABC"
+
+
+# ---- goods sent back from an online order (23/12/2026)
+
+def online_return(pid, qty=2, price=200000, ref="241222ABC", **more):
+    return ReceiptInput(DAY, ONLINE_RETURN, customer_name="Shopee", ref_code=ref,
+                        lines=[ReceiptLineInput(qty, pid, unit_price=price)], **more)
+
+
+def test_an_online_return_is_apart_from_the_shop_and_from_goods_in(conn, ws, paint):
+    issues.save(conn, ws, shop_order(paint))
+    issues.save(conn, ws, online_order(paint))
+    doc_id = receipts.save(conn, online_return(paint), ws=ws)
+    assert at(conn, paint) == (45, 19)  # into Kho sàn, whatever the input says
+    head = conn.execute("SELECT code, ref_code, receipt_source, location_id FROM documents WHERE id = ?", (doc_id,)).fetchone()
+    assert tuple(head) == ("TL001", "241222ABC", ONLINE_RETURN, ONLINE)
+    assert receipts.next_code(conn, ws) == "HV001"  # the numbers of Hàng về are not used up
+    money = stats.money(conn, DAY, DAY)
+    assert (money.orders, money.returned, money.total) == (1, 0, 2500000)
+    shopee = next(c for c in queries.customers(conn) if c["name"] == "Shopee")
+    assert (shopee["order_count"], shopee["revenue"]) == (0, None)
+    assert queries.documents(conn, "receipt", online=False) == []
+    assert [d["code"] for d in queries.documents(conn, "receipt", online=True, text="241222abc")] == ["TL001"]
+    assert [d["code"] for d in queries.documents(conn, online=True)] == ["S1"]
+    row = next(r for r in stats.summary(conn, DAY, DAY) if r.product_id == paint)
+    assert (row.opening, row.qty_in, row.qty_out, row.closing) == (70, 2, 8, 64)
+    detail = {m["code"]: (m["qty"], m["unit_price"], m["amount"]) for m in stats.detail_lines(conn, DAY, DAY)}
+    assert detail["TL001"] == (2, None, None)
+    path = receipts.export_file(conn, ws, doc_id)
+    cells = [c.value for r in openpyxl.load_workbook(path).active.iter_rows() for c in r]
+    assert "Shopee" in cells and "241222ABC" in cells
+
+
+def test_what_the_window_offers_for_an_online_return(conn, ws, paint):
+    issues.save(conn, ws, shop_order(paint))
+    issues.save(conn, ws, online_order(paint))
+    shopee = conn.execute("SELECT id FROM customers WHERE name = 'Shopee'").fetchone()[0]
+    assert receipts.customer_orders(conn, shopee, online=True) == ["241222ABC"]
+    for ref in ("241222ABC", "S1", ""):
+        assert receipts.return_price(conn, shopee, paint, ref, online=True) == 200000
+        assert receipts.suggestions(conn, ONLINE_RETURN, customer_id=shopee, ref_code=ref) == [paint]
+    assert receipts.return_price(conn, shopee, paint) is None  # an ordinary return never looks at online orders
+    empty = online_return(paint)
+    empty.customer_name = ""
+    assert receipts.problems(empty) == [("online.need_platform", {})]
+
+
+def test_editing_and_cancelling_an_online_return(conn, ws, paint):
+    from dibekho.core.stock import close_document
+
+    old = receipts.save(conn, online_return(paint), ws=ws)
+    data = receipts.load(conn, old)
+    assert (data.source, data.customer_name, data.lines[0].unit_price) == (ONLINE_RETURN, "Shopee", 200000)
+    data.lines[0].qty = 5
+    new = receipts.save(conn, data, replaces=old, ws=ws)
+    assert at(conn, paint) == (50, 25)
+    assert conn.execute("SELECT code FROM documents WHERE id = ?", (new,)).fetchone()[0] == "TL001"
+    assert receipts.next_code(conn, ws, "TL") == "TL002"
+    with db.transaction(conn):
+        close_document(conn, new)
+    assert at(conn, paint) == (50, 20)
+
+
+def test_online_returns_lower_what_to_order(conn, ws, paint):
+    issues.save(conn, ws, online_order(paint, qty=19))
+    receipts.save(conn, online_return(paint, qty=19), ws=ws)
+    with db.transaction(conn):
+        stock_count(conn, DAY, {(paint, MAIN): 0, (paint, ONLINE): 0})
+    assert advice.to_order(conn, today=DAY) == []
+
+
+def test_the_windows_screens_of_an_online_return(conn, ws, paint, monkeypatch):
+    from PySide6.QtWidgets import QApplication
+
+    from dibekho import i18n
+    from dibekho.core.workspace import Config
+    from dibekho.ui import receipt_form as form_mod
+    from dibekho.ui.common import AppContext
+    from dibekho.ui.details import DocumentDialog
+    from dibekho.ui.orders_page import OrdersPage
+    from dibekho.ui.receipt_page import ReceiptPage
+
+    app = QApplication.instance() or QApplication([])  # noqa: F841
+    i18n.set_language("vi")
+    ctx = AppContext(Config(str(ws.root), "vi", "test", "test"), ws)
+    ctx.conn.close()
+    ctx.conn = conn
+    monkeypatch.setattr(form_mod, "ask", lambda *a, **k: True)
+    monkeypatch.setattr(form_mod, "info", lambda *a, **k: None)
+    monkeypatch.setattr(form_mod, "open_path", lambda *a: None)
+    issues.save(conn, ws, online_order(paint))
+
+    form = form_mod.ReceiptForm(ctx, online=True)
+    assert form.location.isHidden() and form.src_supplier.isHidden() and not form.customer.isHidden()
+    form.customer.setEditText("shopee")  # typed, not picked
+    assert form.rows[0].product_id == paint and form.rows[0].price.value() == 200000
+    form.order.setCurrentText("241222ABC")
+    form.rows[0].qty.setValue(1)
+    form.reject()  # closed half typed: kept for the next return, never offered in Hàng về
+    assert ctx.receipt_draft is None and ctx.online_return_draft is not None
+    form = form_mod.ReceiptForm(ctx, draft=ctx.online_return_draft[0], online=True)
+    assert form.rows[0].qty.value() == 1 and form.order.currentText() == "241222ABC"
+    assert "Kho sàn TMĐT" in form._confirm_text(form.data())
+    form.save()
+    assert form.saved_doc and ctx.online_return_draft is None and at(conn, paint) == (50, 18)
+
+    page = OrdersPage(ctx, online=True)
+    page.refresh()
+    assert [page.table.item(r, 1).text() for r in range(page.table.rowCount())] == ["S1"]
+    page.view.setCurrentIndex(1)
+    assert [page.table.item(r, 1).text() for r in range(page.table.rowCount())] == ["TL001"]
+    assert "1 phiếu trả lại" in page.count.text() and "200.000" in page.count.text()
+    goods_in = ReceiptPage(ctx, lambda: None)
+    goods_in.refresh()
+    assert goods_in.table.rowCount() == 0
+
+    assert form_mod.ReceiptForm(ctx, doc_id=form.saved_doc).online
+    DocumentDialog(ctx, form.saved_doc)
