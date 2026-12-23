@@ -191,8 +191,8 @@ struct OrdersPage: View {
     private func returnWhole(_ docs: [Row]) {
         guard let i = selected, i < docs.count else { return UI.error(t("online.return_select_one")) }
         let id: Int64 = docs[i]["id"]
-        let data: Receipts.Input? = model.read { try Receipts.wholeReturn($0, docId: id, on: Dates.today) } ?? nil
-        guard let data else { return UI.error(t("online.return_nothing")) }
+        let found: Receipts.Input? = model.read { try Receipts.wholeReturn($0, docId: id, on: Dates.today) } ?? nil
+        guard let data = found else { return UI.error(t("online.return_nothing")) }
         ReceiptForm.open(model, online: true, prefill: data) { show("receipt") }
     }
 

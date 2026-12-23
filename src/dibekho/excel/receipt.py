@@ -132,6 +132,9 @@ def write_receipt(path: Path, head, lines) -> Path:
     source = head["receipt_source"]
     named = source in ("supplier", "other")
     who = head["supplier_name"] if named else head["customer_name"]
+    company = ""
+    if source == "online_return" and head["platform"]:  # bought by a company through the marketplace
+        who, company = head["platform"], head["customer_name"]
     # labels must not start with 'Mã' (the reader takes that row as the table header)
     rows = [
         ("Ngày về  到货日期:", date.fromisoformat(head["doc_date"])),
@@ -140,6 +143,8 @@ def write_receipt(path: Path, head, lines) -> Path:
         ("Nguồn hàng  来源:", SOURCE_LABELS.get(source, "")),
         ("Nhà cung cấp  供应商:" if named else "Sàn  平台:" if source == "online_return" else "Khách hàng  客户:", who or ""),
     ]
+    if company:
+        rows.append(("Công ty  公司:", company))
     if source == "return" and head["ref_code"]:
         rows.append(("Đơn gốc  原订单:", head["ref_code"]))
     if source == "online_return" and head["ref_code"]:

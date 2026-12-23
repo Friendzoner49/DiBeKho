@@ -24,6 +24,8 @@ public enum ReceiptFile {
         public var source: String
         public var supplierName: String
         public var customerName: String
+        /// online return bought by a company through this marketplace
+        public var platform = ""
         public var refCode: String
         public init(code: String, date: String, note: String, source: String, supplierName: String, customerName: String,
                     refCode: String) {
@@ -62,8 +64,10 @@ public enum ReceiptFile {
         big.fontSize = 14
         sh.put(1, 1, .text("PHIẾU HÀNG VỀ  到货单"), big)
         let named = head.source == "supplier" || head.source == "other"
-        let who = named ? head.supplierName : head.customerName
         let online = head.source == "online_return"
+        // bought by a company through the marketplace: both are written
+        let company = online && !head.platform.isEmpty ? head.customerName : ""
+        let who = named ? head.supplierName : company.isEmpty ? head.customerName : head.platform
         let whoLabel = named ? "Nhà cung cấp  供应商:" : online ? "Sàn  平台:" : "Khách hàng  客户:"
         var rows: [(String, XValue)] = [
             ("Ngày về  到货日期:", dateValue(head.date)),
@@ -72,6 +76,7 @@ public enum ReceiptFile {
             ("Nguồn hàng  来源:", text(sourceLabels[head.source] ?? "")),
             (whoLabel, text(who)),
         ]
+        if !company.isEmpty { rows.append(("Công ty  公司:", text(company))) }
         if head.source == "return" && !head.refCode.isEmpty { rows.append(("Đơn gốc  原订单:", text(head.refCode))) }
         if online && !head.refCode.isEmpty { rows.append(("Đơn trên sàn  平台订单:", text(head.refCode))) }
         for (i, row) in rows.enumerated() {
@@ -233,9 +238,10 @@ extension Receipts {
             SELECT d.*, s.name AS supplier_name, c.name AS customer_name FROM documents d
             LEFT JOIN suppliers s ON s.id = d.supplier_id LEFT JOIN customers c ON c.id = d.customer_id WHERE d.id = ?
             """, arguments: [docId]) else { return nil }
-        let head = ReceiptFile.Head(code: d["code"] ?? "", date: d["doc_date"] ?? "", note: d["note"] ?? "",
+        var head = ReceiptFile.Head(code: d["code"] ?? "", date: d["doc_date"] ?? "", note: d["note"] ?? "",
                                     source: d["receipt_source"] ?? "", supplierName: d["supplier_name"] ?? "",
                                     customerName: d["customer_name"] ?? "", refCode: d["ref_code"] ?? "")
+        head.platform = d["platform"] ?? ""
         let lines = try Row.fetchAll(db, sql: """
             SELECT l.qty, l.note, p.code, p.name_vi, p.name_zh, p.spec, p.unit, p.variant FROM document_lines l
             JOIN products p ON p.id = l.product_id WHERE l.document_id = ? ORDER BY l.line_no

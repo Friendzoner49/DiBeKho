@@ -308,11 +308,10 @@ class ReceiptForm(QDialog):
         """The import prices are typed here: the owner's receipt, not a customer's return."""
         return cost_switch.shown(self.ctx) and self.source() not in RETURNS
 
-    def customer_id(self) -> int | None:
-        if self.online:  # a marketplace is known by its name, picked or typed
-            row = self.ctx.conn.execute("SELECT id FROM customers WHERE unaccent(name) = ?",
-                                        (unaccent(clean(self.customer.currentText())),)).fetchone()
-            return row[0] if row else None
+    def customer_id(self) -> int | str | None:
+        """Online: the marketplace's name (its orders may all be under companies, with no customer row of its own)."""
+        if self.online:
+            return clean(self.customer.currentText()) or None
         i = self.customer.currentIndex()
         if i > 0 and self.customer.itemText(i) == self.customer.currentText():
             return self.customer.itemData(i)
@@ -322,7 +321,7 @@ class ReceiptForm(QDialog):
         return ReceiptInput(
             from_qdate(self.date.date()), self.source(),
             supplier_name=self.supplier.currentText().strip(),
-            customer_name=self.customer.currentText().split(" · ")[0].strip(), customer_id=self.customer_id(),
+            customer_name=self.customer.currentText().split(" · ")[0].strip(), customer_id=None if self.online else self.customer_id(),
             ref_code=self.order.currentText().strip(), note=self.note.text().strip(),
             lines=[ReceiptLineInput(r.qty.value(), r.product_id, r.new, r.note.text(),
                                     unit_price=(r.price.value() or None) if self.source() in RETURNS else None,

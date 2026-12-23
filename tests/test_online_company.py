@@ -89,3 +89,19 @@ def test_two_orders_under_one_marketplace_number_stay_apart(conn, ws, paint):
     assert data.ref_code == head(conn, second)["code"]
     receipts.save(conn, data, ws=ws)
     assert receipts.returned_orders(conn) == {second}
+
+
+@pytest.mark.parametrize("typed", ["Shopee", "shopee"])  # also when no customer row is named after the marketplace
+def test_every_order_under_a_company_and_the_marketplace_typed_any_way(conn, ws, paint, typed):
+    sent = order(paint)
+    sent.platform = typed
+    doc_id, _ = issues.save(conn, ws, sent)
+    assert conn.execute("SELECT COUNT(*) FROM customers").fetchone()[0] == 1  # the company only
+    assert receipts.customer_orders(conn, "SHOPEE", online=True) == ["REF-1"]
+    assert receipts.return_price(conn, "Shopee", paint, "REF-1", online=True) == 200000
+    assert receipts.suggestions(conn, ONLINE_RETURN, customer_id="Shopee") == [paint]
+    part = ReceiptInput(DAY, ONLINE_RETURN, customer_name="Shopee", ref_code="REF-1",
+                        lines=[ReceiptLineInput(1, paint)])
+    assert head(conn, receipts.save(conn, part, ws=ws))["platform"] == typed
+    receipts.save(conn, receipts.whole_return(conn, doc_id, DAY), ws=ws)
+    assert receipts.returned_orders(conn) == {doc_id}
