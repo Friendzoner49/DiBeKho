@@ -184,7 +184,14 @@ Orders from Shopee, TikTok Shop, Lazada… are kept apart. Goods come from the *
 
 **Change or cancel:** open the order, then **Edit online order…** or cancel it.
 
-**Returns:** all returned: cancel that order; part returned: **Edit online order…** and lower the quantity. Do not use **Customer return** in Goods in: it is taken off the shop's revenue.
+**Goods a customer sends back:** **Online sales → Enter returned goods…**
+1. Pick the **Marketplace**; pick or type the **Marketplace order no.** (optional).
+2. Pick the products and type the quantity sent back. The return price is filled from the online order and can be changed.
+3. Save. The goods go into the **Online warehouse** and the receipt is numbered **TL001, TL002…**
+
+They are listed under **Customer returns** in the Online sales tab, with their own count and total. To correct one, select it and press **Edit selected…**, or open it and cancel it. These returns are apart from **Goods in** and from the count and money of the online sales, and take nothing off the shop's revenue. The web page only shows them.
+
+⚠ Once a return is entered, do **not** also cancel the order or lower its quantity: the goods would be added back twice. Do not use **Customer return** in Goods in for an online order either: it is taken off the shop's revenue.
 
 ⚠ Every computer must have the new version **before** the first online order: an old version still counts online orders as revenue and does not show the Online warehouse (the total stock stays right).
 

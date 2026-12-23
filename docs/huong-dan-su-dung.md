@@ -184,7 +184,14 @@ App tạo file Excel `output/phieu-xuat/PhieuXuat_A160.xlsx` để in hoặc g�
 
 **Sửa hoặc huỷ:** mở đơn, bấm **Sửa đơn online…** hoặc **Huỷ phiếu**.
 
-**Khách trả hàng:** trả hết thì **Huỷ phiếu** của đơn đó; trả một phần thì **Sửa đơn online…** và giảm số lượng. Đừng chọn **Khách hàng trả lại** ở Hàng về, vì sẽ bị trừ vào doanh thu cửa hàng.
+**Khách trả hàng:** vào **Bán online → Nhập hàng khách trả…**
+1. Chọn **Sàn**, chọn hoặc gõ **Mã đơn trên sàn** (không bắt buộc).
+2. Chọn mặt hàng, gõ số lượng khách trả. **Đơn giá trả lại** tự điền theo đơn online; sửa được.
+3. Bấm **Lưu phiếu hàng về**. Hàng được cộng vào **Kho sàn TMĐT**, phiếu có mã **TL001, TL002…**
+
+Xem lại ở thẻ **Khách trả lại** trong tab Bán online (có số phiếu và tổng tiền trả lại riêng). Gõ nhầm thì chọn phiếu rồi bấm **Sửa phiếu đã chọn…**, hoặc mở phiếu và bấm **Huỷ phiếu**. Phiếu trả này tách hẳn với **Hàng về** và với số đơn, tiền của đơn bán online, không trừ vào doanh thu cửa hàng. Trang web chỉ xem được, không nhập.
+
+⚠ Đã nhập phiếu khách trả thì **đừng** huỷ hay giảm số lượng của đơn bán nữa: hàng sẽ được cộng lại hai lần. Cũng đừng chọn **Khách hàng trả lại** ở Hàng về cho đơn online, vì sẽ bị trừ vào doanh thu cửa hàng.
 
 ⚠ Máy nào cũng phải lên bản mới **trước** đơn online đầu tiên: máy còn bản cũ vẫn cộng đơn online vào doanh thu và chưa hiện Kho sàn (tồn tổng vẫn đúng).
 
