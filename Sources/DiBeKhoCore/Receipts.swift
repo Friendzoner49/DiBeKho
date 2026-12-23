@@ -206,7 +206,12 @@ public enum Receipts {
     public static let supplier = "supplier"
     public static let customerReturn = "return"
     public static let other = "other"
-    public static let sources = [supplier, customerReturn, other]
+    /// goods sent back from an online order (23/12/2026): its own numbers, always into Kho sàn, never off the revenue
+    public static let onlineReturn = "online_return"
+    public static let returns = [customerReturn, onlineReturn]
+    public static let sources = [supplier, customerReturn, other, onlineReturn]
+    static let codePrefix = "HV"
+    static let onlineReturnPrefix = "TL"
     static let named = [supplier, other]
     public static let folder = "hang-ve"
     public static let suggested = 3
@@ -293,10 +298,17 @@ public enum Receipts {
         return try String.fetchAll(db, sql: sql, arguments: args)
     }
 
-    public static func customerOrders(_ db: Database, customerId: Int64, limit: Int = 20) throws -> [String] {
-        try String.fetchAll(db, sql: """
-            SELECT code FROM documents WHERE kind = 'delivery' AND NOT is_online(code) AND status = 'active' AND customer_id = ?
-            ORDER BY doc_date DESC, id DESC LIMIT ?
+    static func sold(_ online: Bool) -> String { online ? Lookup.onlineDelivery : Lookup.shopDelivery }
+
+    /// an online order is named by the marketplace's number or by ours
+    static let ofOrder = " AND ? IN (d.code, d.ref_code)"
+
+    /// The customer's latest orders; online: those of a marketplace, by its own order number when known.
+    public static func customerOrders(_ db: Database, customerId: Int64, limit: Int = 20, online: Bool = false) throws -> [String] {
+        let name = online ? "COALESCE(NULLIF(d.ref_code, ''), d.code)" : "d.code"
+        return try String.fetchAll(db, sql: """
+            SELECT \(name) FROM documents d WHERE \(sold(online)) AND d.status = 'active' AND d.customer_id = ?
+            ORDER BY d.doc_date DESC, d.id DESC LIMIT ?
             """, arguments: [customerId, limit])
     }
 
@@ -312,16 +324,16 @@ public enum Receipts {
     /// Products to put on the first rows (Python receipts.suggestions).
     public static func suggestions(_ db: Database, source: String, supplierName: String = "", customerId: Int64? = nil,
                                    refCode: String = "", n: Int = suggested) throws -> [Int64] {
-        if source == customerReturn {
+        if returns.contains(source) {
             guard let customerId else { return [] }
             var sql = """
                 SELECT l.product_id FROM document_lines l JOIN documents d ON d.id = l.document_id
                 JOIN products p ON p.id = l.product_id
-                WHERE \(Lookup.shopDelivery) AND d.status = 'active' AND p.active = 1 AND d.customer_id = ?
+                WHERE \(sold(source == onlineReturn)) AND d.status = 'active' AND p.active = 1 AND d.customer_id = ?
                 """
             var args: StatementArguments = [customerId]
             if !refCode.isEmpty {
-                sql += " AND d.code = ?"
+                sql += ofOrder
                 args += [refCode]
             }
             return first(try Int64.fetchAll(db, sql: sql + " ORDER BY d.doc_date DESC, d.id DESC, l.line_no", arguments: args), n)
@@ -371,16 +383,16 @@ public enum Receipts {
     /// What this customer paid for this product: on the order the goods came back from when it has a price, else
     /// on their latest order up to the day of the return. nil = never bought with a price.
     public static func returnPrice(_ db: Database, customerId: Int64?, productId: Int64?, refCode: String = "",
-                                   on day: String? = nil) throws -> Double? {
+                                   on day: String? = nil, online: Bool = false) throws -> Double? {
         guard let customerId, let productId else { return nil }
         var base = """
             SELECT l.unit_price FROM document_lines l JOIN documents d ON d.id = l.document_id
-            WHERE \(Lookup.shopDelivery) AND d.status = 'active' AND d.customer_id = ? AND l.product_id = ?
+            WHERE \(sold(online)) AND d.status = 'active' AND d.customer_id = ? AND l.product_id = ?
             AND l.unit_price IS NOT NULL
             """
         let order = " ORDER BY d.doc_date DESC, d.id DESC, l.line_no LIMIT 1"
         let ref = TextRules.clean(refCode)
-        if !ref.isEmpty, let price = try Double.fetchOne(db, sql: base + " AND d.code = ?" + order,
+        if !ref.isEmpty, let price = try Double.fetchOne(db, sql: base + ofOrder + order,
                                                           arguments: [customerId, productId, ref]) {
             return price
         }
@@ -394,17 +406,17 @@ public enum Receipts {
 
     /// (currency, rate) of the money a customer gets back (Python receipts.return_currency).
     public static func returnCurrency(_ db: Database, customerId: Int64?, refCode: String = "",
-                                      on day: String? = nil) throws -> (String, Double?) {
+                                      on day: String? = nil, online: Bool = false) throws -> (String, Double?) {
         guard let customerId else { return ("VND", nil) }
         var base = """
-            SELECT d.currency, d.fx_rate FROM documents d WHERE \(Lookup.shopDelivery) AND d.status = 'active'
+            SELECT d.currency, d.fx_rate FROM documents d WHERE \(sold(online)) AND d.status = 'active'
             AND d.customer_id = ?
             """
         let order = " ORDER BY d.doc_date DESC, d.id DESC LIMIT 1"
         var row: Row?
         let ref = TextRules.clean(refCode)
         if !ref.isEmpty {
-            row = try Row.fetchOne(db, sql: base + " AND d.code = ?" + order, arguments: [customerId, ref])
+            row = try Row.fetchOne(db, sql: base + ofOrder + order, arguments: [customerId, ref])
         }
         if row == nil {
             base += " AND EXISTS (SELECT 1 FROM document_lines l WHERE l.document_id = d.id AND l.unit_price IS NOT NULL)"
@@ -434,8 +446,8 @@ public enum Receipts {
             found.append(("receipt_form.need_supplier", [:]))
         } else if data.source == other && TextRules.clean(data.supplierName).isEmpty {
             found.append(("receipt_form.need_supplier_other", [:]))
-        } else if data.source == customerReturn && data.customerId == nil && TextRules.clean(data.customerName).isEmpty {
-            found.append(("receipt_form.need_customer", [:]))
+        } else if returns.contains(data.source) && data.customerId == nil && TextRules.clean(data.customerName).isEmpty {
+            found.append((data.source == onlineReturn ? "online.need_platform" : "receipt_form.need_customer", [:]))
         }
         let lines = data.filled
         if lines.isEmpty { found.append(("receipt_form.need_lines", [:])) }
@@ -469,12 +481,13 @@ public enum Receipts {
 
     // ---- saving
 
-    /// HV001, HV002…; files already in output/hang-ve/ count too.
-    public static func nextCode(_ db: Database, outputFolder: URL? = nil) throws -> String {
-        var highest = try Int.fetchOne(db, sql: "SELECT MAX(CAST(SUBSTR(code, 3) AS INTEGER)) FROM documents WHERE kind = 'receipt' AND code GLOB 'HV[0-9]*'") ?? 0
+    /// HV001, HV002… (TL001… for returns of online orders); files already in output/hang-ve/ count too.
+    public static func nextCode(_ db: Database, outputFolder: URL? = nil, prefix: String = "HV") throws -> String {
+        var highest = try Int.fetchOne(db, sql: "SELECT MAX(CAST(SUBSTR(code, 3) AS INTEGER)) FROM documents WHERE kind = 'receipt' AND code GLOB ?",
+                                       arguments: ["\(prefix)[0-9]*"]) ?? 0
         if let outputFolder {
             let names = (try? FileManager.default.contentsOfDirectory(atPath: outputFolder.appendingPathComponent(folder).path)) ?? []
-            let pattern = try! NSRegularExpression(pattern: #"^HangVe_HV(\d+)_.*\.xlsx$"#)
+            let pattern = try! NSRegularExpression(pattern: #"^HangVe_\#(prefix)(\d+)_.*\.xlsx$"#)
             for name in names {
                 let range = NSRange(name.startIndex..., in: name)
                 if let m = pattern.firstMatch(in: name, range: range), let r = Range(m.range(at: 1), in: name),
@@ -483,7 +496,7 @@ public enum Receipts {
                 }
             }
         }
-        return "HV" + String(format: "%03d", highest + 1)
+        return prefix + String(format: "%03d", highest + 1)
     }
 
     static func supplierId(_ db: Database, _ name: String) throws -> Int64 {
@@ -501,7 +514,9 @@ public enum Receipts {
     @discardableResult
     public static func save(_ db: Database, _ data: Input, replaces: Int64? = nil, outputFolder: URL? = nil) throws -> Int64 {
         if !problems(data).isEmpty { throw WriteError("Phiếu hàng về chưa đủ thông tin.") }
-        var code = try nextCode(db, outputFolder: outputFolder)
+        let isReturn = returns.contains(data.source)
+        let online = data.source == onlineReturn
+        var code = try nextCode(db, outputFolder: outputFolder, prefix: online ? onlineReturnPrefix : codePrefix)
         if let replaces {
             guard let old = try Row.fetchOne(db, sql: "SELECT code, kind FROM documents WHERE id = ?", arguments: [replaces]),
                   old["kind"] as String == "receipt" else {
@@ -525,14 +540,13 @@ public enum Receipts {
                 productId = try Catalog.createProduct(db, nameVi: n.nameVi, nameZh: n.nameZh, spec: n.spec, unit: n.unit,
                                                       category: n.category, variant: n.variant)
             }
-            let price = data.source == customerReturn && (ln.unitPrice ?? -1) >= 0 ? ln.unitPrice : nil
+            let price = isReturn && (ln.unitPrice ?? -1) >= 0 ? ln.unitPrice : nil
             lines.append(LedgerLine(productId!, ln.qty, note: TextRules.clean(ln.note), unitPrice: price,
                                     amount: lineAmount(ln.qty, price)))
         }
         let docId = try Ledger.insertDocument(db, kind: "receipt", date: data.date, lines: lines, code: code, codeNorm: code,
                                               customerId: customerId, note: TextRules.clean(data.note),
-                                              locationId: data.locationId)
-        let isReturn = data.source == customerReturn
+                                              locationId: online ? Ledger.online : data.locationId)
         if !isReturn, let currency = data.costCurrency {
             var typed: [Int: Double] = [:]
             for (i, ln) in data.filled.enumerated() where ln.unitCost != nil { typed[i + 1] = ln.unitCost }
@@ -547,7 +561,8 @@ public enum Receipts {
                        arguments: [data.source, supplierId, isReturn ? TextRules.clean(data.refCode) : "",
                                    isReturn ? 1 : 0, docId])
         if isReturn {
-            let (currency, rate) = try returnCurrency(db, customerId: customerId, refCode: data.refCode, on: data.date)
+            let (currency, rate) = try returnCurrency(db, customerId: customerId, refCode: data.refCode, on: data.date,
+                                                      online: online)
             try db.execute(sql: "UPDATE documents SET currency = ?, fx_rate = ? WHERE id = ?",
                            arguments: [currency, rate, docId])
         }
@@ -563,7 +578,7 @@ public enum Receipts {
             """, arguments: [docId]) else { return nil }
         let source: String = d["receipt_source"] ?? ""
         var prices: [Int64: Costs.Price] = [:]
-        if source != customerReturn { prices = try Costs.ofReceipt(db, docId: docId) }
+        if !returns.contains(source) { prices = try Costs.ofReceipt(db, docId: docId) }
         let lines = try Row.fetchAll(db, sql: "SELECT * FROM document_lines WHERE document_id = ? ORDER BY line_no",
                                      arguments: [docId]).map { r in
             LineInput(r["qty"], r["product_id"], note: r["note"] ?? "", unitPrice: r["unit_price"],

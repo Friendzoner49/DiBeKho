@@ -249,4 +249,5 @@ Danh sách cũ: cửa sổ Đơn hàng / Thống kê mở thêm cửa sổ mới
 - Phần dùng chung đã có ở Python: migration 015, is_online, ô «Mã đơn trên sàn» của phiếu, cột Kho sàn ở file danh mục, chuỗi i18n (kể cả *_4).
 - Chuỗi online.*, gợi ý giá và quy tắc nơi Kho sàn: chép đúng từ mac/Sources (chưa có golden).
 - 22/12/2026: bản Windows đã chép xong (kể cả *_4). Golden vẫn chưa có kịch bản đơn online.
+- 23/12/2026: **Khách trả lại** của đơn online: phiếu `receipt` nguồn `online_return`, mã TL001…, luôn vào Kho sàn, danh sách riêng trong tab Bán online; không đổi schema, không SQL mới. Python, Swift, web (chỉ xem) cùng lúc; chưa có golden, có test riêng ở cả hai bên.
 

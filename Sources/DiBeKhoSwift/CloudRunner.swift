@@ -661,6 +661,7 @@ final class CloudRunner: ObservableObject {
             onCloud = true
             ActivityLog.write("data", "shared data replaced: \(what)")
             try Reset.restore(queue, from: path)
+            model.onlineReturnDraft = nil
             model.receiptDraft = nil  // its products and customer were those of the old data
             try? await queue.write { try Meta.touch($0) }  // ctx.reopen: the next quit puts a full backup on the cloud
         } catch let error as CloudAdmin.NotReady {

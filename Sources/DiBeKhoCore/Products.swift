@@ -106,14 +106,15 @@ extension OrderQueries {
     /// Documents of one kind, newest first, as Python queries.documents (the Đơn hàng window and its fixed-kind
     /// copies): only those in force unless includeClosed; from / to are ISO days (nil: no limit); a customer, a
     /// product on one of the lines, a text in the code or the customer's name (076 = 76).
-    /// online: nil = all; true = the Bán online tab (also finds the marketplace's order number); false = shop orders.
+    /// online: nil = all; true = the Bán online tab (also finds the marketplace's order number); false = shop orders and
+    /// the receipts of Hàng về.
     public static func documents(_ db: Database, kind: String, from: String? = nil, to: String? = nil,
                                  customerId: Int64? = nil, productId: Int64? = nil, includeClosed: Bool = false,
                                  text: String = "", online: Bool? = nil) throws -> [Row] {
         var conditions = ["d.kind = ?"]
         var arguments: [DatabaseValueConvertible?] = [kind]
         if !includeClosed { conditions.append("d.status = 'active'") }
-        if let online { conditions.append(online ? "is_online(d.code)" : "NOT is_online(d.code)") }
+        if let online { conditions.append(online ? Lookup.onlineDoc : "NOT \(Lookup.onlineDoc)") }
         if let from, !from.isEmpty {
             conditions.append("d.doc_date >= ?")
             arguments.append(from)

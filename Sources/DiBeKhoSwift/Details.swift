@@ -113,6 +113,8 @@ enum Details {
         let title: String
         if kind == "delivery" {
             title = t("doc.title_delivery", ["code": code])
+        } else if text(head, "receipt_source") == Receipts.onlineReturn {
+            title = t("doc.title_online_return", ["code": code])
         } else if kind == "receipt" && !code.isEmpty {
             title = t("doc.title_receipt", ["code": code])
         } else {
@@ -155,12 +157,13 @@ enum Details {
         let source = text(head, "receipt_source")
         if kind == "receipt" && !source.isEmpty {
             info.append((t("receipt_form.source"), t("receipt_form.source_short_\(source)")))
-            if source == "return" {
+            if Receipts.returns.contains(source) {
+                let market = source == Receipts.onlineReturn
                 if let customerId {
                     link = (info.count, customerId)
-                    info.append((t("col.customer"), text(head, "customer_name")))
+                    info.append((t(market ? "online.platform" : "col.customer"), text(head, "customer_name")))
                 }
-                if !text(head, "ref_code").isEmpty { info.append((t("receipt_form.order"), text(head, "ref_code"))) }
+                if !text(head, "ref_code").isEmpty { info.append((t(market ? "online.ref" : "receipt_form.order"), text(head, "ref_code"))) }
             } else {
                 info.append((t("receipt_form.supplier"), text(head, "supplier_name")))
             }
@@ -197,7 +200,7 @@ enum Details {
             footer.append((CostPrefs.total("cost.receipt_total", total), false))
             let rates = CostPrefs.rateText(Set(total.sums.keys))
             if !rates.isEmpty { footer.append((rates, true)) }
-            footer.append((t(source == "return" ? "cost.return_hint" : "cost.receipt_hint"), true))
+            footer.append((t(Receipts.returns.contains(source) ? "cost.return_hint" : "cost.receipt_hint"), true))
         }
         if kind == "delivery", let orderTotal = number(head, "order_total") {
             footer.append((t("doc.money", ["goods": money(number(head, "goods_amount") ?? 0, approx: false),

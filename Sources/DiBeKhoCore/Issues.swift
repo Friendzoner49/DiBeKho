@@ -212,7 +212,7 @@ public enum Issues {
     public static func platforms(_ db: Database) throws -> [String] {
         let used = try String.fetchAll(db, sql: """
             SELECT DISTINCT c.name FROM documents d JOIN customers c ON c.id = d.customer_id
-            WHERE d.kind = 'delivery' AND is_online(d.code) ORDER BY c.name
+            WHERE \(Lookup.onlineDoc) ORDER BY c.name
             """)
         return platformNames + used.filter { name in !platformNames.contains(name) }
     }

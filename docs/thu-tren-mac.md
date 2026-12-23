@@ -361,3 +361,10 @@ Khách báo: Chuyển hàng đã gõ số mà vẫn báo «Chưa nhập số lư
 5. Phiếu xuất kho thường vẫn chỉ có 3 nơi và đánh số A… như cũ.
 6. Thêm một file phiếu mã S99 (không có cột «Lấy từ kho») vào thư mục phiếu: tự trừ Kho sàn.
 
+## 35. Khách trả lại của đơn online (viết 23/12/2026; ⚠ chưa chạy trên Mac thật)
+⚠ dmg từ CI nối **Cloud thật**: phiếu thử cộng tồn thật. Thử xong phải Huỷ phiếu.
+1. Bán online → **Nhập hàng khách trả…**: chọn sàn, chọn mã đơn trên sàn: mặt hàng và đơn giá trả lại tự điền. Không có ô «Nhập vào», không có 3 nguồn hàng.
+2. Gõ số lượng, Lưu: mã TL001, tồn Kho sàn tăng, thẻ **Khách trả lại** mở ra và có phiếu đó, dòng đếm ghi tổng tiền trả lại.
+3. Phiếu đó KHÔNG có ở Hàng về, Đơn hàng, thẻ Đơn bán; doanh thu ở Thống kê không đổi; phiếu Hàng về kế tiếp vẫn đánh số HV… như cũ.
+4. Chọn phiếu → **Sửa phiếu đã chọn…**: vẫn mã TL001. Mở phiếu → Huỷ phiếu: tồn Kho sàn trở lại.
+5. Đóng cửa sổ khi gõ dở: lần sau bấm **Nhập hàng khách trả…** hỏi nhập tiếp; **＋ Nhập hàng về…** không hỏi phiếu đó.

@@ -45,6 +45,7 @@ enum Screens {
         case "online-order":
             let id = model.read { try Int64.fetchOne($0, sql: "SELECT id FROM documents WHERE is_online(code) ORDER BY id LIMIT 1") }
             if let id = id ?? nil { model.openOrder(id) }
+        case "online-return-form": ReceiptForm.open(model, online: true)
         case "order": model.openOrder(2)
         case "receipt-detail":
             let id = model.read { try Int64.fetchOne($0, sql: "SELECT id FROM documents WHERE kind = 'receipt' AND receipt_source <> 'return' AND status = 'active' ORDER BY id LIMIT 1") }
@@ -63,7 +64,7 @@ enum Screens {
 struct OrdersPage: View {
     @ObservedObject var model: AppModel
     let fixedKind: String?
-    /// the Bán online tab: online orders only, both currencies side by side, no places or fees
+    /// the Bán online tab: online orders only (kind "receipt": the goods sent back from them, a list apart), both currencies side by side, no places or fees
     let online: Bool
     @State private var kind: String
     /// a transfer or a count is rare: don't hide one past 90 days (orders_page: all_time checked with a fixed kind)
@@ -86,7 +87,9 @@ struct OrdersPage: View {
         self.model = model
         self.fixedKind = fixedKind
         self.online = online
-        _kind = State(initialValue: fixedKind ?? "delivery")
+        // DIBEKHO_ONLINE_TAB=1: the returns first, for the screenshots of the build workflow
+        let returnsFirst = online && ProcessInfo.processInfo.environment["DIBEKHO_ONLINE_TAB"] == "1"
+        _kind = State(initialValue: fixedKind ?? (returnsFirst ? "receipt" : "delivery"))
         _allTime = State(initialValue: fixedKind != nil)
     }
 
@@ -112,9 +115,10 @@ struct OrdersPage: View {
         let end: String? = allTime ? nil : to
         let cid = customerId, pid = productId, closed = includeClosed
         let needle = text.trimmingCharacters(in: .whitespaces)
+        let apart: Bool? = k == "delivery" || k == "receipt" ? self.online : nil
         let docs = model.read {
             try OrderQueries.documents($0, kind: k, from: start, to: end, customerId: cid, productId: pid,
-                                       includeClosed: closed, text: needle, online: k == "delivery" ? self.online : nil)
+                                       includeClosed: closed, text: needle, online: apart)
         } ?? []
         let want = kind == "delivery" ? currency : ""
         if want.isEmpty { return docs }
@@ -127,21 +131,16 @@ struct OrdersPage: View {
         return VStack(alignment: .leading, spacing: 6) {
             PageHeader(title: online ? t("nav.online") : fixedKind.map { t("kind.\($0)_plural") } ?? t("nav.orders"),
                        hint: t(online ? "online.hint" : "orders.hint"))
-            if online {
-                HStack {
-                    Button { IssueForm.open(model, online: true) } label: {
-                        Text(t("online.new")).font(.system(size: UI.baseSize + 2, weight: .bold))
-                            .frame(minHeight: 40 * UI.scale).padding(.horizontal, 10)
-                    }
-                    Spacer()
-                }
-            }
+            if online { onlineTop }
             OrdersFilterRows(model: model, fixedKind: fixedKind, online: online, kind: $kind, allTime: $allTime, from: $from, to: $to,
                              customerId: $customerId, productId: $productId, text: $text,
                              includeClosed: $includeClosed, currency: $currency)
             HStack {
                 Text(countText(docs))
                 Spacer()
+                if returns {
+                    Button(t("receipts.edit_selected")) { editReturn(docs) }
+                }
                 if fixedKind == "transfer" {
                     Button(t("transfer.edit_selected")) { editSelected(docs) }
                 }
@@ -156,6 +155,39 @@ struct OrdersPage: View {
         }
     }
 
+    /// Bán online shows the goods customers sent back, not the orders
+    private var returns: Bool { online && kind == "receipt" }
+
+    private var onlineTop: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                bigButton("online.new") { IssueForm.open(model, online: true) }
+                bigButton("online.return_new") { ReceiptForm.open(model, online: true) { show("receipt") } }
+                Spacer()
+            }
+            TabBar(titles: [t("online.tab_orders"), t("online.tab_returns")],
+                   selection: Binding(get: { returns ? 1 : 0 }, set: { show($0 == 1 ? "receipt" : "delivery") }))
+        }
+    }
+
+    private func bigButton(_ key: String, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(t(key)).font(.system(size: UI.baseSize + 2, weight: .bold))
+                .frame(minHeight: 40 * UI.scale).padding(.horizontal, 10)
+        }
+    }
+
+    private func show(_ list: String) {
+        if kind != list { selected = nil }
+        kind = list
+    }
+
+    private func editReturn(_ docs: [Row]) {
+        guard let i = selected, i < docs.count else { return UI.error(t("orders.select_first")) }
+        if Details.text(docs[i], "status") != "active" { return UI.error(t("receipts.not_active")) }
+        ReceiptForm.open(model, docId: docs[i]["id"])
+    }
+
     /// «12 phiếu»; the online tab adds what the orders in force come to, dong and yuan apart
     private func countText(_ docs: [Row]) -> String {
         guard online else { return t("orders.count", ["count": String(docs.count)]) }
@@ -164,7 +196,7 @@ struct OrdersPage: View {
             let goods = Details.number(d, "goods_amount") ?? 0
             if Details.text(d, "currency") == "CNY" { cny += goods } else { vnd += goods }
         }
-        return t("online.count", ["count": String(docs.count), "vnd": Format.dong(vnd), "cny": Format.yuan(cny)])
+        return t(returns ? "online.return_count" : "online.count", ["count": String(docs.count), "vnd": Format.dong(vnd), "cny": Format.yuan(cny)])
     }
 
     private func editSelected(_ docs: [Row]) {
@@ -203,7 +235,7 @@ struct OrdersPage: View {
                      online ? Details.text(d, "ref_code") : place(d), String((d["line_count"] as Int?) ?? 0),
                      Format.quantity(Details.number(d, "total_qty"))]
         if money {
-            let sale = Details.text(d, "kind") == "delivery"
+            let sale = online || Details.text(d, "kind") == "delivery"
             let cur = Details.text(d, "currency")
             let rate: Double? = d["fx_rate"]
             let goods: Double? = d["goods_amount"]

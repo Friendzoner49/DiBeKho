@@ -10,6 +10,7 @@ public enum ReceiptFile {
     static let sourceLabels = [
         "supplier": "Cửa khẩu / công ty mẹ  口岸/母公司",
         "return": "Khách hàng trả lại  客户退货",
+        "online_return": "Khách trả lại (sàn TMĐT)  电商退货",
         "other": "Nhà cung cấp khác  其他供应商",
     ]
 
@@ -62,14 +63,17 @@ public enum ReceiptFile {
         sh.put(1, 1, .text("PHIẾU HÀNG VỀ  到货单"), big)
         let named = head.source == "supplier" || head.source == "other"
         let who = named ? head.supplierName : head.customerName
+        let online = head.source == "online_return"
+        let whoLabel = named ? "Nhà cung cấp  供应商:" : online ? "Sàn  平台:" : "Khách hàng  客户:"
         var rows: [(String, XValue)] = [
             ("Ngày về  到货日期:", dateValue(head.date)),
             ("Ghi chú  备注:", text(head.note)),
             ("Số phiếu  单号:", text(head.code)),
             ("Nguồn hàng  来源:", text(sourceLabels[head.source] ?? "")),
-            (named ? "Nhà cung cấp  供应商:" : "Khách hàng  客户:", text(who)),
+            (whoLabel, text(who)),
         ]
         if head.source == "return" && !head.refCode.isEmpty { rows.append(("Đơn gốc  原订单:", text(head.refCode))) }
+        if online && !head.refCode.isEmpty { rows.append(("Đơn trên sàn  平台订单:", text(head.refCode))) }
         for (i, row) in rows.enumerated() {
             let r = 3 + i
             sh.put(r, 1, .text(row.0), bold)

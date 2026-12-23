@@ -240,7 +240,9 @@ public enum TwoWay {
                 guard let mine = try Int64.fetchOne(db, sql: "SELECT id FROM documents WHERE kind = ? AND code = ? AND status <> 'replaced'", arguments: [kind, code])
                 else { continue }
                 if let u = try Replica.uidFor(db, "documents", String(mine), create: false), pulledUids.contains(u) { continue }
-                let new = prefix + String(format: "%03d", nextNumber(codes, prefix))
+                // returns of online orders have a series of their own
+                let own = code.hasPrefix(Receipts.onlineReturnPrefix) ? Receipts.onlineReturnPrefix : prefix
+                let new = own + String(format: "%03d", nextNumber(codes, own))
                 var ids: [Int64] = []
                 for id in try Int64.fetchAll(db, sql: "SELECT id FROM documents WHERE kind = ? AND code = ?", arguments: [kind, code]) {
                     let u = try Replica.uidFor(db, "documents", String(id), create: false)
