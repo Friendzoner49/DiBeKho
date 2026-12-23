@@ -158,4 +158,57 @@ final class OnlineTests: XCTestCase {
         _ = try q.write { try Issues.delete($0, folders, docId: s1b) }
         XCTAssertEqual(try q.read { try Ledger.levelsByPlace($0)[Ledger.PlaceKey(1, Ledger.online)] ?? 0 }, 0)
     }
+
+    // ---- goods sent back from an online order (23/12/2026)
+
+    private func back(_ qty: Double, price: Double? = 500) -> Receipts.Input {
+        Receipts.Input(date: day, source: Receipts.onlineReturn, customerName: "Shopee", refCode: "2412ABC",
+                       lines: [Receipts.LineInput(qty, 1, unitPrice: price)])
+    }
+
+    private func stockOnline() throws -> Double {
+        try q.read {
+            try Double.fetchOne($0, sql: "SELECT COALESCE(SUM(qty), 0) FROM stock_movements WHERE product_id = 1 AND location_id = 4") ?? 0
+        }
+    }
+
+    func testAnOnlineReturnIsApartFromTheShopAndFromGoodsIn() throws {
+        _ = try save(online(3))
+        let before = try stockOnline()
+        let goodsIn = try q.read { try Receipts.nextCode($0) }
+        let listed = try q.read { try OrderQueries.documents($0, kind: "receipt", online: false).count }
+        let money = try q.read { try Lookup.returnedAmounts($0, "1 = 1", []) }
+        let id = try q.write { try Receipts.save($0, back(2)) }
+        XCTAssertEqual(try column("SELECT code FROM documents WHERE id = ?", id), "TL001")
+        XCTAssertEqual(try column("SELECT receipt_source FROM documents WHERE id = ?", id), "online_return")
+        XCTAssertEqual(try places(id), [4])
+        XCTAssertEqual(try stockOnline(), before + 2)
+        try q.read { db in
+            XCTAssertEqual(try Receipts.nextCode(db), goodsIn)
+            XCTAssertEqual(try OrderQueries.documents(db, kind: "receipt", online: false).count, listed)
+            let mine = try OrderQueries.documents(db, kind: "receipt", text: "2412abc", online: true)
+            XCTAssertEqual(mine.map { $0["code"] as String }, ["TL001"])
+            let after = try Lookup.returnedAmounts(db, "1 = 1", [])
+            XCTAssertEqual(after.0, money.0)
+            XCTAssertEqual(after.1, money.1)
+            let customer = try Int64.fetchOne(db, sql: "SELECT customer_id FROM documents WHERE id = ?", arguments: [id])
+            XCTAssertEqual(try Receipts.returnPrice(db, customerId: customer, productId: 1, refCode: "2412ABC", online: true), 500)
+            XCTAssertNil(try Receipts.returnPrice(db, customerId: customer, productId: 1))
+            XCTAssertEqual(try Receipts.customerOrders(db, customerId: customer ?? 0, online: true), ["2412ABC"])
+        }
+    }
+
+    func testEditingAnOnlineReturnKeepsItsCodeAndPlace() throws {
+        let before = try stockOnline()
+        let old = try q.write { try Receipts.save($0, back(2)) }
+        let loaded = try q.read { try Receipts.load($0, docId: old) }
+        var data = try XCTUnwrap(loaded)
+        XCTAssertEqual(data.source, Receipts.onlineReturn)
+        data.lines[0].qty = 5
+        let edited = data
+        let new = try q.write { try Receipts.save($0, edited, replaces: old) }
+        XCTAssertEqual(try column("SELECT code FROM documents WHERE id = ?", new), "TL001")
+        XCTAssertEqual(try stockOnline(), before + 5)
+        XCTAssertEqual(try q.read { try Receipts.nextCode($0, prefix: "TL") }, "TL002")
+    }
 }

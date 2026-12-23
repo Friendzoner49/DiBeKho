@@ -6,15 +6,18 @@ import SwiftUI
 /// '＋ Nhập hàng về…' and 'Sửa phiếu hàng về…' (ui/receipt_form.py): where the goods come from, the date, the lines
 /// (3 products suggested, ＋ Thêm dòng, a product not in the catalog yet on its row). Nothing is written until
 /// 'Lưu phiếu hàng về'. A new receipt closed half typed is kept for the next time.
+/// online (23/12/2026): goods sent back from an online order: the marketplace instead of the customer, always into Kho sàn.
 @MainActor
 enum ReceiptForm {
     /// saved: called once the receipt is recorded (never when the window is cancelled)
-    static func open(_ model: AppModel, docId: Int64? = nil, saved: (() -> Void)? = nil) {
+    static func open(_ model: AppModel, docId: Int64? = nil, online: Bool = false, saved: (() -> Void)? = nil) {
         guard model.writable else { return UI.error(Texts.notOpen) }
         var draft: Receipts.Input?
         var dropped = 0
-        if docId == nil, var kept = model.receiptDraft {
-            model.receiptDraft = nil
+        let old = docId.flatMap { id in model.read { try Receipts.load($0, docId: id) } ?? nil }
+        let online = old.map { $0.source == Receipts.onlineReturn } ?? online
+        if docId == nil, var kept = online ? model.onlineReturnDraft : model.receiptDraft {
+            if online { model.onlineReturnDraft = nil } else { model.receiptDraft = nil }
             if UI.ask(t("receipt_form.resume_draft", ["lines": String(kept.filled.count)])) {
                 let ids = Set((model.read { try Catalog.products($0, includeInactive: true) } ?? []).map(\.id))
                 let before = kept.lines.count
@@ -24,12 +27,14 @@ enum ReceiptForm {
             }
         }
         if dropped > 0 { UI.info(t("receipt_form.draft_dropped", ["count": String(dropped)])) }
-        let title = t(docId == nil ? "receipt_form.title" : "receipt_form.title_edit")
+        let new = docId == nil
+        let title = online ? t(new ? "online.return_title" : "online.return_edit_title")
+            : t(new ? "receipt_form.title" : "receipt_form.title_edit")
         // on the next run-loop turn, as the issue form: a modal session opened from inside a button action
         // left Huỷ bỏ / ✕ dead
         UI.later {
             let done = Windows.show(title, width: 1150, height: 760, modal: true) { _ in
-                ReceiptFormView(model: model, docId: docId, draft: draft, title: title)
+                ReceiptFormView(model: model, docId: docId, draft: draft, title: title, online: online)
             }
             if done { saved?() }
         }
@@ -67,6 +72,7 @@ struct ReceiptFormView: View {
     let docId: Int64?
     let draft: Receipts.Input?
     let title: String
+    let online: Bool
     @EnvironmentObject var box: WindowBox
 
     @State private var source = Receipts.supplier
@@ -91,35 +97,24 @@ struct ReceiptFormView: View {
     /// the boxes of a row: 0 the quantity, 1 the import price
     @FocusState private var focus: FormCell?
 
-    private var isReturn: Bool { source == Receipts.customerReturn }
+    private var isReturn: Bool { online || source == Receipts.customerReturn }
     /// the import prices are typed here: the owner's receipt, not a customer's return
     private var costed: Bool { CostPrefs.shown && !isReturn }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(title).font(.system(size: UI.baseSize + 5, weight: .bold))
-            Text(t("receipt_form.step_source"))
-            HStack(spacing: 18) {
-                ForEach([Receipts.supplier, Receipts.customerReturn, Receipts.other], id: \.self) { s in
-                    Button { setSource(s) } label: {
-                        HStack(spacing: 6) {
-                            Image(systemName: source == s ? "largecircle.fill.circle" : "circle")
-                            Text(t("receipt_form.source_\(s)")).font(.system(size: UI.baseSize + 2, weight: .bold))
-                        }
-                    }
-                    .buttonStyle(.plain)
-                }
-                Spacer()
-            }
-            Hint(t("receipt_form.fix_stock_hint"))
+            if online { Hint(t("online.return_form_hint")) } else { sourceChoice }
             Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 6) {
                 GridRow {
                     Text(t("receipt_form.date") + ":")
                     DateBox(iso: Binding(get: { date }, set: { date = $0; contextChanged() }))
                 }
-                GridRow {
-                    Text(t("loc.put_in") + ":")
-                    LocationPicker(selection: $location, wide: true)
+                if !online {  // always Kho sàn
+                    GridRow {
+                        Text(t("loc.put_in") + ":")
+                        LocationPicker(selection: $location, wide: true)
+                    }
                 }
                 if !isReturn {
                     GridRow {
@@ -141,12 +136,12 @@ struct ReceiptFormView: View {
                     }
                 } else {
                     GridRow {
-                        Text(t("receipt_form.customer") + ":")
+                        Text(whoLabel + ":")
                         ComboField(text: Binding(get: { customerText }, set: { typedCustomer($0) }),
-                                   placeholder: t("receipt_form.customer_placeholder"), items: customers.map(\.1))
+                                   placeholder: whoPlaceholder, items: customers.map(\.1))
                     }
                     GridRow {
-                        Text(t("receipt_form.order") + ":")
+                        Text(orderLabel + ":")
                         ComboField(text: Binding(get: { order }, set: { order = $0; contextChanged() }),
                                    placeholder: t("receipt_form.order_placeholder"), items: orders)
                     }
@@ -168,7 +163,7 @@ struct ReceiptFormView: View {
             Text(t("receipt_form.step_lines"))
             Hint(t("receipt_form.lines_hint"))
             lines
-            if isReturn { Hint(t("receipt_form.return_price_hint")) }
+            if isReturn { Hint(priceHint) }
             if costed { Hint(t("receipt_form.cost_hint")) }
             HStack {
                 Button(t("receipt_form.add_row")) { rows.append(ReceiptRow()) }
@@ -184,6 +179,29 @@ struct ReceiptFormView: View {
             }
         }
         .onAppear(perform: load)
+    }
+
+    private var whoLabel: String { t(online ? "online.platform" : "receipt_form.customer") }
+    private var orderLabel: String { t(online ? "online.ref" : "receipt_form.order") }
+    private var whoPlaceholder: String { t(online ? "online.platform_placeholder" : "receipt_form.customer_placeholder") }
+    private var priceHint: String { t(online ? "online.return_price_hint" : "receipt_form.return_price_hint") }
+
+    /// Hàng từ đâu về: the three sources of Hàng về
+    @ViewBuilder private var sourceChoice: some View {
+        Text(t("receipt_form.step_source"))
+        HStack(spacing: 18) {
+            ForEach([Receipts.supplier, Receipts.customerReturn, Receipts.other], id: \.self) { s in
+                Button { setSource(s) } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: source == s ? "largecircle.fill.circle" : "circle")
+                        Text(t("receipt_form.source_\(s)")).font(.system(size: UI.baseSize + 2, weight: .bold))
+                    }
+                }
+                .buttonStyle(.plain)
+            }
+            Spacer()
+        }
+        Hint(t("receipt_form.fix_stock_hint"))
     }
 
     // ---- the lines
@@ -304,7 +322,10 @@ struct ReceiptFormView: View {
         var price: Double?
         if isReturn, let pid = rows[i].productId {
             let (cid, ref, day) = (customerId, order.trimmingCharacters(in: .whitespaces), date)
-            price = model.read { try Receipts.returnPrice($0, customerId: cid, productId: pid, refCode: ref, on: day) } ?? nil
+            let market = online
+            price = model.read {
+                try Receipts.returnPrice($0, customerId: cid, productId: pid, refCode: ref, on: day, online: market)
+            } ?? nil
         }
         rows[i].price = price.map { typedNumber($0) } ?? ""
     }
@@ -324,11 +345,22 @@ struct ReceiptFormView: View {
     private func typedCustomer(_ text: String) {
         customerText = text
         // an id only while the text is exactly one of the listed customers
-        customerId = customers.first { $0.1 == text }?.0
-        let cid = customerId
-        orders = cid.map { id in model.read { try Receipts.customerOrders($0, customerId: id) } ?? [] } ?? []
+        customerId = online ? marketId(text) : customers.first { $0.1 == text }?.0
+        orders = ordersOf(customerId)
         if !orders.contains(order) { order = "" }
         contextChanged()
+    }
+
+    /// A marketplace is known by its name, picked or typed.
+    private func marketId(_ name: String) -> Int64? {
+        let found: Row? = model.read { try Catalog.customerNamed($0, name) } ?? nil
+        return found?["id"]
+    }
+
+    private func ordersOf(_ customer: Int64?) -> [String] {
+        guard let customer else { return [] }
+        let market = online
+        return model.read { try Receipts.customerOrders($0, customerId: customer, online: market) } ?? []
     }
 
     private func contextChanged() {
@@ -365,22 +397,31 @@ struct ReceiptFormView: View {
                                               unitPrice: isReturn ? r.priceValue : nil,
                                               unitCost: costed ? r.costValue : nil)
                        },
-                       locationId: location, costCurrency: costed ? currency : nil)
+                       locationId: online ? Ledger.online : location, costCurrency: costed ? currency : nil)
     }
 
     private func dirty() -> Bool { rows.contains { $0.qtyValue > 0 } || docId != nil }
+
+    private func shopCustomers() -> [(Int64, String)] {
+        return (model.read { db in
+            try Row.fetchAll(db, sql: "SELECT id, name, phone FROM customers ORDER BY name").map { r -> (Int64, String) in
+                let name: String = r["name"] ?? "", phone: String = r["phone"] ?? ""
+                return (r["id"], [name, phone].filter { !$0.isEmpty }.joined(separator: " · "))
+            }
+        }) ?? []
+    }
 
     private func load() {
         guard loading else { return }
         products = Dictionary(uniqueKeysWithValues: (model.read { try Catalog.products($0, includeInactive: true) } ?? []).map { ($0.id, $0) })
         supplierNames = model.read { try Receipts.supplierNames($0) } ?? []
         recent = model.read { try Receipts.supplierNames($0, source: Receipts.other, limit: Receipts.recentCount) } ?? []
-        customers = (model.read { db in
-            try Row.fetchAll(db, sql: "SELECT id, name, phone FROM customers ORDER BY name").map { r -> (Int64, String) in
-                let name: String = r["name"] ?? "", phone: String = r["phone"] ?? ""
-                return (r["id"], [name, phone].filter { !$0.isEmpty }.joined(separator: " · "))
-            }
-        }) ?? []
+        if online {
+            let names = model.read { try Issues.platforms($0) } ?? []
+            customers = names.map { (0, $0) }  // their ids are looked up by name (marketId)
+        } else {
+            customers = shopCustomers()
+        }
         let loaded = docId.flatMap { id in model.read { try Receipts.load($0, docId: id) } ?? nil } ?? draft
         if docId != nil { old = loaded }
         if let d = loaded {
@@ -393,8 +434,9 @@ struct ReceiptFormView: View {
                 customerId = cid
             } else {
                 customerText = d.customerName
+                if online { customerId = marketId(d.customerName) }
             }
-            orders = customerId.map { id in model.read { try Receipts.customerOrders($0, customerId: id) } ?? [] } ?? []
+            orders = ordersOf(customerId)
             order = d.refCode
             note = d.note
             if let saved = d.costCurrency { currency = saved }
@@ -407,7 +449,7 @@ struct ReceiptFormView: View {
             }
             loading = false
         } else {
-            source = Receipts.supplier
+            source = online ? Receipts.onlineReturn : Receipts.supplier
             supplierNames = model.read { try Receipts.supplierNames($0, source: Receipts.supplier) } ?? []
             supplier = supplierNames.first ?? ""
             rows = (0..<Receipts.suggested).map { _ in ReceiptRow(suggested: true) }
@@ -460,7 +502,7 @@ struct ReceiptFormView: View {
         }) else { return }
         saved = true
         if let typed = input.costCurrency { CostPrefs.typed = typed }  // offered again next time
-        if docId == nil { model.receiptDraft = nil }
+        if docId == nil { keepDraft(nil) }
         let code = model.read { try String.fetchOne($0, sql: "SELECT code FROM documents WHERE id = ?", arguments: [doc]) } ?? nil
         // the receipt is recorded; the Excel file to keep or print comes after (a file of the same name open in Excel
         // is no reason to lose the receipt)
@@ -478,17 +520,17 @@ struct ReceiptFormView: View {
     /// What the edit changes on the receipt (receipt_form._changes); the import prices are never shown to staff.
     private func changes(_ before: Receipts.Input, _ after: Receipts.Input) -> [Changes.Change] {
         func head(_ d: Receipts.Input) -> [Changes.Field] {
-            let back = d.source == Receipts.customerReturn
+            let back = Receipts.returns.contains(d.source)
             return [Changes.Field(t("receipt_form.date"), dmy(d.date)),
                     Changes.Field(t("loc.put_in"), UI.locationName(d.locationId)),
                     Changes.Field(t("receipt_form.source"), t("receipt_form.source_\(d.source)")),
                     Changes.Field(t("receipt_form.supplier"), back ? "" : TextRules.clean(d.supplierName)),
-                    Changes.Field(t("receipt_form.customer"), back ? TextRules.clean(d.customerName) : ""),
-                    Changes.Field(t("receipt_form.order"), back ? TextRules.clean(d.refCode) : ""),
+                    Changes.Field(whoLabel, back ? TextRules.clean(d.customerName) : ""),
+                    Changes.Field(orderLabel, back ? TextRules.clean(d.refCode) : ""),
                     Changes.Field(t("col.note"), TextRules.clean(d.note))]
         }
         func items(_ d: Receipts.Input) -> [Changes.Item] {
-            let back = d.source == Receipts.customerReturn
+            let back = Receipts.returns.contains(d.source)
             return d.filled.map { ln -> Changes.Item in
                 let price: Double = back ? (ln.unitPrice ?? 0) : 0
                 var cost = ""
@@ -509,18 +551,18 @@ struct ReceiptFormView: View {
 
     private func confirmText(_ d: Receipts.Input, costsToo: Bool = true) -> String {
         var who: String
-        if d.source != Receipts.customerReturn {
+        if !Receipts.returns.contains(d.source) {
             who = t("receipt_form.source_\(d.source)") + ": " + d.supplierName
         } else {
-            who = t("receipt_form.source_return") + ": " + d.customerName
-            if !d.refCode.isEmpty { who += " · " + t("receipt_form.order") + " " + d.refCode }
+            who = t("receipt_form.source_\(d.source)") + ": " + d.customerName
+            if !d.refCode.isEmpty { who += " · " + orderLabel + " " + d.refCode }
         }
         who += "\n" + t("loc.put_in") + ": " + UI.locationName(d.locationId)
         let lines = d.filled.map { ln -> String in
             let name = ln.new.map { "★ " + $0.label } ?? products[ln.productId!]?.longLabel ?? ""
             let unit = ln.new?.unit ?? products[ln.productId!]?.unit ?? ""
             var line = "• \(name): \(Format.quantity(ln.qty)) \(unit)".trimmingCharacters(in: .whitespaces)
-            if d.source == Receipts.customerReturn, let price = ln.unitPrice, price != 0 {
+            if Receipts.returns.contains(d.source), let price = ln.unitPrice, price != 0 {
                 line += " × \(Format.dong(price)) = \(Format.dong(Receipts.lineAmount(ln.qty, price) ?? 0))"
             }
             // the sign shows a wrong currency before it is saved
@@ -538,11 +580,16 @@ struct ReceiptFormView: View {
         return text
     }
 
+    /// Goods in and online returns never offer each other's unfinished receipt.
+    private func keepDraft(_ d: Receipts.Input?) {
+        if online { model.onlineReturnDraft = d } else { model.receiptDraft = d }
+    }
+
     /// Closing without saving: a new receipt is kept (the user often closes it to fix a product first).
     private func mayClose() -> Bool {
         if !saved && docId == nil && dirty() {
-            model.receiptDraft = data()
-            UI.info(t("receipt_form.draft_kept"))
+            keepDraft(data())
+            UI.info(t(online ? "online.return_draft_kept" : "receipt_form.draft_kept"))
             return true
         }
         if !saved && dirty() && !UI.ask(t("receipt_form.confirm_close")) { return false }

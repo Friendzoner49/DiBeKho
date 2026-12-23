@@ -104,6 +104,8 @@ jobs:
           shoot online "" 20-online
           shoot online online-form 21-online-form
           shoot online online-order 22-online-detail
+          shoot online online-return-form 23-online-return-form
+          DIBEKHO_ONLINE_TAB=1 shoot online "" 24-online-returns
           echo "the app opened and stayed open on every page: OK"
       - name: The dialogs work with real clicks and keys (see the screen-20-* screenshots)
         if: inputs.screens

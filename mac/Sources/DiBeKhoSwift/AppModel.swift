@@ -91,6 +91,8 @@ final class AppModel: ObservableObject {
     @Published var errorText: String?
     /// Hàng về: a new receipt closed without saving is kept for the next '＋ Nhập hàng về…'
     var receiptDraft: Receipts.Input?
+    /// the same for goods sent back from an online order (Bán online)
+    var onlineReturnDraft: Receipts.Input?
 
     private(set) var queue: DatabaseQueue?
 

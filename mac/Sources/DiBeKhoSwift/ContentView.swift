@@ -369,7 +369,7 @@ struct ReceiptPage: View {
     }
 
     var body: some View {
-        let docs = model.read { try OrderQueries.documents($0, kind: "receipt") } ?? []
+        let docs = model.read { try OrderQueries.documents($0, kind: "receipt", online: false) } ?? []
         let tips = orderTips
         let priced = CostPrefs.shown
         let values: [Costs.Money] = priced ? (model.read { db in

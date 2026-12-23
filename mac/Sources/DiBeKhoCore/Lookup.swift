@@ -9,6 +9,9 @@ public enum Lookup {
     static let returned = "(d.kind = 'receipt' AND d.receipt_source = 'return')"
     /// a delivery of the shop itself: online orders are apart from revenue, customers and order counts
     static let shopDelivery = "(d.kind = 'delivery' AND NOT is_online(d.code))"
+    /// an online order, or goods sent back from one (source "online_return"): neither is the shop's money
+    static let onlineDelivery = "(d.kind = 'delivery' AND is_online(d.code))"
+    static let onlineDoc = "(\(onlineDelivery) OR d.receipt_source = 'online_return')"
     static let saleOrReturn = "(\(shopDelivery) OR \(returned))"
     static let cny = "(d.currency = 'CNY')"
     static let plusMinus = "(CASE WHEN d.kind = 'delivery' THEN l.amount ELSE -l.amount END)"

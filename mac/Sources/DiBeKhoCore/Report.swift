@@ -296,8 +296,8 @@ public enum Report {
         for m in try Stats.detailLines(db, start: start, end: end, filters: filters) {
             let kindKey = str(m, "kind") ?? ""
             var kind = kinds[kindKey] ?? kindKey
-            if str(m, "receipt_source") == "return", kindKey == "receipt_in" || kindKey == "receipt_reverse" {
-                kind += " · " + t("receipt_form.source_short_return")
+            if let source = str(m, "receipt_source"), Receipts.returns.contains(source), kindKey == "receipt_in" || kindKey == "receipt_reverse" {
+                kind += " · " + t("receipt_form.source_short_\(source)")
             }
             let place: String? = (m["location_id"] as Int64?).flatMap { Ledger.locationCodes[$0] }.map { t("loc.\($0)") } ?? ""
             let price = num(m, "unit_price")
@@ -411,8 +411,8 @@ extension Stats {
                    c.name AS customer_name, p.code AS product_code, p.name_vi, p.name_zh, p.spec, p.variant, p.unit,
                    COALESCE(x.note, (SELECT note FROM document_lines l WHERE l.document_id = d.id
                                      AND l.product_id = p.id LIMIT 1)) AS note,
-                   CASE WHEN is_online(d.code) THEN NULL ELSE x.unit_price END AS unit_price,
-                   CASE WHEN is_online(d.code) THEN NULL WHEN m.kind = 'receipt_in' THEN -x.amount ELSE x.amount END AS amount,
+                   CASE WHEN \(Lookup.onlineDoc) THEN NULL ELSE x.unit_price END AS unit_price,
+                   CASE WHEN \(Lookup.onlineDoc) THEN NULL WHEN m.kind = 'receipt_in' THEN -x.amount ELSE x.amount END AS amount,
                    d.currency
             FROM mv m
             LEFT JOIN ln x ON m.kind IN ('delivery_out', 'receipt_in') AND x.document_id = m.document_id AND x.product_id = m.product_id

@@ -73,6 +73,7 @@ enum TransferScreens {
                 let manifest = try Transfer.importPackage(queue, folders, item.url)
                 try await queue.write { try Transfer.afterImport($0, manifest) }
                 model.receiptDraft = nil
+                model.onlineReturnDraft = nil
             }
         } catch {
             return UI.error(t("transfer.import_failed", ["error": UI.message(error)]))

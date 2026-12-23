@@ -109,7 +109,7 @@ public enum Costs {
     public static func latest(_ db: Database) throws -> [Int64: Latest] {
         var found: [Int64: Latest] = [:]
         for doc in try Int64.fetchAll(db, sql: """
-            SELECT id FROM documents WHERE kind = 'receipt' AND status = 'active' AND receipt_source <> 'return'
+            SELECT id FROM documents WHERE kind = 'receipt' AND status = 'active' AND receipt_source NOT IN ('return', 'online_return')
             ORDER BY doc_date DESC, CAST(SUBSTR(code, 3) AS INTEGER) DESC, id DESC
             """) {
             let prices = try ofReceipt(db, docId: doc)
@@ -129,7 +129,7 @@ public enum Costs {
     /// Each line of a receipt in line order: its own prices; a customer's return at the latest ones.
     public static func receiptLines(_ db: Database, docId: Int64, newest: [Int64: Latest]? = nil) throws -> [LineCost] {
         let source = try String.fetchOne(db, sql: "SELECT receipt_source FROM documents WHERE id = ?", arguments: [docId])
-        let returned = source == Receipts.customerReturn
+        let returned = Receipts.returns.contains(source ?? "")
         var latestNow: [Int64: Latest] = newest ?? [:]
         var prices: [Int64: Price] = [:]
         if returned {
