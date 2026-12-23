@@ -177,6 +177,7 @@ App tạo file Excel `output/phieu-xuat/PhieuXuat_A160.xlsx` để in hoặc g�
 
 **Tạo đơn:** vào **Bán online → Tạo đơn online…**
 1. Chọn **Sàn** (hoặc gõ tên khác), gõ **Mã đơn trên sàn**.
+   Nếu biết người mua: gõ **Tên công ty**, người liên hệ, điện thoại, địa chỉ, email (không bắt buộc; có thông tin liên hệ thì phải có tên công ty). Danh sách đơn hiện tên công ty; mở đơn rồi bấm vào tên công ty mới thấy thông tin liên hệ.
 2. Chọn mặt hàng, gõ số ở cột **Lấy ở Kho sàn TMĐT** và đơn giá (giá tự điền theo đơn online gần nhất).
 3. Bấm **Lưu phiếu**. App trừ tồn Kho sàn và tạo file Excel. Đơn có mã **S1, S2…**
 
@@ -184,14 +185,16 @@ App tạo file Excel `output/phieu-xuat/PhieuXuat_A160.xlsx` để in hoặc g�
 
 **Sửa hoặc huỷ:** mở đơn, bấm **Sửa đơn online…** hoặc **Huỷ phiếu**.
 
-**Khách trả hàng:** vào **Bán online → Nhập hàng khách trả…**
+**Khách trả cả đơn:** ở thẻ **Đơn bán**, chọn đơn rồi bấm **Khách trả cả đơn…**. App điền sẵn mọi mặt hàng và giá; kiểm tra rồi bấm **Lưu phiếu hàng về**. Đơn rời **Đơn bán** và nằm ở **Khách trả lại**. Huỷ phiếu trả thì đơn tự quay về. (Nút này có trên app, trang web không có.)
+
+**Khách trả một phần:** vào **Bán online → Nhập hàng khách trả…**
 1. Chọn **Sàn**, chọn hoặc gõ **Mã đơn trên sàn** (không bắt buộc).
 2. Chọn mặt hàng, gõ số lượng khách trả. **Đơn giá trả lại** tự điền theo đơn online; sửa được.
 3. Bấm **Lưu phiếu hàng về**. Hàng được cộng vào **Kho sàn TMĐT**, phiếu có mã **TL001, TL002…**
 
 Xem lại ở thẻ **Khách trả lại** trong tab Bán online (có số phiếu và tổng tiền trả lại riêng). Gõ nhầm thì chọn phiếu rồi bấm **Sửa phiếu đã chọn…**, hoặc mở phiếu và bấm **Huỷ phiếu**. Phiếu trả này tách hẳn với **Hàng về** và với số đơn, tiền của đơn bán online, không trừ vào doanh thu cửa hàng. Trang web chỉ xem được, không nhập.
 
-⚠ Đã nhập phiếu khách trả thì **đừng** huỷ hay giảm số lượng của đơn bán nữa: hàng sẽ được cộng lại hai lần. Cũng đừng chọn **Khách hàng trả lại** ở Hàng về cho đơn online, vì sẽ bị trừ vào doanh thu cửa hàng.
+⚠ Đơn đã có phiếu khách trả một phần thì **đừng** huỷ hay giảm số lượng của đơn bán nữa: hàng sẽ được cộng lại hai lần. Cũng đừng chọn **Khách hàng trả lại** ở Hàng về cho đơn online, vì sẽ bị trừ vào doanh thu cửa hàng.
 
 ⚠ Máy nào cũng phải lên bản mới **trước** đơn online đầu tiên: máy còn bản cũ vẫn cộng đơn online vào doanh thu và chưa hiện Kho sàn (tồn tổng vẫn đúng).
 

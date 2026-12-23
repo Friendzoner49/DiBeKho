@@ -120,9 +120,14 @@ struct OrdersPage: View {
             try OrderQueries.documents($0, kind: k, from: start, to: end, customerId: cid, productId: pid,
                                        includeClosed: closed, text: needle, online: apart)
         } ?? []
+        var shown = docs
+        if online && k == "delivery" {  // all sent back: it stands under «Khách trả lại»
+            let gone = model.read { try Receipts.returnedOrders($0) } ?? []
+            shown = docs.filter { !gone.contains($0["id"]) }
+        }
         let want = kind == "delivery" ? currency : ""
-        if want.isEmpty { return docs }
-        return docs.filter { (Details.text($0, "currency") == "CNY") == (want == "CNY") }
+        if want.isEmpty { return shown }
+        return shown.filter { (Details.text($0, "currency") == "CNY") == (want == "CNY") }
     }
 
     var body: some View {
@@ -131,7 +136,7 @@ struct OrdersPage: View {
         return VStack(alignment: .leading, spacing: 6) {
             PageHeader(title: online ? t("nav.online") : fixedKind.map { t("kind.\($0)_plural") } ?? t("nav.orders"),
                        hint: t(online ? "online.hint" : "orders.hint"))
-            if online { onlineTop }
+            if online { onlineTop(docs) }
             OrdersFilterRows(model: model, fixedKind: fixedKind, online: online, kind: $kind, allTime: $allTime, from: $from, to: $to,
                              customerId: $customerId, productId: $productId, text: $text,
                              includeClosed: $includeClosed, currency: $currency)
@@ -158,11 +163,12 @@ struct OrdersPage: View {
     /// Bán online shows the goods customers sent back, not the orders
     private var returns: Bool { online && kind == "receipt" }
 
-    private var onlineTop: some View {
+    private func onlineTop(_ docs: [Row]) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
                 bigButton("online.new") { IssueForm.open(model, online: true) }
                 bigButton("online.return_new") { ReceiptForm.open(model, online: true) { show("receipt") } }
+                if !returns { bigButton("online.return_all") { returnWhole(docs) }.help(t("online.return_all_tip")) }
                 Spacer()
             }
             TabBar(titles: [t("online.tab_orders"), t("online.tab_returns")],
@@ -180,6 +186,14 @@ struct OrdersPage: View {
     private func show(_ list: String) {
         if kind != list { selected = nil }
         kind = list
+    }
+
+    private func returnWhole(_ docs: [Row]) {
+        guard let i = selected, i < docs.count else { return UI.error(t("online.return_select_one")) }
+        let id: Int64 = docs[i]["id"]
+        let data: Receipts.Input? = model.read { try Receipts.wholeReturn($0, docId: id, on: Dates.today) } ?? nil
+        guard let data else { return UI.error(t("online.return_nothing")) }
+        ReceiptForm.open(model, online: true, prefill: data) { show("receipt") }
     }
 
     private func editReturn(_ docs: [Row]) {
@@ -231,8 +245,11 @@ struct OrdersPage: View {
     }
 
     private static func cells(_ d: Row, money: Bool, online: Bool) -> [String] {
-        var cells = [Format.date(Details.text(d, "doc_date")), Details.text(d, "code"), Details.text(d, "customer_name"),
-                     online ? Details.text(d, "ref_code") : place(d), String((d["line_count"] as Int?) ?? 0),
+        let platform = Details.text(d, "platform")
+        var cells = [Format.date(Details.text(d, "doc_date")), Details.text(d, "code"),
+                     online && !platform.isEmpty ? platform : Details.text(d, "customer_name")]
+        if online { cells.append(platform.isEmpty ? "" : Details.text(d, "customer_name")) }
+        cells += [online ? Details.text(d, "ref_code") : place(d), String((d["line_count"] as Int?) ?? 0),
                      Format.quantity(Details.number(d, "total_qty"))]
         if money {
             let sale = online || Details.text(d, "kind") == "delivery"
@@ -266,6 +283,7 @@ struct OrdersPage: View {
             if !online { columns.append(Column(title: t("col.fees"), width: 90, numeric: true)) }
         }
         columns += [Column(title: t("col.status"), width: 110), Column(title: t("col.file"), width: 200)]
+        if online { columns.insert(Column(title: t("online.company"), width: 180), at: 3) }
         let rows = docs.map { Self.cells($0, money: money, online: online) }
         let tones: [RowTone] = docs.map { Details.text($0, "status") == "active" ? .normal : .grey }
         // several rows may be selected only where there is something to do with several: downloading

@@ -172,6 +172,31 @@ final class OnlineTests: XCTestCase {
         }
     }
 
+    func testTheCompanyThatBoughtAndAWholeOrderSentBack() throws {
+        var bought = online(2)
+        bought.customerName = "Công ty Mẫu"
+        bought.platform = "Shopee"
+        bought.phone = "0900000000"
+        let s1 = try save(bought)
+        XCTAssertEqual(try column("SELECT platform FROM documents WHERE id = ?", s1), "Shopee")
+        XCTAssertEqual(try q.read { try Issues.load($0, docId: s1) }.data.customerName, "Công ty Mẫu")
+        XCTAssertFalse(try q.read { try Issues.platforms($0) }.contains("Công ty Mẫu"))
+        var bad = online(1)
+        bad.phone = "0900000000"
+        XCTAssertEqual(Issues.problems(bad).map(\.0), ["online.need_company"])
+
+        let whole = try q.read { try Receipts.wholeReturn($0, docId: s1, on: day) }!
+        XCTAssertEqual(whole.customerName, "Shopee")
+        XCTAssertEqual(whole.refCode, "2412ABC")
+        XCTAssertEqual(whole.lines.map(\.qty), [2])
+        let id = try q.write { try Receipts.save($0, whole) }
+        XCTAssertEqual(try column("SELECT platform FROM documents WHERE id = ?", id), "Shopee")
+        XCTAssertEqual(try q.read { try Receipts.returnedOrders($0) }, [s1])
+        XCTAssertNil(try q.read { try Receipts.wholeReturn($0, docId: s1, on: day) })
+        try q.write { try Ledger.close($0, docId: id) }
+        XCTAssertEqual(try q.read { try Receipts.returnedOrders($0) }, [])
+    }
+
     func testAnOnlineReturnIsApartFromTheShopAndFromGoodsIn() throws {
         _ = try save(online(3))
         let before = try stockOnline()

@@ -63,14 +63,16 @@ public enum Issues {
         /// written and recorded in yuan. fxRate: dong for one yuan the window used, kept on the document.
         public var currency = "VND"
         public var fxRate: Double?
-        /// an online order: the customer is the marketplace, the goods come from Kho sàn
+        /// an online order: the goods come from Kho sàn; the customer is the company that bought and platform the
+        /// marketplace, or, with no company given, the customer is the marketplace and platform ""
         public var online = false
         /// the order's number on the marketplace
         public var refCode = ""
+        public var platform = ""
         public init(date: String, customerName: String, phone: String = "", contact: String = "", address: String = "",
                     taxCode: String = "", email: String = "", lines: [LineInput] = [], currency: String = "VND",
-                    fxRate: Double? = nil, online: Bool = false, refCode: String = "") {
-            self.online = online; self.refCode = refCode
+                    fxRate: Double? = nil, online: Bool = false, refCode: String = "", platform: String = "") {
+            self.online = online; self.refCode = refCode; self.platform = platform
             self.date = date; self.customerName = customerName; self.phone = phone; self.contact = contact
             self.address = address; self.taxCode = taxCode; self.email = email; self.lines = lines
             self.currency = currency; self.fxRate = fxRate
@@ -111,6 +113,10 @@ public enum Issues {
         var found: [(String, [String: String])] = []
         if TextRules.clean(data.customerName).isEmpty {
             found.append((data.online ? "online.need_platform" : "issue.need_customer", [:]))
+        }
+        if data.online && data.platform.isEmpty
+            && [data.phone, data.contact, data.address, data.email].contains(where: { !TextRules.clean($0).isEmpty }) {
+            found.append(("online.need_company", [:]))  // else the buyer's details would land on the marketplace
         }
         if data.filled.contains(where: { ln in
             ln.byPlace.contains { $0.1 != 0 && ($0.0 == Ledger.online) != data.online }
@@ -194,7 +200,7 @@ public enum Issues {
             """
         var args: StatementArguments = [productId, online]
         if !customerName.isEmpty {
-            sql += " AND c.name = ?"
+            sql += " AND ? IN (c.name, d.platform)"
             args += [customerName]
         }
         return try Row.fetchOne(db, sql: sql + " ORDER BY d.doc_date DESC, d.id DESC, l.line_no LIMIT 1", arguments: args)
@@ -211,8 +217,8 @@ public enum Issues {
     /// What the marketplace box of an online order offers: the big three, then every name already used on one.
     public static func platforms(_ db: Database) throws -> [String] {
         let used = try String.fetchAll(db, sql: """
-            SELECT DISTINCT c.name FROM documents d JOIN customers c ON c.id = d.customer_id
-            WHERE \(Lookup.onlineDoc) ORDER BY c.name
+            SELECT DISTINCT \(Lookup.platform) AS name FROM documents d JOIN customers c ON c.id = d.customer_id
+            WHERE \(Lookup.onlineDoc) ORDER BY name
             """)
         return platformNames + used.filter { name in !platformNames.contains(name) }
     }
@@ -396,7 +402,8 @@ public enum Issues {
                                   phone: TextRules.clean(data.phone), contact: TextRules.clean(data.contact),
                                   address: TextRules.clean(data.address), taxCode: TextRules.clean(data.taxCode),
                                   email: TextRules.clean(data.email), letterhead: try Deliveries.letterhead(db),
-                                  currency: data.currency == "CNY" ? "CNY" : "VND", refCode: TextRules.clean(data.refCode))
+                                  currency: data.currency == "CNY" ? "CNY" : "VND", refCode: TextRules.clean(data.refCode),
+                                  platform: TextRules.clean(data.platform))
         let fm = FileManager.default
         let userCopy = free(f.output.appendingPathComponent(folder).appendingPathComponent("\(filePrefix)\(code).xlsx"))
         try IssueNote.write(userCopy, head, try noteRows(db, data))
@@ -547,7 +554,8 @@ public enum Issues {
                          contact: c?["contact"] ?? "", address: c?["address"] ?? "", taxCode: c?["tax_code"] ?? "",
                          email: c?["email"] ?? "", lines: out,
                          currency: (doc["currency"] as String?) == "CNY" ? "CNY" : "VND", fxRate: doc["fx_rate"],
-                         online: TextRules.isOnline(doc["code"]), refCode: doc["ref_code"] ?? "")
+                         online: TextRules.isOnline(doc["code"]), refCode: doc["ref_code"] ?? "",
+                         platform: doc["platform"] ?? "")
         return (doc["code"] ?? "", data)
     }
 

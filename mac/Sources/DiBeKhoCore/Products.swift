@@ -132,7 +132,7 @@ extension OrderQueries {
             arguments.append(productId)
         }
         if !text.isEmpty {
-            let ref = online == true ? " OR unaccent(d.ref_code) LIKE ?" : ""
+            let ref = online == true ? " OR unaccent(d.ref_code) LIKE ? OR unaccent(d.platform) LIKE ?" : ""
             conditions.append("(unaccent(d.code) LIKE ? OR unaccent(COALESCE(c.name, '')) LIKE ? OR d.code_norm = ?\(ref))")
             let like = "%\(TextRules.unaccent(text))%"
             arguments += [like, like, Lookup.normalizeCode(text)]

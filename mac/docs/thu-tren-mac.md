@@ -368,3 +368,11 @@ Khách báo: Chuyển hàng đã gõ số mà vẫn báo «Chưa nhập số lư
 3. Phiếu đó KHÔNG có ở Hàng về, Đơn hàng, thẻ Đơn bán; doanh thu ở Thống kê không đổi; phiếu Hàng về kế tiếp vẫn đánh số HV… như cũ.
 4. Chọn phiếu → **Sửa phiếu đã chọn…**: vẫn mã TL001. Mở phiếu → Huỷ phiếu: tồn Kho sàn trở lại.
 5. Đóng cửa sổ khi gõ dở: lần sau bấm **Nhập hàng khách trả…** hỏi nhập tiếp; **＋ Nhập hàng về…** không hỏi phiếu đó.
+
+## 36. Công ty mua của đơn online, khách trả cả đơn (viết 23/12/2026, ⚠ chưa biên dịch)
+⚠ Cần SQL 027 trên Cloud trước. dmg từ CI nối **Cloud thật**: thử xong phải xoá/huỷ.
+1. Tạo đơn online: chọn sàn, gõ Tên công ty + điện thoại, lưu. Danh sách có cột Sàn và Tên công ty; mở đơn, bấm tên công ty thấy thông tin liên hệ. File Excel có dòng «平台 (Sàn)» dưới tên khách.
+2. Chỉ gõ điện thoại, bỏ trống công ty: báo chưa ghi tên công ty.
+3. Sửa đơn online…: sàn, công ty, liên hệ hiện đúng; lưu lại vẫn giữ.
+4. Chọn đơn → **Khách trả cả đơn…**: điền sẵn mặt hàng, giá; lưu: đơn rời Đơn bán, TL hiện ở Khách trả lại. Huỷ phiếu TL: đơn quay về.
+5. Mở đơn đã trả (từ Tra cứu): không có nút Sửa/Huỷ, có dòng giải thích.

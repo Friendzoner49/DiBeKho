@@ -12,6 +12,8 @@ public enum Lookup {
     /// an online order, or goods sent back from one (source "online_return"): neither is the shop's money
     static let onlineDelivery = "(d.kind = 'delivery' AND is_online(d.code))"
     static let onlineDoc = "(\(onlineDelivery) OR d.receipt_source = 'online_return')"
+    /// the marketplace of an online document (customers c)
+    static let platform = "COALESCE(NULLIF(d.platform, ''), c.name)"
     static let saleOrReturn = "(\(shopDelivery) OR \(returned))"
     static let cny = "(d.currency = 'CNY')"
     static let plusMinus = "(CASE WHEN d.kind = 'delivery' THEN l.amount ELSE -l.amount END)"

@@ -302,14 +302,16 @@ public enum Receipts {
 
     /// an online order is named by the marketplace's number or by ours
     static let ofOrder = " AND ? IN (d.code, d.ref_code)"
+    /// the customer's documents; a marketplace's also those bought by a named company through it
+    static let byCustomer = "(d.customer_id = ? OR d.platform = (SELECT name FROM customers WHERE id = ?))"
 
     /// The customer's latest orders; online: those of a marketplace, by its own order number when known.
     public static func customerOrders(_ db: Database, customerId: Int64, limit: Int = 20, online: Bool = false) throws -> [String] {
         let name = online ? "COALESCE(NULLIF(d.ref_code, ''), d.code)" : "d.code"
         return try String.fetchAll(db, sql: """
-            SELECT \(name) FROM documents d WHERE \(sold(online)) AND d.status = 'active' AND d.customer_id = ?
+            SELECT \(name) FROM documents d WHERE \(sold(online)) AND d.status = 'active' AND \(byCustomer)
             ORDER BY d.doc_date DESC, d.id DESC LIMIT ?
-            """, arguments: [customerId, limit])
+            """, arguments: [customerId, customerId, limit])
     }
 
     static func first(_ ids: [Int64], _ n: Int) -> [Int64] {
@@ -329,9 +331,9 @@ public enum Receipts {
             var sql = """
                 SELECT l.product_id FROM document_lines l JOIN documents d ON d.id = l.document_id
                 JOIN products p ON p.id = l.product_id
-                WHERE \(sold(source == onlineReturn)) AND d.status = 'active' AND p.active = 1 AND d.customer_id = ?
+                WHERE \(sold(source == onlineReturn)) AND d.status = 'active' AND p.active = 1 AND \(byCustomer)
                 """
-            var args: StatementArguments = [customerId]
+            var args: StatementArguments = [customerId, customerId]
             if !refCode.isEmpty {
                 sql += ofOrder
                 args += [refCode]
@@ -387,16 +389,16 @@ public enum Receipts {
         guard let customerId, let productId else { return nil }
         var base = """
             SELECT l.unit_price FROM document_lines l JOIN documents d ON d.id = l.document_id
-            WHERE \(sold(online)) AND d.status = 'active' AND d.customer_id = ? AND l.product_id = ?
+            WHERE \(sold(online)) AND d.status = 'active' AND \(byCustomer) AND l.product_id = ?
             AND l.unit_price IS NOT NULL
             """
         let order = " ORDER BY d.doc_date DESC, d.id DESC, l.line_no LIMIT 1"
         let ref = TextRules.clean(refCode)
         if !ref.isEmpty, let price = try Double.fetchOne(db, sql: base + ofOrder + order,
-                                                          arguments: [customerId, productId, ref]) {
+                                                          arguments: [customerId, customerId, productId, ref]) {
             return price
         }
-        var args: StatementArguments = [customerId, productId]
+        var args: StatementArguments = [customerId, customerId, productId]
         if let day {
             base += " AND d.doc_date <= ?"
             args += [day]
@@ -410,17 +412,17 @@ public enum Receipts {
         guard let customerId else { return ("VND", nil) }
         var base = """
             SELECT d.currency, d.fx_rate FROM documents d WHERE \(sold(online)) AND d.status = 'active'
-            AND d.customer_id = ?
+            AND \(byCustomer)
             """
         let order = " ORDER BY d.doc_date DESC, d.id DESC LIMIT 1"
         var row: Row?
         let ref = TextRules.clean(refCode)
         if !ref.isEmpty {
-            row = try Row.fetchOne(db, sql: base + ofOrder + order, arguments: [customerId, ref])
+            row = try Row.fetchOne(db, sql: base + ofOrder + order, arguments: [customerId, customerId, ref])
         }
         if row == nil {
             base += " AND EXISTS (SELECT 1 FROM document_lines l WHERE l.document_id = d.id AND l.unit_price IS NOT NULL)"
-            var args: StatementArguments = [customerId]
+            var args: StatementArguments = [customerId, customerId]
             if let day {
                 base += " AND d.doc_date <= ?"
                 args += [day]
@@ -429,6 +431,81 @@ public enum Receipts {
         }
         guard let row else { return ("VND", nil) }
         return (row["currency"] ?? "", row["fx_rate"])
+    }
+
+    // ---- a whole online order sent back (Python receipts.returned_orders / whole_return): nothing is stored
+
+    private struct OrderKey: Hashable { let market: String; let ref: String }
+    private struct OnlineOrder { let id: Int64; let code: String; let ref: String; let market: String }
+
+    private static func onlineOrders(_ db: Database) throws -> ([OnlineOrder], [OrderKey: [Int64: Double]]) {
+        let orders = try Row.fetchAll(db, sql: """
+            SELECT d.id, d.code, d.ref_code, \(Lookup.platform) AS market FROM documents d
+            LEFT JOIN customers c ON c.id = d.customer_id WHERE \(Lookup.onlineDelivery) AND d.status = 'active'
+            """).map { r in OnlineOrder(id: r["id"], code: r["code"], ref: r["ref_code"] ?? "", market: r["market"] ?? "") }
+        var back: [OrderKey: [Int64: Double]] = [:]
+        for r in try Row.fetchAll(db, sql: """
+            SELECT \(Lookup.platform) AS market, d.ref_code, l.product_id, SUM(l.qty) AS qty FROM documents d
+            JOIN document_lines l ON l.document_id = d.id LEFT JOIN customers c ON c.id = d.customer_id
+            WHERE d.receipt_source = 'online_return' AND d.status = 'active' GROUP BY 1, 2, 3
+            """) {
+            let key = OrderKey(market: r["market"] ?? "", ref: r["ref_code"] ?? "")
+            let product: Int64 = r["product_id"]
+            back[key, default: [:]][product] = r["qty"]
+        }
+        return (orders, back)
+    }
+
+    /// Our code, and the marketplace's number when no other order has it.
+    private static func names(_ order: OnlineOrder, _ orders: [OnlineOrder]) -> [String] {
+        let shared = orders.filter { $0.market == order.market && $0.ref == order.ref }.count > 1
+        return shared || order.ref.isEmpty || order.ref == order.code ? [order.code] : [order.ref, order.code]
+    }
+
+    private static func left(_ db: Database, _ order: OnlineOrder, _ orders: [OnlineOrder],
+                             _ back: [OrderKey: [Int64: Double]]) throws -> [Int64: Double] {
+        var left: [Int64: Double] = [:]
+        for r in try Row.fetchAll(db, sql: "SELECT product_id, SUM(qty) AS qty FROM document_lines WHERE document_id = ? GROUP BY product_id",
+                                  arguments: [order.id]) {
+            let product: Int64 = r["product_id"]
+            left[product] = r["qty"]
+        }
+        for name in names(order, orders) {
+            for (product, qty) in back[OrderKey(market: order.market, ref: name)] ?? [:] {
+                if let have = left[product] { left[product] = have - qty }
+            }
+        }
+        return left.filter { $0.value > 1e-6 }
+    }
+
+    /// Online orders whose goods have all come back: they stand under «Khách trả lại».
+    public static func returnedOrders(_ db: Database) throws -> Set<Int64> {
+        let (orders, back) = try onlineOrders(db)
+        if back.isEmpty { return [] }
+        return Set(try orders.filter { try left(db, $0, orders, back).isEmpty }.map { $0.id })
+    }
+
+    /// The receipt that takes back all that is left of an online order, at what was paid for it; nil = nothing left.
+    public static func wholeReturn(_ db: Database, docId: Int64, on day: String) throws -> Input? {
+        let (orders, back) = try onlineOrders(db)
+        guard let order = orders.first(where: { $0.id == docId }) else { return nil }
+        let rest = try left(db, order, orders, back)
+        if rest.isEmpty { return nil }
+        var lines: [LineInput] = []
+        for r in try Row.fetchAll(db, sql: """
+            SELECT product_id, SUM(qty) AS qty, SUM(amount) AS amount, COUNT(*) - COUNT(amount) AS free
+            FROM document_lines WHERE document_id = ? GROUP BY product_id ORDER BY MIN(line_no)
+            """, arguments: [docId]) {
+            let product: Int64 = r["product_id"]
+            guard let qty = rest[product] else { continue }
+            let total: Double = r["qty"]
+            let amount: Double? = r["amount"]
+            let free: Int = r["free"]
+            let price: Double? = free > 0 ? nil : amount.map { pythonRound2($0 / total) }
+            lines.append(LineInput(qty, product, unitPrice: price))
+        }
+        return Input(date: day, source: onlineReturn, customerName: order.market, refCode: names(order, orders)[0],
+                     lines: lines, locationId: Ledger.online)
     }
 
     public static func lineAmount(_ qty: Double, _ unitPrice: Double?) -> Double? {
@@ -533,6 +610,18 @@ public enum Receipts {
         } else {
             customerId = try data.customerId ?? Catalog.upsertCustomer(db, name: data.customerName)
         }
+        var platform = ""
+        let orderRef = TextRules.clean(data.refCode)
+        if online && !orderRef.isEmpty {  // the company that bought on that order, if it was named
+            if let row = try Row.fetchOne(db, sql: """
+                SELECT d.customer_id, d.platform FROM documents d WHERE \(Lookup.onlineDelivery) AND d.status = 'active'
+                AND d.platform = (SELECT name FROM customers WHERE id = ?) AND ? IN (d.code, d.ref_code)
+                ORDER BY d.doc_date DESC, d.id DESC LIMIT 1
+                """, arguments: [customerId, orderRef]) {
+                customerId = row["customer_id"]
+                platform = row["platform"]
+            }
+        }
         var lines: [LedgerLine] = []
         for ln in data.filled {
             var productId = ln.productId
@@ -557,9 +646,9 @@ public enum Receipts {
             }
             if !typed.isEmpty || had { try Costs.write(db, docId: docId, currency: currency, byLineNo: typed) }
         }
-        try db.execute(sql: "UPDATE documents SET receipt_source = ?, supplier_id = ?, ref_code = ?, prices_read = ? WHERE id = ?",
+        try db.execute(sql: "UPDATE documents SET receipt_source = ?, supplier_id = ?, ref_code = ?, prices_read = ?, platform = ? WHERE id = ?",
                        arguments: [data.source, supplierId, isReturn ? TextRules.clean(data.refCode) : "",
-                                   isReturn ? 1 : 0, docId])
+                                   isReturn ? 1 : 0, platform, docId])
         if isReturn {
             let (currency, rate) = try returnCurrency(db, customerId: customerId, refCode: data.refCode, on: data.date,
                                                       online: online)
@@ -584,8 +673,12 @@ public enum Receipts {
             LineInput(r["qty"], r["product_id"], note: r["note"] ?? "", unitPrice: r["unit_price"],
                       unitCost: prices[r["id"]]?.cost)
         }
+        // an online return: the form names the marketplace, save() finds the company again
+        let company: String = d["platform"] ?? ""
+        let who: String = company.isEmpty ? (d["customer_name"] ?? "") : company
+        let whoId: Int64? = company.isEmpty ? d["customer_id"] : nil
         return Input(date: d["doc_date"], source: source.isEmpty ? supplier : source, supplierName: d["supplier_name"] ?? "",
-                     customerName: d["customer_name"] ?? "", customerId: d["customer_id"], refCode: d["ref_code"] ?? "",
+                     customerName: who, customerId: whoId, refCode: d["ref_code"] ?? "",
                      note: d["note"] ?? "", lines: lines, locationId: d["location_id"],
                      costCurrency: prices.values.first?.currency)
     }

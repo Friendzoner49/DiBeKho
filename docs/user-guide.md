@@ -177,6 +177,7 @@ Orders from Shopee, TikTok Shop, Lazada… are kept apart. Goods come from the *
 
 **Make an order:** **Online sales → New online order…**
 1. Pick the **Marketplace** (or type another) and type the **Marketplace order no.**
+   If you know the buyer, type the **Company name**, contact person, phone, address and email (all optional; contact details need a company name). The order list shows the company; open the order and click the company name to see how to reach it.
 2. Pick the products, type the quantity in **Take from Online warehouse** and the price (filled from the latest online order).
 3. Press **Save**. The Online warehouse stock goes down and an Excel file is written. Orders are numbered **S1, S2…**
 
@@ -184,14 +185,16 @@ Orders from Shopee, TikTok Shop, Lazada… are kept apart. Goods come from the *
 
 **Change or cancel:** open the order, then **Edit online order…** or cancel it.
 
-**Goods a customer sends back:** **Online sales → Enter returned goods…**
+**The whole order sent back:** under **Sales**, select the order and press **Whole order returned…**. Every item and price is filled in; check and save. The order leaves the sales list and stands under **Customer returns**. Cancel the return and the order comes back. (In the app only, not on the web page.)
+
+**Part of an order sent back:** **Online sales → Enter returned goods…**
 1. Pick the **Marketplace**; pick or type the **Marketplace order no.** (optional).
 2. Pick the products and type the quantity sent back. The return price is filled from the online order and can be changed.
 3. Save. The goods go into the **Online warehouse** and the receipt is numbered **TL001, TL002…**
 
 They are listed under **Customer returns** in the Online sales tab, with their own count and total. To correct one, select it and press **Edit selected…**, or open it and cancel it. These returns are apart from **Goods in** and from the count and money of the online sales, and take nothing off the shop's revenue. The web page only shows them.
 
-⚠ Once a return is entered, do **not** also cancel the order or lower its quantity: the goods would be added back twice. Do not use **Customer return** in Goods in for an online order either: it is taken off the shop's revenue.
+⚠ Once part of an order is entered as returned, do **not** also cancel the order or lower its quantity: the goods would be added back twice. Do not use **Customer return** in Goods in for an online order either: it is taken off the shop's revenue.
 
 ⚠ Every computer must have the new version **before** the first online order: an old version still counts online orders as revenue and does not show the Online warehouse (the total stock stays right).
 

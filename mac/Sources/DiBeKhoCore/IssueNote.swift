@@ -24,6 +24,7 @@ public enum IssueNote {
         "date": "送货日期 ( Ngày giao hàng )：",
         "address": "地址( Địa chỉ):  ",
         "ref_code": "平台订单号 ( Mã đơn trên sàn )： ",  // online orders: stands where MST is
+        "platform": "平台 ( Sàn )： ",  // online order of a named company: the marketplace, under the company
     ]
     static let headers = ["编 号\nSTT", "商 品 全 名\nTên hàng", "规格\nQUY CÁCH ", "数 量\nSố lượng", "单 价\nVND", "金 额\nVND",
                           "备 注\nGhi chú", "货号\nMã hàng", "取货地点\nLấy từ kho"]
@@ -83,10 +84,12 @@ public enum IssueNote {
         public var draft = false
         /// online order: its number on the marketplace
         public var refCode = ""
+        /// online order: the marketplace, when the customer is the company that bought
+        public var platform = ""
         public init(code: String, date: String, customer: String, phone: String = "", contact: String = "",
                     address: String = "", taxCode: String = "", email: String = "", letterhead: [String] = [],
-                    currency: String = "VND", draft: Bool = false, refCode: String = "") {
-            self.refCode = refCode
+                    currency: String = "VND", draft: Bool = false, refCode: String = "", platform: String = "") {
+            self.refCode = refCode; self.platform = platform
             self.code = code; self.date = date; self.customer = customer; self.phone = phone
             self.contact = contact; self.address = address; self.taxCode = taxCode; self.email = email
             self.letterhead = letterhead; self.currency = currency; self.draft = draft
@@ -214,7 +217,10 @@ public enum IssueNote {
         put(7, 6, labels["date"]! + dmy(head.date), style(size: 14, align: "left", wrap: false, font: song))
         put(8, 1, labels["address"]! + head.address, style(size: 14, align: "left", underline: true))
         for c in 2...7 { put(8, c, nil, style(size: 14, align: "left", underline: true)) }
-        sh.merges += ["A1:G1", "A2:G2", "A3:G3", "A4:G4", "A5:B7", "C5:E5", "F5:G5", "C7:E7", "F7:G7", "A8:E8"]
+        if !head.platform.isEmpty { put(7, 1, labels["platform"]! + head.platform, style(size: 14, align: "left", font: song)) }
+        sh.merges += ["A1:G1", "A2:G2", "A3:G3", "A4:G4"]
+        sh.merges += head.platform.isEmpty ? ["A5:B7"] : ["A5:B6", "A7:B7"]
+        sh.merges += ["C5:E5", "F5:G5", "C7:E7", "F7:G7", "A8:E8"]
         for (i, text) in (cny ? headersCny : headers).enumerated() { put(headerRow, i + 1, text, style(border: i + 1 <= 7)) }
         var r = headerRow
         var qtyTotal = 0.0, moneyTotal = 0.0, priced = false

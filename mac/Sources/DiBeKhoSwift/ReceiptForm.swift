@@ -10,13 +10,15 @@ import SwiftUI
 @MainActor
 enum ReceiptForm {
     /// saved: called once the receipt is recorded (never when the window is cancelled)
-    static func open(_ model: AppModel, docId: Int64? = nil, online: Bool = false, saved: (() -> Void)? = nil) {
+    /// prefill: a whole-order return the app filled in (the user's kept draft stays as it is)
+    static func open(_ model: AppModel, docId: Int64? = nil, online: Bool = false, prefill: Receipts.Input? = nil,
+                     saved: (() -> Void)? = nil) {
         guard model.writable else { return UI.error(Texts.notOpen) }
-        var draft: Receipts.Input?
+        var draft: Receipts.Input? = prefill
         var dropped = 0
         let old = docId.flatMap { id in model.read { try Receipts.load($0, docId: id) } ?? nil }
         let online = old.map { $0.source == Receipts.onlineReturn } ?? online
-        if docId == nil, var kept = online ? model.onlineReturnDraft : model.receiptDraft {
+        if docId == nil, prefill == nil, var kept = online ? model.onlineReturnDraft : model.receiptDraft {
             if online { model.onlineReturnDraft = nil } else { model.receiptDraft = nil }
             if UI.ask(t("receipt_form.resume_draft", ["lines": String(kept.filled.count)])) {
                 let ids = Set((model.read { try Catalog.products($0, includeInactive: true) } ?? []).map(\.id))
@@ -34,7 +36,7 @@ enum ReceiptForm {
         // left Huỷ bỏ / ✕ dead
         UI.later {
             let done = Windows.show(title, width: 1150, height: 760, modal: true) { _ in
-                ReceiptFormView(model: model, docId: docId, draft: draft, title: title, online: online)
+                ReceiptFormView(model: model, docId: docId, draft: draft, title: title, online: online, prefilled: prefill != nil)
             }
             if done { saved?() }
         }
@@ -73,6 +75,7 @@ struct ReceiptFormView: View {
     let draft: Receipts.Input?
     let title: String
     let online: Bool
+    let prefilled: Bool
     @EnvironmentObject var box: WindowBox
 
     @State private var source = Receipts.supplier
@@ -582,11 +585,13 @@ struct ReceiptFormView: View {
 
     /// Goods in and online returns never offer each other's unfinished receipt.
     private func keepDraft(_ d: Receipts.Input?) {
+        if prefilled { return }
         if online { model.onlineReturnDraft = d } else { model.receiptDraft = d }
     }
 
     /// Closing without saving: a new receipt is kept (the user often closes it to fix a product first).
     private func mayClose() -> Bool {
+        if prefilled { return true }  // nothing typed to lose
         if !saved && docId == nil && dirty() {
             keepDraft(data())
             UI.info(t(online ? "online.return_draft_kept" : "receipt_form.draft_kept"))

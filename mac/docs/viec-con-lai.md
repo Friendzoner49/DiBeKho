@@ -250,4 +250,5 @@ Danh sách cũ: cửa sổ Đơn hàng / Thống kê mở thêm cửa sổ mới
 - Chuỗi online.*, gợi ý giá và quy tắc nơi Kho sàn: chép đúng từ mac/Sources (chưa có golden).
 - 22/12/2026: bản Windows đã chép xong (kể cả *_4). Golden vẫn chưa có kịch bản đơn online.
 - 23/12/2026: **Khách trả lại** của đơn online: phiếu `receipt` nguồn `online_return`, mã TL001…, luôn vào Kho sàn, danh sách riêng trong tab Bán online; không đổi schema, không SQL mới. Python, Swift, web (chỉ xem) cùng lúc; chưa có golden, có test riêng ở cả hai bên.
+- 23/12/2026: **Công ty mua** của đơn online (cột `documents.platform`, migration 016, SQL 027) và **Khách trả cả đơn** (suy ra, không lưu cờ). Đã chép sang Swift + `OnlineTests`; ⚠ chưa biên dịch, chưa chạy CI; chưa có golden.
 
