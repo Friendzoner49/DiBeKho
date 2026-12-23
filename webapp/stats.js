@@ -214,7 +214,7 @@
     for (const l of data.lines) (lines[l.document_id] ||= []).push(l);
     const market = (d) => d.platform || names[d.customer_id] || "";
     // compared as text, however it was typed (core/text.unaccent)
-    const plain = (s) => s.normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/gi, "d").toLowerCase();
+    const plain = (s) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replaceAll(String.fromCharCode(273), "d");
     const key = (d, ref) => JSON.stringify([plain(market(d)), ref || ""]);
     const orders = data.documents.filter((d) => d.kind === "delivery" && isOnline(d.code) && d.status === "active");
     const back = new Map();  // marketplace + order number -> product -> qty returned
