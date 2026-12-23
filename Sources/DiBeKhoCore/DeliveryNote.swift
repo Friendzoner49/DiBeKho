@@ -46,6 +46,8 @@ public struct DeliveryNote {
     public var currency: String = "VND"
     /// online order: its number on the marketplace
     public var refCode: String = ""
+    /// online order of a named company: the marketplace
+    public var platform: String = ""
 
     public var codeNorm: String { Lookup.normalizeCode(code) }
 }
@@ -81,13 +83,14 @@ public enum DeliveryNoteReader {
     static let officeCities: [(String, Int)] = [("ha noi", 2), ("河内", 2), ("bac ninh", 3), ("北宁", 3)]
     static let priceLabels: [(String, String, String)] = [("price", "don gia", "单价"), ("amount", "thanh tien", "金额")]
     static let endMarkers = ["tong cong", "nguoi giao hang"]
-    static let optionalFields: Set<String> = ["phone", "contact", "address", "tax_code", "email", "ref_code"]
+    static let optionalFields: Set<String> = ["phone", "contact", "address", "tax_code", "email", "ref_code", "platform"]
     /// the tax code and e-mail of the new template ('MST 税号：', 'email邮箱：'), looked for at the start of a cell (a bare
     /// 'mst' inside a product name is not a label) or by their Chinese words; matched on unaccent()
     static let extraHeadLabels: [(String, NSRegularExpression)] = [
         ("tax_code", try! NSRegularExpression(pattern: #"^\s*(mst|ma so thue)(?![a-z])|税号"#)),
         ("email", try! NSRegularExpression(pattern: #"^\s*e-?mail|邮箱"#)),
         ("ref_code", try! NSRegularExpression(pattern: #"ma don tren san|平台订单号"#)),
+        ("platform", try! NSRegularExpression(pattern: #"平台\s*[(（]\s*san\s*[)）]"#)),
     ]
     static let titleMarkers = ["phieu giao hang", "phieu xuat kho", "销售单", "出库单"]
     static let totalMarker = "tong cong"
@@ -293,7 +296,8 @@ public enum DeliveryNoteReader {
             lines: lines, skippedRows: skipped, fees: fees, total: total, warnings: warnings, title: title,
             letterhead: letterhead, taxCode: TextRules.clean(numberText(head["tax_code"] ?? nil)),
             email: TextRules.clean(text(head["email"] ?? nil)),
-            refCode: TextRules.clean(numberText(head["ref_code"] ?? nil)))
+            refCode: TextRules.clean(numberText(head["ref_code"] ?? nil)),
+            platform: TextRules.clean(text(head["platform"] ?? nil)))
     }
 
     /// The title of the note and the lines above it (the first text of each row).

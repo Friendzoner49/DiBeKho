@@ -10,13 +10,15 @@ import SwiftUI
 @MainActor
 enum ReceiptForm {
     /// saved: called once the receipt is recorded (never when the window is cancelled)
-    static func open(_ model: AppModel, docId: Int64? = nil, online: Bool = false, saved: (() -> Void)? = nil) {
+    /// prefill: a whole-order return the app filled in (the user's kept draft stays as it is)
+    static func open(_ model: AppModel, docId: Int64? = nil, online: Bool = false, prefill: Receipts.Input? = nil,
+                     saved: (() -> Void)? = nil) {
         guard model.writable else { return UI.error(Texts.notOpen) }
-        var draft: Receipts.Input?
+        var draft: Receipts.Input? = prefill
         var dropped = 0
         let old = docId.flatMap { id in model.read { try Receipts.load($0, docId: id) } ?? nil }
         let online = old.map { $0.source == Receipts.onlineReturn } ?? online
-        if docId == nil, var kept = online ? model.onlineReturnDraft : model.receiptDraft {
+        if docId == nil, prefill == nil, var kept = online ? model.onlineReturnDraft : model.receiptDraft {
             if online { model.onlineReturnDraft = nil } else { model.receiptDraft = nil }
             if UI.ask(t("receipt_form.resume_draft", ["lines": String(kept.filled.count)])) {
                 let ids = Set((model.read { try Catalog.products($0, includeInactive: true) } ?? []).map(\.id))
@@ -34,7 +36,7 @@ enum ReceiptForm {
         // left Huỷ bỏ / ✕ dead
         UI.later {
             let done = Windows.show(title, width: 1150, height: 760, modal: true) { _ in
-                ReceiptFormView(model: model, docId: docId, draft: draft, title: title, online: online)
+                ReceiptFormView(model: model, docId: docId, draft: draft, title: title, online: online, prefilled: prefill != nil)
             }
             if done { saved?() }
         }
@@ -73,6 +75,7 @@ struct ReceiptFormView: View {
     let draft: Receipts.Input?
     let title: String
     let online: Bool
+    let prefilled: Bool
     @EnvironmentObject var box: WindowBox
 
     @State private var source = Receipts.supplier
@@ -321,10 +324,11 @@ struct ReceiptFormView: View {
         guard !rows[i].priceTyped, !loading else { return }
         var price: Double?
         if isReturn, let pid = rows[i].productId {
-            let (cid, ref, day) = (customerId, order.trimmingCharacters(in: .whitespaces), date)
+            let (cid, ref, day) = (online ? nil : customerId, order.trimmingCharacters(in: .whitespaces), date)
+            let shop = marketName
             let market = online
             price = model.read {
-                try Receipts.returnPrice($0, customerId: cid, productId: pid, refCode: ref, on: day, online: market)
+                try Receipts.returnPrice($0, customerId: cid, productId: pid, refCode: ref, on: day, online: market, market: shop)
             } ?? nil
         }
         rows[i].price = price.map { typedNumber($0) } ?? ""
@@ -345,22 +349,23 @@ struct ReceiptFormView: View {
     private func typedCustomer(_ text: String) {
         customerText = text
         // an id only while the text is exactly one of the listed customers
-        customerId = online ? marketId(text) : customers.first { $0.1 == text }?.0
+        customerId = online ? nil : customers.first { $0.1 == text }?.0
         orders = ordersOf(customerId)
         if !orders.contains(order) { order = "" }
         contextChanged()
     }
 
-    /// A marketplace is known by its name, picked or typed.
-    private func marketId(_ name: String) -> Int64? {
-        let found: Row? = model.read { try Catalog.customerNamed($0, name) } ?? nil
-        return found?["id"]
+    /// Online: the marketplace's name (its orders may all be under companies, with no customer row of its own).
+    private var marketName: String? {
+        let name = TextRules.clean(customerText)
+        return online && !name.isEmpty ? name : nil
     }
 
     private func ordersOf(_ customer: Int64?) -> [String] {
-        guard let customer else { return [] }
+        if customer == nil && marketName == nil { return [] }
         let market = online
-        return model.read { try Receipts.customerOrders($0, customerId: customer, online: market) } ?? []
+        let shop = marketName
+        return model.read { try Receipts.customerOrders($0, customerId: customer, online: market, market: shop) } ?? []
     }
 
     private func contextChanged() {
@@ -371,8 +376,9 @@ struct ReceiptFormView: View {
 
     /// Suggested products on the rows the user has not touched.
     private func suggest() {
-        let (s, name, cid, ref) = (source, supplier, customerId, order.trimmingCharacters(in: .whitespaces))
-        var ids = model.read { try Receipts.suggestions($0, source: s, supplierName: name, customerId: cid, refCode: ref) } ?? []
+        let (s, name, cid, ref) = (source, supplier, online ? nil : customerId, order.trimmingCharacters(in: .whitespaces))
+        let shop = marketName
+        var ids = model.read { try Receipts.suggestions($0, source: s, supplierName: name, customerId: cid, refCode: ref, market: shop) } ?? []
         let used = Set(rows.filter { $0.touched() }.compactMap(\.productId))
         ids = ids.filter { !used.contains($0) && products[$0] != nil }
         for i in rows.indices where !rows[i].touched() {
@@ -390,7 +396,7 @@ struct ReceiptFormView: View {
     private func data() -> Receipts.Input {
         Receipts.Input(date: date, source: source, supplierName: supplier.trimmingCharacters(in: .whitespaces),
                        customerName: customerText.components(separatedBy: " · ")[0].trimmingCharacters(in: .whitespaces),
-                       customerId: customerId, refCode: order.trimmingCharacters(in: .whitespaces),
+                       customerId: online ? nil : customerId, refCode: order.trimmingCharacters(in: .whitespaces),
                        note: note.trimmingCharacters(in: .whitespaces),
                        lines: rows.map { r in
                            Receipts.LineInput(r.qtyValue, r.productId, new: r.new, note: r.note,
@@ -418,7 +424,7 @@ struct ReceiptFormView: View {
         recent = model.read { try Receipts.supplierNames($0, source: Receipts.other, limit: Receipts.recentCount) } ?? []
         if online {
             let names = model.read { try Issues.platforms($0) } ?? []
-            customers = names.map { (0, $0) }  // their ids are looked up by name (marketId)
+            customers = names.map { (0, $0) }  // the ids are not used: a marketplace goes by its name
         } else {
             customers = shopCustomers()
         }
@@ -434,7 +440,6 @@ struct ReceiptFormView: View {
                 customerId = cid
             } else {
                 customerText = d.customerName
-                if online { customerId = marketId(d.customerName) }
             }
             orders = ordersOf(customerId)
             order = d.refCode
@@ -582,11 +587,13 @@ struct ReceiptFormView: View {
 
     /// Goods in and online returns never offer each other's unfinished receipt.
     private func keepDraft(_ d: Receipts.Input?) {
+        if prefilled { return }
         if online { model.onlineReturnDraft = d } else { model.receiptDraft = d }
     }
 
     /// Closing without saving: a new receipt is kept (the user often closes it to fix a product first).
     private func mayClose() -> Bool {
+        if prefilled { return true }  // nothing typed to lose
         if !saved && docId == nil && dirty() {
             keepDraft(data())
             UI.info(t(online ? "online.return_draft_kept" : "receipt_form.draft_kept"))

@@ -686,14 +686,16 @@ struct DetailView: View {
                     }
                     .help(t("transfer.edit_tip"))
                 }
-                if Issues.canEdit(kind: data.docKind, status: data.docStatus, code: data.docCode) {
+                if data.returned {
+                    Hint(t("online.returned_note"))
+                } else if Issues.canEdit(kind: data.docKind, status: data.docStatus, code: data.docCode) {
                     let online = TextRules.isOnline(data.docCode)
                     Button(t(online ? "online.edit_btn" : "issue.edit_btn")) {
                         IssueForm.open(model, docId: id) { box.close() }
                     }
                     .help(t(online ? "online.edit_tip" : "issue.edit_tip"))
                 }
-                Button(t("btn.cancel_doc")) { cancel(id) }
+                if !data.returned { Button(t("btn.cancel_doc")) { cancel(id) } }
             }
             Spacer()
         }

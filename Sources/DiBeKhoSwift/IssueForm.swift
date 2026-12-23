@@ -92,6 +92,7 @@ struct IssueFormView: View {
 
     @State private var date = Dates.today
     @State private var customerText = ""
+    @State private var company = ""
     @State private var phone = ""
     @State private var contact = ""
     @State private var address = ""
@@ -181,6 +182,27 @@ struct IssueFormView: View {
                     GridRow {
                         Text(t("online.ref") + ":")
                         TextField("", text: $refCode).textFieldStyle(.roundedBorder)
+                    }
+                    // the company that bought, when the marketplace tells it; all may stay empty
+                    GridRow {
+                        Text(t("online.company") + ":")
+                        TextField("", text: $company).textFieldStyle(.roundedBorder)
+                    }
+                    GridRow {
+                        Text(t("issue.contact") + ":")
+                        TextField("", text: $contact).textFieldStyle(.roundedBorder)
+                    }
+                    GridRow {
+                        Text(t("issue.phone") + ":")
+                        TextField("", text: $phone).textFieldStyle(.roundedBorder)
+                    }
+                    GridRow {
+                        Text(t("issue.address") + ":")
+                        TextField("", text: $address).textFieldStyle(.roundedBorder)
+                    }
+                    GridRow {
+                        Text(t("col.email") + ":")
+                        TextField("", text: $email).textFieldStyle(.roundedBorder)
                     }
                 } else {
                 GridRow {
@@ -507,14 +529,19 @@ struct IssueFormView: View {
     // ---- state
 
     private func data() -> Issues.Input {
-        Issues.Input(date: date, customerName: customerName(), phone: phone, contact: contact, address: address,
+        // online: a named company is the customer and the marketplace goes beside it
+        var name = customerName()
+        var platform = ""
+        let buyer = online ? TextRules.clean(company) : ""
+        if !buyer.isEmpty { (name, platform) = name.isEmpty ? ("", "") : (buyer, name) }
+        return Issues.Input(date: date, customerName: name, phone: phone, contact: contact, address: address,
                      taxCode: taxCode, email: email,
                      lines: rows.map { r in
                          Issues.LineInput(productId: r.productId, qtyMain: r.mainValue, qtyOffice: r.officeValue,
                                           unitPrice: rowPrice(r), note: r.note, new: r.new, qtyBn: r.bnValue,
                                           qtyOnline: r.marketValue)
                      },
-                     currency: cny ? "CNY" : "VND", fxRate: cny ? vndPerCny : nil, online: online, refCode: refCode)
+                     currency: cny ? "CNY" : "VND", fxRate: cny ? vndPerCny : nil, online: online, refCode: refCode, platform: platform)
     }
 
     private func load() {
@@ -541,13 +568,16 @@ struct IssueFormView: View {
     /// the note being corrected (or the draft): its date, customer and lines (prices as written, not looked up again)
     private func showOld(_ old: Issues.Input) {
         date = old.date
-        customerText = old.customerName
+        customerText = old.platform.isEmpty ? old.customerName : old.platform
         refCode = old.refCode
-        phone = old.phone
-        contact = old.contact
-        address = old.address
-        taxCode = old.taxCode
-        email = old.email
+        if online { company = old.platform.isEmpty ? "" : old.customerName }
+        if !online || !old.platform.isEmpty {  // a marketplace's own details are not the buyer's
+            phone = old.phone
+            contact = old.contact
+            address = old.address
+            taxCode = old.taxCode
+            email = old.email
+        }
         rows = old.lines.map { ln in
             var r = IssueFormRow()
             r.productId = ln.productId
@@ -668,8 +698,12 @@ struct IssueFormView: View {
     private func changes(_ before: Issues.Input, _ after: Issues.Input) -> [Changes.Change] {
         func head(_ d: Issues.Input) -> [Changes.Field] {
             if online {
-                return [Changes.Field(t("issue.date"), dmy(d.date)), Changes.Field(t("online.platform"), TextRules.clean(d.customerName)),
-                        Changes.Field(t("online.ref"), TextRules.clean(d.refCode))]
+                return [Changes.Field(t("issue.date"), dmy(d.date)),
+                        Changes.Field(t("online.platform"), TextRules.clean(d.platform.isEmpty ? d.customerName : d.platform)),
+                        Changes.Field(t("online.company"), d.platform.isEmpty ? "" : TextRules.clean(d.customerName)),
+                        Changes.Field(t("online.ref"), TextRules.clean(d.refCode)),
+                        Changes.Field(t("issue.contact"), TextRules.clean(d.contact)), Changes.Field(t("issue.phone"), TextRules.clean(d.phone)),
+                        Changes.Field(t("issue.address"), TextRules.clean(d.address)), Changes.Field(t("col.email"), TextRules.clean(d.email))]
             }
             return [Changes.Field(t("issue.date"), dmy(d.date)), Changes.Field(t("issue.customer"), TextRules.clean(d.customerName)),
              Changes.Field(t("issue.phone"), TextRules.clean(d.phone)), Changes.Field(t("issue.contact"), TextRules.clean(d.contact)),
@@ -707,7 +741,8 @@ struct IssueFormView: View {
         let total = d.filled.reduce(0.0) { $0 + $1.qty * ($1.unitPrice ?? 0) }
         let key = online ? (editDoc == nil ? "online.confirm" : "online.confirm_edit")
                          : (editDoc == nil ? "issue.confirm" : "issue.confirm_edit")
-        var text = t(key, ["code": editCode, "date": dmy(d.date), "customer": d.customerName, "lines": lines.joined(separator: "\n"),
+        let who: String = d.platform.isEmpty ? d.customerName : "\(d.platform) · \(t("online.company")): \(d.customerName)"
+        var text = t(key, ["code": editCode, "date": dmy(d.date), "customer": who, "lines": lines.joined(separator: "\n"),
                                        "money": both(total)])
         if d.filled.contains(where: { $0.new != nil }) { text += "\n\n" + t("issue.confirm_new") }
         return text

@@ -34,6 +34,8 @@ struct DetailData: Identifiable {
     var docKind = ""
     var docStatus = ""
     var docCode = ""
+    /// an online order sent back whole: no edit, no cancel (the goods would count twice)
+    var returned = false
     /// a delivery note's window: the file it came from, where its goods were taken from (and whether the user chose it),
     /// or both places at once (a stock issue note)
     var sourceHash = ""
@@ -128,9 +130,11 @@ enum Details {
         var link: (row: Int, id: Int64)?
         let online = kind == "delivery" && TextRules.isOnline(code)
         if kind == "delivery" {
+            if online && !text(head, "platform").isEmpty { info.append((t("online.platform"), text(head, "platform"))) }
             if let customerId {
                 link = (info.count, customerId)
-                info.append((t(online ? "online.platform" : "col.customer"), text(head, "customer_name")))
+                let label = !online ? "col.customer" : text(head, "platform").isEmpty ? "online.platform" : "online.company"
+                info.append((t(label), text(head, "customer_name")))
             }
             if online {
                 info.append((t("online.ref"), text(head, "ref_code")))
@@ -159,9 +163,12 @@ enum Details {
             info.append((t("receipt_form.source"), t("receipt_form.source_short_\(source)")))
             if Receipts.returns.contains(source) {
                 let market = source == Receipts.onlineReturn
+                let company = !text(head, "platform").isEmpty
+                if market && company { info.append((t("online.platform"), text(head, "platform"))) }
                 if let customerId {
                     link = (info.count, customerId)
-                    info.append((t(market ? "online.platform" : "col.customer"), text(head, "customer_name")))
+                    let label = !market ? "col.customer" : company ? "online.company" : "online.platform"
+                    info.append((t(label), text(head, "customer_name")))
                 }
                 if !text(head, "ref_code").isEmpty { info.append((t(market ? "online.ref" : "receipt_form.order"), text(head, "ref_code"))) }
             } else {
@@ -219,6 +226,7 @@ enum Details {
 
         var data = DetailData(title: title, info: info, tables: [table], docId: id, docKind: kind, docStatus: status)
         data.docCode = code
+        if online && status == "active" { data.returned = try Receipts.returnedOrders(db).contains(id) }
         data.sourceHash = text(head, "source_hash")
         data.sourceFile = text(head, "source_file")
         data.docLocation = location

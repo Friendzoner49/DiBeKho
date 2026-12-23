@@ -565,6 +565,9 @@ public enum Deliveries {
         if !note.refCode.isEmpty {
             try db.execute(sql: "UPDATE documents SET ref_code = ? WHERE id = ?", arguments: [note.refCode, docId])
         }
+        if !note.platform.isEmpty && TextRules.isOnline(note.code) {
+            try db.execute(sql: "UPDATE documents SET platform = ? WHERE id = ?", arguments: [note.platform, docId])
+        }
         for ln in note.lines where try Catalog.isIgnored(db, key: ln.key) {
             try db.execute(sql: "INSERT INTO document_skipped_lines(document_id, key, raw_name) VALUES(?,?,?)",
                            arguments: [docId, ln.key, ln.rawName])
