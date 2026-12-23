@@ -47,6 +47,7 @@ LABELS = {
     "date": "送货日期 ( Ngày giao hàng )：",
     "address": "地址( Địa chỉ):  ",
     "ref_code": "平台订单号 ( Mã đơn trên sàn )： ",  # online orders: stands where MST is
+    "platform": "平台 ( Sàn )： ",  # online order of a named company: the marketplace, under the company
 }
 HEADERS = ["编 号\nSTT", "商 品 全 名\nTên hàng", "规格\nQUY CÁCH ", "数 量\nSố lượng", "单 价\nVND", "金 额\nVND",
            "备 注\nGhi chú", "货号\nMã hàng", "取货地点\nLấy từ kho"]
@@ -99,6 +100,7 @@ class IssueHead:
     currency: str = "VND"  # "CNY": the prices are yuan
     draft: bool = False  # a draft order: the title says NHÁP
     ref_code: str = ""  # online order: its number on the marketplace
+    platform: str = ""  # online order: the marketplace, when the customer is the company that bought
 
 
 def is_draft_title(title: str) -> bool:
@@ -228,7 +230,9 @@ def issue_sheet(head: IssueHead, rows: list[IssueRow]) -> Sheet:
     put(8, 1, LABELS["address"] + head.address, size=14, align="left", border="bottom")
     for c in range(2, 8):
         put(8, c, None, size=14, align="left", border="bottom")
-    sh.merges += ["A1:G1", "A2:G2", "A3:G3", "A4:G4", "A5:B7", "C5:E5", "F5:G5", "C7:E7", "F7:G7", "A8:E8"]
+    if head.platform:
+        put(7, 1, LABELS["platform"] + head.platform, font=SONG, size=14, align="left")
+    sh.merges += ["A1:G1", "A2:G2", "A3:G3", "A4:G4", *(["A5:B6", "A7:B7"] if head.platform else ["A5:B7"]), "C5:E5", "F5:G5", "C7:E7", "F7:G7", "A8:E8"]
     for c, text in enumerate(HEADERS_CNY if cny else HEADERS, start=1):
         put(HEADER_ROW, c, text, border=c <= 7)
     r = HEADER_ROW

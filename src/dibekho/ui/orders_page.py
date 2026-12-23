@@ -19,7 +19,7 @@ from PySide6.QtWidgets import (
 )
 
 from dibekho import db, i18n
-from dibekho.core import catalog, deliveries, fx, queries
+from dibekho.core import catalog, deliveries, fx, queries, receipts
 from dibekho.core.text import fmt_money
 from dibekho.i18n import t
 from dibekho.ui import originals
@@ -143,7 +143,10 @@ class OrdersPage(Page):
             self.edit_return.hide()
             back = QPushButton(t("online.return_new"))
             back.clicked.connect(self.new_online_return)
-            for b in (self.edit_return, new, back):
+            self.whole_return = QPushButton(t("online.return_all"))
+            self.whole_return.setToolTip(t("online.return_all_tip"))
+            self.whole_return.clicked.connect(self.return_selected)
+            for b in (self.edit_return, self.whole_return, new, back):
                 top.addWidget(b)
         if fixed_kind == "transfer":
             edit = QPushButton(t("transfer.edit_selected"))
@@ -159,7 +162,9 @@ class OrdersPage(Page):
         self.table = make_table([t("col.date"), t("col.doc_code"), t("online.platform" if online else "col.customer"),
                                  t("online.ref" if online else "col.place"),
                                  t("col.lines"), t("col.total_qty"), t("col.goods_vnd"), t("col.goods_cny"), t("col.fees"),
-                                 t("col.status"), t("col.file")], stretch=2)
+                                 t("col.status"), t("col.file"), *([t("online.company")] if online else [])], stretch=2)
+        if online:  # shown beside the marketplace; the column numbers stay those of the other lists
+            self.table.horizontalHeader().moveSection(self.table.columnCount() - 1, 3)
         self.table.setSelectionMode(self.table.SelectionMode.ExtendedSelection)  # several orders to download at once
         self.table.doubleClicked.connect(self.open_doc)
         self.table.setContextMenuPolicy(Qt.CustomContextMenu)
@@ -178,6 +183,7 @@ class OrdersPage(Page):
         """Bán online: the orders (0) or the returns (1)."""
         self.edit_return.setVisible(i == 1)
         self.new_order.setVisible(i == 0)
+        self.whole_return.setVisible(i == 0)
         self.kind.setCurrentIndex(self.kind.findData("receipt" if i == 1 else "delivery"))  # loads the list
 
     def refresh(self):
@@ -209,6 +215,9 @@ class OrdersPage(Page):
             online=self.online if self.kind.currentData() in ("delivery", "receipt") else None,
         )
         self.download_button.setVisible(self.kind.currentData() == "delivery" and originals.allowed(self.ctx.cfg))
+        if self.online and self.kind.currentData() == "delivery":  # all sent back: it stands under 'Khách trả lại'
+            gone = receipts.returned_orders(self.ctx.conn)
+            docs = [d for d in docs if d["id"] not in gone]
         want = self.currency.currentData() if self.kind.currentData() == "delivery" else ""
         if want:
             docs = [d for d in docs if (d["currency"] == "CNY") == (want == "CNY")]
@@ -216,14 +225,16 @@ class OrdersPage(Page):
         for d in docs:
             sale, cur, rate = d["kind"] == "delivery" or self.online, d["currency"], d["fx_rate"]
             yuan = cur == "CNY"
-            rows.append([date_item(d["doc_date"]), d["code"], d["customer_name"],
+            rows.append([date_item(d["doc_date"]), d["code"],
+                         (d["platform"] or d["customer_name"]) if self.online else d["customer_name"],
                          d["ref_code"] if self.online else _place(d),
                          num_item(d["line_count"]),
                          num_item(d["total_qty"]),
                          money_item(d["goods_amount"], cur, rate) if sale and not yuan else "",
                          money_item(d["goods_amount"], cur, rate) if sale and yuan else "",
                          money_item(d["fee_amount"], cur, rate, approx=False) if sale and d["fee_amount"] else "",
-                         status_text(d["status"]), d["source_file"]])
+                         status_text(d["status"]), d["source_file"],
+                         *([d["customer_name"] if d["platform"] else ""] if self.online else [])])
             colors.append(GREY if d["status"] != "active" else None)
         fill_table(self.table, rows, ids=[d["id"] for d in docs])
         for r, color in enumerate(colors):
@@ -250,6 +261,21 @@ class OrdersPage(Page):
 
         if open_receipt_form(self.ctx, self, online=True) is not None:
             self.view.setCurrentIndex(1)  # show what was just recorded
+            self._load()
+
+    def return_selected(self):
+        from dibekho.ui.receipt_form import open_whole_return
+
+        rows = self.table.selectionModel().selectedRows()
+        if len(rows) != 1:
+            error(self, t("online.return_select_one"))
+            return
+        data = receipts.whole_return(self.ctx.conn, row_id(self.table, rows[0].row()), date.today())
+        if data is None:
+            error(self, t("online.return_nothing"))
+            return
+        if open_whole_return(self.ctx, self, data) is not None:
+            self.view.setCurrentIndex(1)
             self._load()
 
     def edit_return_selected(self):

@@ -22,6 +22,7 @@ SALE_OR_RETURN = f"({SHOP_DELIVERY} OR {RETURNED})"
 # an online order, or goods sent back from one (a receipt with source 'online_return'): neither is the shop's money
 ONLINE_DELIVERY = "(d.kind = 'delivery' AND is_online(d.code))"
 ONLINE_DOC = f"({ONLINE_DELIVERY} OR d.receipt_source = 'online_return')"
+PLATFORM = "COALESCE(NULLIF(d.platform, ''), c.name)"  # the marketplace of an online document (customers c)
 # A note may be priced in yuan (documents.currency = 'CNY'; user, 15/11/2026): the two currencies are never added
 # together. Every sum comes three times: X in dong (notes in dong only), X_cny in yuan (notes in yuan only) and
 # X_approx = the yuan part as dong at the rate kept with each note (only for the "about ..." in brackets).
@@ -78,10 +79,10 @@ def documents(conn, kind="delivery", date_from: date | None = None, date_to: dat
         where.append("EXISTS (SELECT 1 FROM document_lines x WHERE x.document_id = d.id AND x.product_id = ?)")
         args.append(product_id)
     if text:
-        ref = " OR unaccent(d.ref_code) LIKE ?" if online else ""
+        ref = " OR unaccent(d.ref_code) LIKE ? OR unaccent(d.platform) LIKE ?" if online else ""
         where.append(f"(unaccent(d.code) LIKE ? OR unaccent(COALESCE(c.name, '')) LIKE ? OR d.code_norm = ?{ref})")
         like = f"%{unaccent(text)}%"
-        args += [like, like, normalize_code(text)] + ([like] if online else [])
+        args += [like, like, normalize_code(text)] + ([like, like] if online else [])
     return conn.execute(
         f"""
         SELECT d.*, c.name AS customer_name, s.name AS supplier_name,

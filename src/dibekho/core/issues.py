@@ -30,7 +30,7 @@ from pathlib import Path
 
 from dibekho import db
 from dibekho.core import catalog
-from dibekho.core.queries import ONLINE_DOC
+from dibekho.core.queries import ONLINE_DOC, PLATFORM
 from dibekho.core.receipts import NewProduct
 from dibekho.core.stock import BAC_NINH, LOCATIONS, MAIN, OFFICE, ONLINE, stock_levels
 from dibekho.core.text import clean, is_online, matches_words, unaccent
@@ -88,9 +88,11 @@ class IssueInput:
     # and recorded in yuan. fx_rate: dong for one yuan the window used, kept on the document (only to show '≈ … ₫').
     currency: str = "VND"
     fx_rate: float | None = None
-    # an online order: the customer is the marketplace, the goods come from Kho sàn
+    # an online order: the goods come from Kho sàn; the customer is the company that bought and platform the
+    # marketplace, or, with no company given, the customer is the marketplace and platform ''
     online: bool = False
     ref_code: str = ""  # its number on the marketplace
+    platform: str = ""
 
     def filled(self) -> list[IssueLineInput]:
         return [ln for ln in self.lines if (ln.product_id or ln.new) and ln.qty > 0]
@@ -120,6 +122,8 @@ def problems(conn, data: IssueInput) -> list[tuple[str, dict]]:
     found: list[tuple[str, dict]] = []
     if not clean(data.customer_name):
         found.append(("online.need_platform" if data.online else "issue.need_customer", {}))
+    if data.online and not data.platform and any(map(clean, (data.phone, data.contact, data.address, data.email))):
+        found.append(("online.need_company", {}))  # else the buyer's details would land on the marketplace
     if any(q and (loc == ONLINE) != data.online for ln in data.filled() for loc, q in ln.by_place()):
         found.append(("online.wrong_place", {}))
     if not data.filled():
@@ -187,7 +191,7 @@ def _latest_priced(conn, product_id: int, customer_name: str = "", online: bool 
            "AND is_online(d.code) = ?")
     args: list = [product_id, online]
     if customer_name:
-        sql += " AND c.name = ?"
+        sql += " AND ? IN (c.name, d.platform)"
         args.append(customer_name)
     return conn.execute(sql + " ORDER BY d.doc_date DESC, d.id DESC, l.line_no LIMIT 1", args).fetchone()
 
@@ -205,8 +209,8 @@ def _in_currency(row, currency: str, vnd_per_cny: float | None) -> float | None:
 def platforms(conn) -> list[str]:
     """What the marketplace box of an online order offers: the big three, then every name already used on one."""
     used = [r[0] for r in conn.execute(
-        "SELECT DISTINCT c.name FROM documents d JOIN customers c ON c.id = d.customer_id "
-        f"WHERE {ONLINE_DOC} ORDER BY c.name")]
+        f"SELECT DISTINCT {PLATFORM} AS name FROM documents d JOIN customers c ON c.id = d.customer_id "
+        f"WHERE {ONLINE_DOC} ORDER BY name")]
     return [*PLATFORMS, *(n for n in used if n not in PLATFORMS)]
 
 
@@ -275,7 +279,7 @@ def _save(conn, ws: Workspace, data: IssueInput, code: str | None = None) -> tup
     cny = data.currency == "CNY"
     head = IssueHead(code, data.doc_date, clean(data.customer_name), clean(data.phone), clean(data.contact),
                      clean(data.address), clean(data.tax_code), clean(data.email), deliveries.letterhead(conn),
-                     currency="CNY" if cny else "VND", ref_code=clean(data.ref_code))
+                     currency="CNY" if cny else "VND", ref_code=clean(data.ref_code), platform=clean(data.platform))
     user_copy = _free(ws.output / FOLDER / f"{FILE_PREFIX}{code}.xlsx")
     write_issue_note(user_copy, head, note_rows(conn, data))
     ws.deliveries_done.mkdir(parents=True, exist_ok=True)
@@ -474,7 +478,8 @@ def load(conn, doc_id: int) -> tuple[str, IssueInput]:
                       address=(c["address"] if c else "") or "", tax_code=(c["tax_code"] if c else "") or "",
                       email=(c["email"] if c else "") or "", lines=out,
                       currency="CNY" if doc["currency"] == "CNY" else "VND", fx_rate=doc["fx_rate"],
-                      online=is_online(doc["code"]), ref_code=doc["ref_code"] or "")
+                      online=is_online(doc["code"]), ref_code=doc["ref_code"] or "",
+                      platform=doc["platform"])
     return doc["code"], data
 
 

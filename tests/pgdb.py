@@ -35,7 +35,8 @@ def run(steps: list[dict], files: list[str] | None = None) -> list[list[dict]]:
 
 # 025 adds a synced table and replaces functions of 008 and 016: it runs last
 COSTS_FILE = "cloud/supabase/025_import_costs.sql"
-ALL_FILES = [*SUPABASE_FILES, "cloud/supabase/008_sync_rpc.sql", COSTS_FILE]
+PLATFORM_FILE = "cloud/supabase/027_order_platform.sql"  # documents.platform; again last in WEB_FILES for its web_issue
+ALL_FILES = [*SUPABASE_FILES, "cloud/supabase/008_sync_rpc.sql", COSTS_FILE, PLATFORM_FILE]
 
 
 class Session:
@@ -99,4 +100,4 @@ WEB_FILES = [*ALL_FILES, "cloud/supabase/009_web_rpc.sql", "cloud/supabase/010_w
              "cloud/supabase/020_customer_tax_email.sql", "cloud/supabase/021_web_issue_edit.sql",
              "cloud/supabase/022_web_issue_currency.sql", "cloud/supabase/023_bac_ninh_office.sql",
              "cloud/supabase/024_web_letterhead.sql", COSTS_FILE,
-             "cloud/supabase/026_online.sql"]  # 020 again: it replaces 019's web_issue
+             "cloud/supabase/026_online.sql", PLATFORM_FILE]  # 020 again: it replaces 019's web_issue

@@ -337,6 +337,8 @@ def _import(conn, ws: Workspace, path: Path, rel: str, h: str, note: DeliveryNot
     )
     if note.ref_code:
         conn.execute("UPDATE documents SET ref_code = ? WHERE id = ?", (note.ref_code, doc_id))
+    if note.platform and is_online(note.code):
+        conn.execute("UPDATE documents SET platform = ? WHERE id = ?", (note.platform, doc_id))
     for ln in note.lines:
         if catalog.is_ignored(conn, ln.key):
             conn.execute("INSERT INTO document_skipped_lines(document_id, key, raw_name) VALUES(?,?,?)",

@@ -113,8 +113,7 @@ class DocumentDialog(_Base):
         form.addRow(t("col.status") + ":", status)
         online = kind == "delivery" and is_online(head["code"])
         if online:  # the marketplace and its order number; it only ever takes from Kho sàn
-            if head["customer_id"]:
-                form.addRow(t("online.platform") + ":", _link(head["customer_name"], self.open_customer))
+            self._add_buyer(form, head)
             form.addRow(t("online.ref") + ":", _selectable(head["ref_code"]))
         elif kind == "delivery":
             if head["customer_id"]:
@@ -149,8 +148,10 @@ class DocumentDialog(_Base):
                         QLabel(t(f"receipt_form.source_short_{head['receipt_source']}")))
             if head["receipt_source"] in RETURNS:
                 back = head["receipt_source"] == "online_return"
-                if head["customer_id"]:
-                    form.addRow(t("online.platform" if back else "col.customer") + ":", _link(head["customer_name"], self.open_customer))
+                if back:
+                    self._add_buyer(form, head)
+                elif head["customer_id"]:
+                    form.addRow(t("col.customer") + ":", _link(head["customer_name"], self.open_customer))
                 if head["ref_code"]:
                     form.addRow(t("online.ref" if back else "receipt_form.order") + ":", _selectable(head["ref_code"]))
             else:
@@ -261,18 +262,30 @@ class DocumentDialog(_Base):
             b.setToolTip(t("transfer.edit_tip"))
             b.clicked.connect(self.edit_transfer)
             buttons.addWidget(b)
-        if kind == "delivery" and issues.can_edit(head):
+        # sent back whole: editing or cancelling the order now would count the goods twice
+        returned = online and head["status"] == "active" and doc_id in receipts.returned_orders(ctx.conn)
+        if returned:
+            self.layout_.addWidget(hint_label(t("online.returned_note")))
+        if kind == "delivery" and issues.can_edit(head) and not returned:
             b = QPushButton(t("online.edit_btn" if online else "issue.edit_btn"))
             b.setToolTip(t("online.edit_tip" if online else "issue.edit_tip"))
             b.clicked.connect(self.edit_issue)
             buttons.addWidget(b)
-        if head["status"] == "active":
+        if head["status"] == "active" and not returned:
             b = QPushButton(t("btn.cancel_doc"))
             b.clicked.connect(self.cancel_doc)
             buttons.addWidget(b)
         buttons.addStretch()
         self.layout_.addLayout(buttons)
         self.add_close()
+
+    def _add_buyer(self, form, head):
+        """An online document: the marketplace and, when named, the company that bought (click it for how to reach it)."""
+        if head["platform"]:
+            form.addRow(t("online.platform") + ":", _selectable(head["platform"]))
+            form.addRow(t("online.company") + ":", _link(head["customer_name"], self.open_customer))
+        elif head["customer_id"]:
+            form.addRow(t("online.platform") + ":", _link(head["customer_name"], self.open_customer))
 
     def open_customer(self):
         CustomerDialog(self.ctx, self.head["customer_id"], self).exec()

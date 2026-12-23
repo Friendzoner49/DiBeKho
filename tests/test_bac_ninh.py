@@ -59,6 +59,7 @@ def test_the_migration_adds_bac_ninh_and_keeps_what_was_at_the_office(tmp_path):
         pid = catalog.create_product(conn, "Sơn", "", "", "thùng", "")
         stock_count(conn, date(2026, 11, 1), {(pid, OFFICE): 7})
         conn.execute("DELETE FROM locations WHERE id = 3")
+        conn.execute("ALTER TABLE documents DROP COLUMN platform")  # 016: not in a schema 12 database
     conn.execute("PRAGMA user_version = 12")
     conn.close()
     conn = db.connect(path)

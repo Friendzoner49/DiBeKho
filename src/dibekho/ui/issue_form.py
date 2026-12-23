@@ -174,6 +174,11 @@ class IssueForm(QDialog):
             self.customer.currentTextChanged.connect(lambda _: [self._fill_price(row) for row in self.rows])
             form.addRow(t("online.platform") + ":", self.customer)
             form.addRow(t("online.ref") + ":", self.ref_code)
+            # the company that bought, when the marketplace tells it (customer, 23/12/2026); all may stay empty
+            self.company = QLineEdit()
+            for key, box in (("online.company", self.company), ("issue.contact", self.contact),
+                             ("issue.phone", self.phone), ("issue.address", self.address), ("col.email", self.email)):
+                form.addRow(t(key) + ":", box)
         else:
             self._customer_box(form)
         lay.addLayout(form)
@@ -279,11 +284,14 @@ class IssueForm(QDialog):
         again)."""
         self.date.setDate(to_qdate(old.doc_date))
         self.customer.setCurrentIndex(0)
-        self.customer.setEditText(old.customer_name)
+        self.customer.setEditText(old.platform or old.customer_name)
         self.ref_code.setText(old.ref_code)
-        for box, value in ((self.phone, old.phone), (self.contact, old.contact), (self.address, old.address),
-                           (self.tax_code, old.tax_code), (self.email, old.email)):
-            box.setText(value)
+        if self.online:
+            self.company.setText(old.customer_name if old.platform else "")
+        if not self.online or old.platform:  # a marketplace's own details are not the buyer's
+            for box, value in ((self.phone, old.phone), (self.contact, old.contact), (self.address, old.address),
+                               (self.tax_code, old.tax_code), (self.email, old.email)):
+                box.setText(value)
         for ln in old.lines:
             row = self.add_row()
             row.product_id, row.new, row.keep_price = ln.product_id, ln.new, True
@@ -301,8 +309,12 @@ class IssueForm(QDialog):
     # ---- state -----------------------------------------------------------------------------------------------
 
     def data(self) -> IssueInput:
+        name, platform = self.customer.currentText().split(" · ")[0].strip(), ""
+        company = self.company.text().strip() if self.online else ""
+        if company:  # the company is the customer, the marketplace goes beside it
+            name, platform = (company, name) if name else ("", "")
         return IssueInput(
-            from_qdate(self.date.date()), self.customer.currentText().split(" · ")[0].strip(),
+            from_qdate(self.date.date()), name, platform=platform,
             phone=self.phone.text(), contact=self.contact.text(), address=self.address.text(),
             tax_code=self.tax_code.text(), email=self.email.text(),
             lines=[IssueLineInput(r.product_id, r.qty_main.value(), r.qty_office.value(),
@@ -471,7 +483,8 @@ class IssueForm(QDialog):
     def _fill_price(self, row: _Row):
         if row.price_typed or row.keep_price or not row.product_id:
             return
-        price = issues.last_price(self.ctx.conn, self.data().customer_name, row.product_id,
+        data = self.data()
+        price = issues.last_price(self.ctx.conn, data.platform or data.customer_name, row.product_id,
                                   "CNY" if self.cny else "VND", self.vnd_per_cny, self.online)
         row.price.blockSignals(True)
         row.price.setValue(price or 0)
@@ -564,7 +577,8 @@ class IssueForm(QDialog):
         total = sum(ln.qty * ln.unit_price for ln in data.filled() if ln.unit_price)
         key = "online" if self.online else "issue"
         text = t(f"{key}.confirm_edit" if self.edit_doc else f"{key}.confirm", code=self.edit_code,
-                 date=data.doc_date.strftime("%d/%m/%Y"), customer=data.customer_name,
+                 date=data.doc_date.strftime("%d/%m/%Y"),
+                 customer=f"{data.platform} · {t('online.company')}: {data.customer_name}" if data.platform else data.customer_name,
                  lines="\n".join(lines), money=self._both(total))
         if any(ln.new for ln in data.filled()):
             text += "\n\n" + t("issue.confirm_new")
@@ -573,8 +587,11 @@ class IssueForm(QDialog):
     def _changes(self, data: IssueInput) -> list:
         def head(d: IssueInput):
             if self.online:
-                return [(t("issue.date"), d.doc_date.strftime("%d/%m/%Y")), (t("online.platform"), clean(d.customer_name)),
-                        (t("online.ref"), clean(d.ref_code))]
+                return [(t("issue.date"), d.doc_date.strftime("%d/%m/%Y")), (t("online.platform"), clean(d.platform or d.customer_name)),
+                        (t("online.company"), clean(d.customer_name) if d.platform else ""),
+                        (t("online.ref"), clean(d.ref_code)), (t("issue.contact"), clean(d.contact)),
+                        (t("issue.phone"), clean(d.phone)), (t("issue.address"), clean(d.address)),
+                        (t("col.email"), clean(d.email))]
             return [(t("issue.date"), d.doc_date.strftime("%d/%m/%Y")), (t("issue.customer"), clean(d.customer_name)),
                     (t("issue.phone"), clean(d.phone)), (t("issue.contact"), clean(d.contact)),
                     (t("issue.address"), clean(d.address)), (t("col.tax_code"), clean(d.tax_code)),

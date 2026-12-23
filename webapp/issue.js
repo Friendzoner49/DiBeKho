@@ -31,7 +31,7 @@ function lastPrice(customerName, productId, currency = "VND", rate = null, onlin
       if (l.product_id !== productId || l.unit_price === null || l.unit_price === undefined) continue;
       const hit = { d, l };
       if (later(hit, bestAny)) bestAny = hit;
-      if (name && (customerById[d.customer_id] || {}).name === name && later(hit, best)) best = hit;
+      if (name && [(customerById[d.customer_id] || {}).name, d.platform].includes(name) && later(hit, best)) best = hit;
     }
   }
   const hit = best || bestAny;
@@ -133,9 +133,9 @@ function openIssueForm(editDoc = null, draft = null, online = false) {
   const hint = issueOnline ? (issueEdit ? tr("online.edit_hint", { code: editDoc.code }) : tr(isOwner() ? "online.form_hint" : "online.form_hint_staff"))
     : issueEdit ? tr("issue.edit_hint", { code: editDoc.code })
     : issueDraft ? tr("issue.draft_hint", { code: issueDraft.code }) : tr("issue.hint");
-  const shopOnly = issueOnline ? " hidden" : "";  // an online order has no phone, address, MST or e-mail
+  const shopOnly = issueOnline ? " hidden" : "";  // an online order has no MST, frequent customers or "new customer"
   const platforms = [...new Set([...PLATFORMS, ...data.documents.filter((d) => d.kind === "delivery" && isOnline(d.code))
-    .map((d) => (customerById[d.customer_id] || {}).name).filter(Boolean)])];
+    .map((d) => d.platform || (customerById[d.customer_id] || {}).name).filter(Boolean)])];
   const draftButtons = issueEdit || issueOnline ? [] : [{ label: tr("issue.from_draft"), run: pickDraft }, { label: tr("issue.save_draft"), run: saveDraft }];
   const body = openDialog(title,
     `<p class="hint">${esc(hint)}${issueCny ? " " + esc(tr("issue.cny_hint", { rate: issueRate ? Math.round(issueRate).toLocaleString("vi-VN") : "—" })) : ""}</p>
@@ -143,11 +143,12 @@ function openIssueForm(editDoc = null, draft = null, online = false) {
        <label>${esc(tr("issue.date"))}</label><input id="ix-date" type="date" value="${esc(todayLocal())}">
        <label>${esc(tr(issueOnline ? "online.platform" : "col.customer"))}</label><div class="row"><span class="suggest grow"><input id="ix-customer" autocomplete="off" ${issueOnline ? 'list="platforms-dl" ' : ""}placeholder="${esc(tr(issueOnline ? "online.platform_placeholder" : "issue.customer_ph"))}"><div id="ix-customer-sg" class="suggest-list" hidden></div></span><button id="ix-new-customer" class="flat${shopOnly}" title="${esc(tr("issue.new_customer_tip"))}">${esc(tr("issue.new_customer"))}</button></div>
        ${issueOnline ? `<label>${esc(tr("online.ref"))}</label><input id="ix-ref" autocomplete="off"><datalist id="platforms-dl">${platforms.map((n) => `<option value="${esc(n)}">`).join("")}</datalist>` : ""}
-       <label class="${shopOnly}">${esc(tr("col.phone"))}</label><input id="ix-phone" class="${shopOnly}" autocomplete="off">
-       <label class="${shopOnly}">${esc(tr("col.contact"))}</label><input id="ix-contact" class="${shopOnly}" autocomplete="off">
-       <label class="${shopOnly}">${esc(tr("col.address"))}</label><input id="ix-address" class="${shopOnly}" autocomplete="off">
+       ${issueOnline ? `<label>${esc(tr("online.company"))}</label><input id="ix-company" autocomplete="off">` : ""}
+       <label>${esc(tr("col.phone"))}</label><input id="ix-phone" autocomplete="off">
+       <label>${esc(tr("col.contact"))}</label><input id="ix-contact" autocomplete="off">
+       <label>${esc(tr("col.address"))}</label><input id="ix-address" autocomplete="off">
        <label class="${shopOnly}">${esc(tr("col.tax_code"))}</label><input id="ix-tax" class="${shopOnly}" autocomplete="off">
-       <label class="${shopOnly}">${esc(tr("col.email"))}</label><input id="ix-email" class="${shopOnly}" type="email" autocomplete="off">
+       <label>${esc(tr("col.email"))}</label><input id="ix-email" type="email" autocomplete="off">
      </div>
      <p class="hint${shopOnly}">${esc(tr("issue.frequent"))}</p>
      <div class="scroll tall"><table class="edit"><thead><tr>${heads.map((h, i) =>
@@ -269,7 +270,11 @@ function openIssueForm(editDoc = null, draft = null, online = false) {
     const c = issueEdit.customer;
     $("ix-date").value = editDoc.doc_date;
     if (issueOnline) $("ix-ref").value = editDoc.ref_code || "";
-    for (const [id, v] of [["ix-customer", c.name], ["ix-phone", c.phone], ["ix-contact", c.contact], ["ix-address", c.address], ["ix-tax", c.tax_code], ["ix-email", c.email]]) $(id).value = v || "";
+    // an online order: its marketplace in the first box; the details only of a named company
+    const who = issueOnline && !editDoc.platform ? {} : c;
+    for (const [id, v] of [["ix-customer", issueOnline ? editDoc.platform || c.name : c.name], ["ix-phone", who.phone], ["ix-contact", who.contact],
+                           ["ix-address", who.address], ["ix-tax", who.tax_code], ["ix-email", who.email]]) $(id).value = v || "";
+    if (issueOnline) $("ix-company").value = editDoc.platform ? c.name || "" : "";
     $("ix-lines").innerHTML = "";
     for (const l of issueEdit.lines) {
       $("ix-lines").insertAdjacentHTML("beforeend", issueRowHtml());
@@ -390,9 +395,13 @@ function readIssueForm() {
                  qty_office: office || 0, qty_bn: bn || 0, qty_online: ship || 0, unit_price: price, note: tr_.querySelector(".ix-note").value });
   }
   if (!lines.length) fail(tr("issue.need_lines"));
-  const text = (id) => (issueOnline ? "" : $(id).value.replace(/\s+/g, " ").trim());  // hidden on an online order
-  return { date, customer, phone: text("ix-phone"), contact: text("ix-contact"), address: text("ix-address"),
-           tax_code: text("ix-tax"), email: text("ix-email"), lines,
+  const text = (id) => $(id).value.replace(/\s+/g, " ").trim();
+  // online: a named company is the customer and the marketplace goes beside it (core/issues.IssueInput)
+  const company = issueOnline ? text("ix-company") : "";
+  if (issueOnline && !company && ["ix-phone", "ix-contact", "ix-address", "ix-email"].some(text)) fail(tr("online.need_company"));
+  return { date, customer: company || customer, platform: company ? customer : "", phone: text("ix-phone"),
+           contact: text("ix-contact"), address: text("ix-address"), tax_code: issueOnline ? "" : text("ix-tax"),
+           email: text("ix-email"), lines,
            online: issueOnline, ref_code: issueOnline ? $("ix-ref").value.replace(/\s+/g, " ").trim() : "" };
 }
 
@@ -400,8 +409,9 @@ function readIssueForm() {
 function issueChanges(f) {
   const clean = (s) => String(s || "").replace(/\s+/g, " ").trim();
   const was = issueEdit, c = was.customer;
-  const head = (date, name, x, ref) => [[tr("issue.date"), date], [tr(issueOnline ? "online.platform" : "col.customer"), clean(name)],
-    ...(issueOnline ? [[tr("online.ref"), clean(ref)]] : []), [tr("col.phone"), clean(x.phone)],
+  const head = (date, name, platform, x, ref) => [[tr("issue.date"), date],
+    ...(issueOnline ? [[tr("online.platform"), clean(platform || name)], [tr("online.company"), platform ? clean(name) : ""], [tr("online.ref"), clean(ref)]]
+      : [[tr("col.customer"), clean(name)]]), [tr("col.phone"), clean(x.phone)],
     [tr("col.contact"), clean(x.contact)], [tr("col.address"), clean(x.address)], [tr("col.tax_code"), clean(x.tax_code)],
     [tr("col.email"), clean(x.email)]];
   const item = (key, name, takes, price, note) => ({ key, name, fields: [
@@ -409,7 +419,8 @@ function issueChanges(f) {
     [tr(issueCny ? "issue.price_cny" : "issue.price"), price ? issueMoney(price) : ""], [tr("col.note"), clean(note)]] });
   const nameOf = (id) => (productById[id] ? productLabel(productById[id]) : "?");
   return DibeChanges.text(DibeChanges.compare(
-    head(was.doc.doc_date, c.name, c, was.doc.ref_code), head(f.date, f.customer, f, f.ref_code),
+    head(was.doc.doc_date, c.name, was.doc.platform, issueOnline && !was.doc.platform ? {} : c, was.doc.ref_code),
+    head(f.date, f.customer, f.platform, f, f.ref_code),
     was.lines.map((l) => item(l.product_id, nameOf(l.product_id), { 1: l.main, 2: l.office, 3: l.bn, 4: l.online }, l.price, l.note)),
     f.lines.map((l) => item(l.new ? `new ${JSON.stringify(l.new)}` : l.product_id, l.new ? l.label : nameOf(l.product_id),
                             { 1: l.qty_main, 2: l.qty_office, 3: l.qty_bn, 4: l.qty_online }, l.unit_price, l.note))), tr);
@@ -462,14 +473,16 @@ async function saveIssue() {
   if (issueOnline && isOwner()) {
     // online orders need cloud step 026: the older web_issue would record a shop order without goods
     const { data: version, error: vErr } = await sb.rpc("web_api_version");
-    if (vErr || !(Number(version) >= 26)) fail(tr("online.sql"));
+    // a named company needs step 027: the older web_issue would drop the marketplace
+    if (vErr || !(Number(version) >= (f.platform ? 27 : 26))) fail(tr("online.sql"));
   }
   const summary = rows.map((r, i) => `• ${r.code ? r.code + " " : ""}${f.lines[i].label}: ${fmtQty(r.qty)} ${r.unit} · ` +
     r.places.map(([place, qty]) => `${tr(`place.${place}`)} ${fmtQty(qty)}`).join(" + ") +
     (r.amount !== null ? ` · ${both(r.amount)}` : "")).join("\n");
   const fresh = f.lines.some((ln) => ln.new) ? `\n\n${tr(isOwner() ? "issue.confirm_new" : "issue.confirm_new_staff")}` : "";
   const changed = issueEdit ? `${issueChanges(f)}\n\n${tr("changes.after")}\n` : "";  // first what the edit changes, then the whole note
-  if (!confirm(`${changed}${issueEdit ? tr(f.online ? "online.confirm_edit" : "issue.confirm_edit", { code: issueEdit.doc.code, customer: f.customer }) : tr(f.online ? (isOwner() ? "online.confirm" : "online.confirm_staff") : "issue.confirm", { customer: f.customer })}\n\n${summary}\n\n${tr("issue.total", { money: both(total) })}${fresh}`)) return false;
+  const named = f.platform ? `${f.platform} · ${tr("online.company")}: ${f.customer}` : f.customer;
+  if (!confirm(`${changed}${issueEdit ? tr(f.online ? "online.confirm_edit" : "issue.confirm_edit", { code: issueEdit.doc.code, customer: named }) : tr(f.online ? (isOwner() ? "online.confirm" : "online.confirm_staff") : "issue.confirm", { customer: named })}\n\n${summary}\n\n${tr("issue.total", { money: both(total) })}${fresh}`)) return false;
   let code;
   if (issueEdit) {
     // a note corrected (cloud 021): the old one is deleted and this one recorded with the same code, in one go
@@ -477,7 +490,7 @@ async function saveIssue() {
                                          qty_office: ln.qty_office, qty_bn: ln.qty_bn, qty_online: ln.qty_online, unit_price: ln.unit_price, note: ln.note }));
     const { data: made, error } = await sb.rpc("web_issue_edit", { p: { replaces: issueEdit.doc.id, doc_date: f.date,
       customer: f.customer, phone: f.phone, contact: f.contact, address: f.address, tax_code: f.tax_code, email: f.email, lines,
-      online: f.online, ref_code: f.ref_code, ...money } });
+      online: f.online, ref_code: f.ref_code, platform: f.platform, ...money } });
     if (error) fail(error.message || String(error));
     code = made.code;
     if (f.lines.some((ln) => ln.new)) {
@@ -494,7 +507,7 @@ async function saveIssue() {
                                          qty_office: ln.qty_office, qty_bn: ln.qty_bn, qty_online: ln.qty_online, unit_price: ln.unit_price, note: ln.note }));
     // a yuan note goes through web_issue_money (022), which also keeps its currency
     const args = { p: { doc_date: f.date, customer: f.customer, phone: f.phone, contact: f.contact, address: f.address,
-                        tax_code: f.tax_code, email: f.email, lines, online: f.online, ref_code: f.ref_code, ...money } };
+                        tax_code: f.tax_code, email: f.email, lines, online: f.online, ref_code: f.ref_code, platform: f.platform, ...money } };
     const { data: made, error } = await (issueCny ? sb.rpc("web_issue_money", args) : sb.rpc("web_issue", args));
     if (error) fail(error.message || String(error));
     code = made.code;
@@ -509,7 +522,7 @@ async function saveIssue() {
     code = DBK_XLSX.nextCode(data.documents.filter((d) => d.kind === "delivery").map((d) => d.code), f.online ? "SW" : "W");
   }
   const head = { code, doc_date: f.date, customer: f.customer, phone: f.phone, contact: f.contact, address: f.address,
-                 tax_code: f.tax_code, email: f.email, ref_code: f.ref_code, letterhead: letterhead(), currency: money.currency };
+                 tax_code: f.tax_code, email: f.email, ref_code: f.ref_code, platform: f.platform, letterhead: letterhead(), currency: money.currency };
   const bytes = DBK_XLSX.issueNote(fflate, head, rows);
   const name = `PhieuXuat_${code}.xlsx`;
   saveFile(name, bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");

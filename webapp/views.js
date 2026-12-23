@@ -137,7 +137,8 @@ function orderDetailHtml(d) {
   const info = [
     [tr("col.kind"), kindName(d.kind)], [tr("col.code"), d.code], [tr("col.date"), d.doc_date],
     [tr("col.status"), tr(`status.${d.status}_long`)],
-    ...(c && (isOnline(d.code) || isOnlineReturn(d)) ? [[tr("online.platform"), c.name], [tr("online.ref"), d.ref_code]]
+    ...(c && (isOnline(d.code) || isOnlineReturn(d)) ? [[tr("online.platform"), d.platform || c.name],
+          [tr("online.company"), d.platform ? [c.name, c.contact, c.phone, c.address, c.email].filter(Boolean).join(" · ") : ""], [tr("online.ref"), d.ref_code]]
       : c ? [[tr("col.customer"), [c.name, c.contact, c.phone, c.address].filter(Boolean).join(" · ")]] : []),
     ...(d.kind === "receipt" ? [[tr("col.source"), d.supplier_name || (isReturn(d) || isOnlineReturn(d) ? tr("source.return") : "")],
                                 [tr("detail.ref_code"), isOnlineReturn(d) ? "" : d.ref_code]] : []),
@@ -180,7 +181,7 @@ function orderDetailHtml(d) {
 function showOrder(id) {
   const d = docById[id];
   if (!d) return;
-  const buttons = canEditIssue(d) ? [{ label: tr(isOnline(d.code) ? "online.edit_btn" : "issue.edit_btn"), run: async () => { openIssueForm(d); return false; } }] : [];
+  const buttons = canEditIssue(d) && !(isOnline(d.code) && DibeStats.returnedOrders(data).has(d.id)) ? [{ label: tr(isOnline(d.code) ? "online.edit_btn" : "issue.edit_btn"), run: async () => { openIssueForm(d); return false; } }] : [];
   if (canEditCosts(d)) buttons.push({ label: tr("cost.edit_btn"), run: async () => { openCostForm(d); return false; } });
   openDialog(`${isOnlineReturn(d) ? tr("source.return") : kindName(d.kind)} ${d.code || ""}`.trim(), orderDetailHtml(d), buttons, buttons.length ? tr("btn.close") : null);
 }

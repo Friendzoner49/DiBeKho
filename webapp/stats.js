@@ -208,7 +208,37 @@
     return out;
   }
 
-  const api = { isOnline, IN_KINDS, OUT_KINDS, ADJ_KINDS, monthRange, quarterRange, yearRange, addDays, buckets, summary,
+  /** Online orders whose goods have all come back: they stand under 'Khách trả lại' (core/receipts.returned_orders). */
+  function returnedOrders(data) {
+    const names = Object.fromEntries(data.customers.map((c) => [c.id, c.name])), lines = {};
+    for (const l of data.lines) (lines[l.document_id] ||= []).push(l);
+    const market = (d) => d.platform || names[d.customer_id] || "";
+    const key = (d, ref) => JSON.stringify([market(d), ref || ""]);
+    const orders = data.documents.filter((d) => d.kind === "delivery" && isOnline(d.code) && d.status === "active");
+    const back = new Map();  // marketplace + order number -> product -> qty returned
+    for (const d of data.documents) {
+      if (d.receipt_source !== "online_return" || d.status !== "active") continue;
+      const got = back.get(key(d, d.ref_code)) || {};
+      for (const l of lines[d.id] || []) got[l.product_id] = (got[l.product_id] || 0) + l.qty;
+      back.set(key(d, d.ref_code), got);
+    }
+    const gone = new Set(), shared = new Map();
+    if (!back.size) return gone;
+    for (const o of orders) shared.set(key(o, o.ref_code), (shared.get(key(o, o.ref_code)) || 0) + 1);
+    for (const o of orders) {
+      // the marketplace's number names this order only when no other order has it
+      const ref = o.ref_code && o.ref_code !== o.code && shared.get(key(o, o.ref_code)) === 1 ? [o.ref_code] : [];
+      const left = {};
+      for (const l of lines[o.id] || []) left[l.product_id] = (left[l.product_id] || 0) + l.qty;
+      for (const name of [...ref, o.code]) {
+        for (const [pid, qty] of Object.entries(back.get(key(o, name)) || {})) if (pid in left) left[pid] -= qty;
+      }
+      if (Object.values(left).every((q) => q < 1e-6)) gone.add(o.id);
+    }
+    return gone;
+  }
+
+  const api = { returnedOrders, isOnline, IN_KINDS, OUT_KINDS, ADJ_KINDS, monthRange, quarterRange, yearRange, addDays, buckets, summary,
                 money, topOut, dailyOut };
   root.DibeStats = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;

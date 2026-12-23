@@ -27,6 +27,7 @@ const DBK_XLSX = (() => {
     date: "送货日期 ( Ngày giao hàng )：",
     address: "地址( Địa chỉ):  ",
     ref_code: "平台订单号 ( Mã đơn trên sàn )： ",  // online orders: stands where MST is
+    platform: "平台 ( Sàn )： ",  // online order of a named company: the marketplace, under the company
   };
   const HEADERS = ["编 号\nSTT", "商 品 全 名\nTên hàng", "规格\nQUY CÁCH ", "数 量\nSố lượng", "单 价\nVND", "金 额\nVND",
                    "备 注\nGhi chú", "货号\nMã hàng", "取货地点\nLấy từ kho"];
@@ -137,7 +138,8 @@ const DBK_XLSX = (() => {
     put(7, 6, `${LABELS.date}${pad(d)}-${pad(m)}-${y}`, { font: SONG, size: 14, align: "left", wrap: false });
     put(8, 1, LABELS.address + (head.address || ""), { size: 14, align: "left", border: "bottom" });
     for (let c = 2; c <= 7; c++) put(8, c, null, { size: 14, align: "left", border: "bottom" });
-    merges.push("A1:G1", "A2:G2", "A3:G3", "A4:G4", "A5:B7", "C5:E5", "F5:G5", "C7:E7", "F7:G7", "A8:E8");
+    if (head.platform) put(7, 1, LABELS.platform + head.platform, { font: SONG, size: 14, align: "left" });
+    merges.push("A1:G1", "A2:G2", "A3:G3", "A4:G4", ...(head.platform ? ["A5:B6", "A7:B7"] : ["A5:B7"]), "C5:E5", "F5:G5", "C7:E7", "F7:G7", "A8:E8");
     (cny ? HEADERS_CNY : HEADERS).forEach((text, i) => put(HEADER_ROW, i + 1, text, { border: i < 7 }));
     let r = HEADER_ROW, qtyTotal = 0, moneyTotal = 0, priced = false;
     rows.forEach((ln, i) => {

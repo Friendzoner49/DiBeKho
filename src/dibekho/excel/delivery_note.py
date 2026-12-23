@@ -41,6 +41,7 @@ EXTRA_HEAD_LABELS = {
     "tax_code": re.compile(r"^\s*(mst|ma so thue)(?![a-z])|税号"),
     "email": re.compile(r"^\s*e-?mail|邮箱"),
     "ref_code": re.compile(r"ma don tren san|平台订单号"),
+    "platform": re.compile(r"平台\s*[(（]\s*san\s*[)）]"),
 }
 # what may follow a Chinese label before its value: '( Tên khách hàng )', ':', '：'
 _LEADING_LABEL_REST = re.compile(r"^\s*(\([^)]*\)|（[^）]*）)?\s*[:：]?\s*")
@@ -69,7 +70,7 @@ PRICE_LABELS = {
 }
 END_MARKERS = ("tong cong", "nguoi giao hang")
 # the title row of a note; the lines above it are the shop's letterhead (company name, address)
-OPTIONAL_FIELDS = ("phone", "contact", "address", "tax_code", "email", "ref_code")
+OPTIONAL_FIELDS = ("phone", "contact", "address", "tax_code", "email", "ref_code", "platform")
 TITLE_MARKERS = ("phieu giao hang", "phieu xuat kho", "销售单", "出库单")
 TOTAL_MARKER = "tong cong"
 _COLON = re.compile(r"[:：]")
@@ -124,6 +125,7 @@ class DeliveryNote:
     email: str = ""
     currency: str = "VND"  # "CNY" when the note says its prices are yuan (read_delivery_note; _currency)
     ref_code: str = ""  # online order: its number on the marketplace
+    platform: str = ""  # online order of a named company: the marketplace
 
     @property
     def code_norm(self) -> str:
@@ -282,6 +284,7 @@ def _parse(grid) -> DeliveryNote:
         tax_code=clean(_number_text(head.get("tax_code"))),
         email=clean(_text(head.get("email"))),
         ref_code=clean(_number_text(head.get("ref_code"))),
+        platform=clean(_text(head.get("platform"))),
         lines=lines,
         skipped_rows=skipped,
         fees=fees,

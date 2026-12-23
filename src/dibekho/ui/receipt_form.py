@@ -120,9 +120,10 @@ class _Row:
 
 class ReceiptForm(QDialog):
     def __init__(self, ctx, parent=None, doc_id: int | None = None, draft: ReceiptInput | None = None,
-                 online: bool = False):
+                 online: bool = False, prefilled: bool = False):
+        """prefilled: the draft is a whole-order return the app filled in, not the user's kept work."""
         super().__init__(parent)
-        self.ctx, self.doc_id = ctx, doc_id
+        self.ctx, self.doc_id, self.prefilled = ctx, doc_id, prefilled
         self.old = receipts.load(ctx.conn, doc_id) if doc_id else None  # what the edit is compared with
         self.online = self.old.source == ONLINE_RETURN if self.old else online
         self.dropped = 0  # rows of a resumed draft whose product no longer exists
@@ -589,7 +590,7 @@ class ReceiptForm(QDialog):
                 self.ctx.cfg.save()
             except OSError:
                 pass  # only a preference
-        if not self.doc_id:
+        if not self.doc_id and not self.prefilled:
             setattr(self.ctx, _draft_slot(self.online), None)
         self.ctx.notify()
         code = self.ctx.conn.execute("SELECT code FROM documents WHERE id = ?", (doc,)).fetchone()[0]
@@ -686,6 +687,9 @@ class ReceiptForm(QDialog):
         super().keyPressEvent(event)
 
     def reject(self):
+        if self.prefilled:  # nothing typed to lose, and a kept return stays kept
+            super().reject()
+            return
         if self.saved_doc is None and self.doc_id is None and self.dirty():
             # a new receipt is kept, not lost: the user often closes it to fix a product in Settings first.
             # Products by code: ids may change meanwhile (a data package or a backup put back)
@@ -702,6 +706,13 @@ class ReceiptForm(QDialog):
 def _draft_slot(online: bool) -> str:
     """Where an unfinished receipt waits: goods in and online returns never offer each other's."""
     return "online_return_draft" if online else "receipt_draft"
+
+
+def open_whole_return(ctx, parent, data: ReceiptInput) -> int | None:
+    """The window of an online return with everything of one order on it; the user checks and saves."""
+    form = ReceiptForm(ctx, parent, draft=data, online=True, prefilled=True)
+    form.exec()
+    return form.saved_doc
 
 
 def open_receipt_form(ctx, parent, doc_id: int | None = None, online: bool = False) -> int | None:

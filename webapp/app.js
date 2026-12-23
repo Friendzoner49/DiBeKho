@@ -850,8 +850,6 @@ function renderCustomers() {
 }
 
 /* ---------------------------------------------------------------- Bán online */
-
-/** The orders, or (second tab) the goods customers sent back from them: two lists with nothing in common. */
 function renderOnline() {
   const back = document.querySelector('[data-stab="online-returns"]').classList.contains("active");
   $("online-return-hint").classList.toggle("hidden", !back);
@@ -859,22 +857,24 @@ function renderOnline() {
   const f = $("online-filter").value, withClosed = $("online-closed").checked;
   const who = (d) => (customerById[d.customer_id] || {}).name || "";
   const sum = (d) => (linesByDoc[d.id] || []).reduce((a, l) => a + (l.amount || 0), 0);
-  const items = data.documents.filter((d) => (back ? isOnlineReturn(d) : d.kind === "delivery" && isOnline(d.code)) && (withClosed || d.status === "active") &&
-      (!f || matches(f, `${d.code} ${who(d)} ${d.ref_code || ""}`)))
+  const market = (d) => d.platform || who(d), company = (d) => (d.platform ? who(d) : "");
+  const gone = DibeStats.returnedOrders(data);
+  const items = data.documents.filter((d) => (back ? isOnlineReturn(d) : d.kind === "delivery" && isOnline(d.code) && !gone.has(d.id)) && (withClosed || d.status === "active") &&
+      (!f || matches(f, `${d.code} ${who(d)} ${d.platform || ""} ${d.ref_code || ""}`)))
     .sort((a, b) => b.doc_date.localeCompare(a.doc_date) || String(b.created_at).localeCompare(String(a.created_at)));
   const live = items.filter((d) => d.status === "active");
   const total = (cny) => live.filter((d) => isCny(d) === cny).reduce((a, d) => a + sum(d), 0);
   $("online-count").textContent = tr(back ? "online.return_count" : "online.count", { count: live.length, vnd: fmtVnd(total(false)), cny: fmtCny(total(true)) });
   if (ownerPhone()) {  // the whole table does not fit a phone: the money would be off screen
     $("online-table").innerHTML = items.length ? `<section class="panel"><ul class="lines">` + items.map((d) =>
-      `<li class="click" data-open="${esc(d.id)}"><div class="line-main"><span class="line-name">${esc([d.code, who(d)].join(" · "))}</span>` +
+      `<li class="click" data-open="${esc(d.id)}"><div class="line-main"><span class="line-name">${esc([d.code, market(d), company(d)].filter(Boolean).join(" · "))}</span>` +
       `<span class="line-sub">${esc([d.doc_date, d.ref_code, d.status === "active" ? "" : statusName(d.status)].filter(Boolean).join(" · "))}</span></div>` +
       `<b class="line-fig">${esc(fmtNative(sum(d), d))}</b></li>`).join("") + `</ul></section>` : `<p class="hint dash-empty">${esc(none)}</p>`;
     return;
   }
   buildTable("online-table", [
     { label: tr("col.date"), get: (d) => d.doc_date }, { label: tr("col.order_code"), get: (d) => d.code },
-    { label: tr("online.platform"), get: who }, { label: tr("online.ref"), get: (d) => d.ref_code || "" },
+    { label: tr("online.platform"), get: market }, { label: tr("online.company"), get: company }, { label: tr("online.ref"), get: (d) => d.ref_code || "" },
     { label: tr("col.total_qty"), num: true, cls: "num", get: (d) => (linesByDoc[d.id] || []).reduce((a, l) => a + l.qty, 0),
       html: (d) => fmtQty((linesByDoc[d.id] || []).reduce((a, l) => a + l.qty, 0)) },
     { label: tr("col.amount"), num: true, cls: "num", get: sum, html: (d) => esc(fmtNative(sum(d), d)) },

@@ -36,6 +36,7 @@ Không bao giờ đưa **service_role key** hay mật khẩu database vào app, 
 23. `cloud/supabase/024_web_letterhead.sql` — **Thông tin công ty trên web** (27/11/2026): thêm hàm `web_letterhead_set` (chỉ vai trò chủ). Chạy sau 023; **chạy trước khi tải web mới lên** (thiếu thì web chỉ báo chưa lưu được).
 24. `cloud/supabase/025_import_costs.sql` — **Giá nhập và giá trị kho** (29/11/2026): bảng giá nhập riêng, hàm `web_receipt_costs`. Chạy sau 024.
 25. `cloud/supabase/026_online.sql` — **Bán online và Kho sàn TMĐT** (22/12/2026): web nhận nơi 4, đơn online mã SW. Chạy sau `025_import_costs.sql`; chạy trước khi tải web mới lên.
+26. `cloud/supabase/027_order_platform.sql` — **Công ty mua của đơn online** (23/12/2026): cột `documents.platform`, web lưu kèm tên sàn. Chạy sau `026_online.sql`; chạy trước khi phát hành app và tải web mới lên.
 
 ## 3. Tạo tài khoản
 

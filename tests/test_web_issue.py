@@ -222,3 +222,6 @@ def test_an_online_order_file_from_the_web_reads_in_the_app(conn, goods, tmp_pat
     note = read_delivery_note(_web_file(head, json.loads(out.read_text(encoding="utf-8")), tmp_path / "SW3.xlsx"))
     assert (note.code, note.customer_name, note.ref_code, note.tax_code) == ("SW3", "Shopee", "241222ABC", "")
     assert note.lines[0].places == ((4, 2.0),)
+    head |= {"customer": "Công ty Mẫu", "platform": "Shopee", "phone": "0900000000"}
+    note = read_delivery_note(_web_file(head, json.loads(out.read_text(encoding="utf-8")), tmp_path / "SW4.xlsx"))
+    assert (note.customer_name, note.platform, note.ref_code, note.phone) == ("Công ty Mẫu", "Shopee", "241222ABC", "0900000000")

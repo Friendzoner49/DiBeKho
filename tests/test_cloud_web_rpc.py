@@ -593,3 +593,12 @@ def test_an_online_order_made_on_the_web_takes_kho_san_only(shop):
     doc = s.execute("SELECT location_id, ref_code FROM documents WHERE code = 'SW1' AND status = 'active'").fetchone()
     assert tuple(doc) == (4, "241222ABC")
     assert before.get((a, 4), 0) - stock.stock_levels(s, by_location=True)[(a, 4)] == 2
+    # 027: the company that bought is the customer, the marketplace stands beside it; details need a company
+    named = {**p, "customer": "Công ty Mẫu", "platform": "Shopee", "phone": "0900000000"}
+    assert call("web_issue", p=(named, "jsonb"))["code"] == "SW2"
+    with pytest.raises(PgError, match="tên công ty"):
+        call("web_issue", p=({**p, "phone": "0900000000"}, "jsonb"))
+    _pull(s, cloud)
+    doc = s.execute("SELECT c.name, c.phone, d.platform FROM documents d JOIN customers c ON c.id = d.customer_id "
+                    "WHERE d.code = 'SW2'").fetchone()
+    assert tuple(doc) == ("Công ty Mẫu", "0900000000", "Shopee")
